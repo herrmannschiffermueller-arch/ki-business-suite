@@ -1,0 +1,58 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:1080px;height:1920px;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.k03-bg{position:absolute;inset:0;background:linear-gradient(155deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.k03-glow{position:absolute;inset:0;background:radial-gradient(650px 430px at 95% 6%,rgba(76,181,224,.22),transparent 70%),radial-gradient(600px 490px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(540px 430px at 0% 65%,rgba(8,94,198,.30),transparent 70%);}
+.k03-ebene{position:absolute;inset:0;}
+.k03-ebene > *{position:absolute;}
+.k03-kopf{left:65px;right:151px;top:76px;display:flex;align-items:center;gap:32px;padding-bottom:38px;border-bottom:1.5px solid rgba(143,200,238,.28);}
+.k03-kopf img{width:108px;height:auto;display:block;}
+.k03-kopf b{display:block;font-size:50px;font-weight:700;line-height:1.15;}
+.k03-kopf i{display:block;font-style:normal;font-size:35px;color:#b9c4e0;}
+.k03-punkt{width:24px;height:24px;border-radius:50%;background:#34d399;margin-left:auto;box-shadow:0 0 0 11px rgba(52,211,153,.18);}
+.k03-kicker{font-size:34px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.k03-frage{right:151px;max-width:713px;padding:37px 48px;border-radius:54px 54px 13px 54px;font-size:52px;font-weight:600;line-height:1.25;background:linear-gradient(120deg,#2563eb,#8b5cf6);}
+.k03-antwort{left:65px;right:151px;padding:54px;border-radius:54px 54px 54px 13px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.k03-von{display:flex;align-items:center;gap:22px;font-size:32px;color:#b9c4e0;margin-bottom:32px;}
+.k03-von i{width:58px;height:64px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.k03-klein{font-size:39px;color:#b9c4e0;}
+.k03-zahl{font-size:140px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1;}
+.k03-zeile{display:flex;justify-content:space-between;gap:32px;font-size:43px;padding:28px 0;border-bottom:1.5px solid rgba(143,200,238,.15);}
+#k03-zeile2{border-bottom:0;}
+.k03-zeile b{font-weight:700;}
+.k03-haken{display:inline-block;}
+.k03-status{position:relative;margin-top:37px;display:inline-flex;align-items:center;gap:22px;font-size:39px;font-weight:700;color:#0b2a1f;background:#34d399;border-radius:999px;padding:19px 39px;}
+</style>
+<div data-hf-id="hf-zycm" id="root" data-composition-id="03-rechnungen" data-width="1080" data-height="1920" data-start="0" data-duration="5.5">
+  <div data-hf-id="hf-p96p" class="clip k03-bg" id="k03-hintergrund" data-start="0" data-duration="5.5" data-track-index="0"><div data-hf-id="hf-528u" class="k03-glow"></div></div>
+  <div data-hf-id="hf-7twc" class="clip k03-ebene" id="k03-inhalt" data-start="0" data-duration="5.5" data-track-index="1">
+    <div data-hf-id="hf-hury" class="k03-kopf" id="k03-kopf"><img data-hf-id="hf-q5wu" id="k03-avatar" src="assets/kbs-zeichen.png" alt=""><div data-hf-id="hf-yeow"><b data-hf-id="hf-geh6">WebAgent</b><i data-hf-id="hf-j5dy">KI Business Suite</i></div><span data-hf-id="hf-u00k" class="k03-punkt"></span></div>
+    <div data-hf-id="hf-p4bc" class="k03-frage" id="k03-frage" style="top:346px">Wer hat noch nicht bezahlt?</div>
+    <div data-hf-id="hf-tinw" class="k03-antwort" id="k03-karte" style="top:562px">
+      <div data-hf-id="hf-ikk1" class="k03-von" id="k03-von"><i data-hf-id="hf-wt6k"></i>WebAgent · 3 offene Rechnungen</div>
+      <div data-hf-id="hf-a57i" class="k03-zeile" id="k03-zeile0"><span data-hf-id="hf-nm3s"><b data-hf-id="hf-pa80">RE-0041</b> Atelier Nordlicht</span><b data-hf-id="hf-h97m" class="k03-betrag" id="k03-betrag0">2.380 €<span data-hf-id="hf-1sgm" class="k03-haken" id="k03-haken0">&#160;✓</span></b></div><div data-hf-id="hf-e3bj" class="k03-zeile" id="k03-zeile1"><span data-hf-id="hf-ogn1"><b data-hf-id="hf-ohly">RE-0043</b> Muster Beratung</span><b data-hf-id="hf-sa6n" class="k03-betrag" id="k03-betrag1">1.150 €<span data-hf-id="hf-75yp" class="k03-haken" id="k03-haken1">&#160;✓</span></b></div><div data-hf-id="hf-37tw" class="k03-zeile" id="k03-zeile2"><span data-hf-id="hf-tm1t"><b data-hf-id="hf-naov">RE-0044</b> Café am Markt</span><b data-hf-id="hf-3bvn" class="k03-betrag" id="k03-betrag2">640 €<span data-hf-id="hf-8dsg" class="k03-haken" id="k03-haken2">&#160;✓</span></b></div>
+      <span data-hf-id="hf-1ejf" class="k03-status" id="k03-status">✓ bezahlt – automatisch in der FIBU gebucht</span>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const qa = (s) => Array.from(document.querySelectorAll(s));
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  tl.fromTo("#k03-frage", {opacity:0, y:40, scale:0.94}, {opacity:1, y:0, scale:1, duration:0.55, ease:"back.out(1.6)"}, 0.1);
+  tl.fromTo("#k03-karte", {opacity:0, clipPath:"inset(0 0 100% 0 round 54px)"}, {opacity:1, clipPath:"inset(0 0 0% 0 round 54px)", duration:0.6, ease:"power3.out"}, 1.0);
+  tl.fromTo("#k03-von", {opacity:0}, {opacity:1, duration:0.35}, 1.1);
+  [0, 1, 2].forEach(i => tl.fromTo("#k03-zeile" + i, {opacity:0, y:-24}, {opacity:1, y:0, duration:0.45, ease:"power3.out"}, 1.3 + i * 0.3));
+  tl.set("#k03-haken0", {opacity:0, scale:0}, 0);
+  tl.set("#k03-haken1", {display:"none"}, 0); tl.set("#k03-haken2", {display:"none"}, 0);
+  tl.fromTo("#k03-zeile0", {color:"#ffffff"}, {color:"#34d399", duration:0.4, ease:"power2.out"}, 2.7);
+  tl.fromTo("#k03-haken0", {opacity:0, scale:0}, {opacity:1, scale:1, duration:0.45, ease:"back.out(3)"}, 2.85);
+  tl.fromTo("#k03-status", {opacity:0, scale:0.8, y:10}, {opacity:1, scale:1, y:0, duration:0.5, ease:"back.out(1.8)"}, 3.8);
+  window.__timelines["03-rechnungen"] = tl;
+})();
+</script>
+</template>

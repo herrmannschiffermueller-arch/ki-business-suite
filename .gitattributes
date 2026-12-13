@@ -1,0 +1,2 @@
+# PDFs nie mit Zeilenende-Umwandlung behandeln
+*.pdf binary

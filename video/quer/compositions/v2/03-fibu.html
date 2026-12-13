@@ -1,0 +1,89 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.q03-bg{position:absolute;inset:0;background:linear-gradient(120deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.q03-glow{position:absolute;inset:0;background:radial-gradient(760px 420px at 96% 4%,rgba(76,181,224,.22),transparent 70%),radial-gradient(760px 520px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(620px 460px at 0% 70%,rgba(8,94,198,.30),transparent 70%);}
+.q03-ebene{position:absolute;inset:0;}
+.q03-ebene > *{position:absolute;}
+.q03-spalte{left:880px;right:120px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;}
+.q03-kicker{font-size:28px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.q03-titel{margin-top:12px;font-size:58px;font-weight:800;letter-spacing:-.02em;line-height:1.12;}
+.q03-titel span{display:block;}
+.q03-verlauf{background:linear-gradient(90deg,#3fd4f0,#4f8dff 55%,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.q03-karte{margin-top:32px;padding:34px 42px;border-radius:32px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.q03-karte + .q03-karte{margin-top:22px;}
+.q03-klein{font-size:28px;color:#b9c4e0;}
+.q03-zahl{font-size:92px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1.05;}
+.q03-pille{display:inline-block;padding:8px 22px;border-radius:100px;font-size:25px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.q03-wabe{left:560px;top:160px;width:800px;height:760px;}
+.q03-wabe > *{position:absolute;}
+.q03-zelle{width:250px;height:289px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,rgba(143,200,238,.75),rgba(139,92,246,.6));}
+.q03-innen{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,#13235f,#1b1a5a);}
+.q03-an{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(150deg,#19c6e8,#2563eb 50%,#8b5cf6);opacity:0;}
+.q03-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:35px;font-weight:700;text-align:center;}
+.q03-text i{width:110px;height:121px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.q03-text small{font-size:28px;font-weight:700;color:#e6f6ff;}
+
+.q03-balken{margin-top:18px;}
+.q03-zeile{display:flex;justify-content:space-between;font-size:28px;color:#e2e8f8;margin-bottom:8px;}
+.q03-zeile b{font-weight:700;}
+.q03-spur{height:14px;border-radius:7px;background:rgba(255,255,255,.08);overflow:hidden;}
+.q03-fuell{height:100%;border-radius:7px;}
+.q03-pillen{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px;}
+
+</style>
+<div id="root" data-composition-id="q2-03-fibu" data-width="1920" data-height="1080" data-start="0" data-duration="10.6">
+  <div class="clip q03-bg" id="q03-hintergrund" data-start="0" data-duration="10.6" data-track-index="0"><div class="q03-glow"></div></div>
+  <div class="clip q03-ebene" id="q03-inhalt" data-start="0" data-duration="10.6" data-track-index="1">
+    <div class="q03-wabe" id="q03-wabe"><div class="q03-zelle" id="q03-z-agent" style="left:275px;top:236px"><div class="q03-innen"></div><div class="q03-an" id="q03-an-agent"></div><div class="q03-text"><i></i><small>KI-Agent</small></div></div><div class="q03-zelle" id="q03-z-fibu" style="left:142px;top:4px"><div class="q03-innen"></div><div class="q03-an" id="q03-an-fibu"></div><div class="q03-text">FIBU</div></div><div class="q03-zelle" id="q03-z-kontakte" style="left:408px;top:4px"><div class="q03-innen"></div><div class="q03-an" id="q03-an-kontakte"></div><div class="q03-text">Kontakte</div></div><div class="q03-zelle" id="q03-z-crm" style="left:541px;top:236px"><div class="q03-innen"></div><div class="q03-an" id="q03-an-crm"></div><div class="q03-text">CRM</div></div><div class="q03-zelle" id="q03-z-rechnungen" style="left:408px;top:466px"><div class="q03-innen"></div><div class="q03-an" id="q03-an-rechnungen"></div><div class="q03-text">Rechnungen</div></div><div class="q03-zelle" id="q03-z-projekte" style="left:142px;top:466px"><div class="q03-innen"></div><div class="q03-an" id="q03-an-projekte"></div><div class="q03-text">Projekte</div></div><div class="q03-zelle" id="q03-z-marketing" style="left:9px;top:236px"><div class="q03-innen"></div><div class="q03-an" id="q03-an-marketing"></div><div class="q03-text">Marketing</div></div></div>
+    <div class="q03-spalte">
+      <p class="q03-kicker" id="q03-kick">FIBU</p>
+      <p class="q03-titel" id="q03-titel">Buchführung mit <span class="q03-verlauf">EÜR, Bilanz und GuV</span></p>
+      <div class="q03-karte" id="q03-karte">
+        <p class="q03-klein">Ergebnis 2026</p>
+        <p class="q03-zahl" id="q03-zahl">0 €</p>
+        <div class="q03-balken" id="q03-r1"><div class="q03-zeile"><span>Erlöse</span><b>212.400 €</b></div><div class="q03-spur"><div class="q03-fuell" id="q03-f1" style="width:100%;background:linear-gradient(90deg,#19c6e8,#2563eb)"></div></div></div>
+        <div class="q03-balken" id="q03-r2"><div class="q03-zeile"><span>Aufwand</span><b>128.150 €</b></div><div class="q03-spur"><div class="q03-fuell" id="q03-f2" style="width:60%;background:linear-gradient(90deg,#6d5ce8,#8b5cf6)"></div></div></div>
+        <div class="q03-pillen"><span class="q03-pille" id="q03-p1">EÜR</span><span class="q03-pille" id="q03-p2">Bilanz</span><span class="q03-pille" id="q03-p3">GuV</span><span class="q03-pille" id="q03-p4">SKR03 / SKR04</span><span class="q03-pille" id="q03-p5">UStVA</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  gsap.set("#q03-wabe", {x:-520, y:0, scale:0.62, transformOrigin:"50% 50%"});
+  gsap.set("#q03-an-agent", {opacity:0});
+  gsap.set("#q03-an-fibu", {opacity:0});
+  gsap.set("#q03-an-kontakte", {opacity:0});
+  gsap.set("#q03-an-crm", {opacity:0});
+  gsap.set("#q03-an-rechnungen", {opacity:0});
+  gsap.set("#q03-an-projekte", {opacity:0});
+  gsap.set("#q03-an-marketing", {opacity:0});
+  tl.to("#q03-an-fibu", {opacity:1, duration:0.65, ease:"power2.out"}, 0.455);
+  tl.fromTo("#q03-kick", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.91, ease:"power3.out"}, 0.325);
+  tl.fromTo("#q03-titel", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 0.52);
+  tl.to("#q03-wabe", {scale:0.670, duration:0.585, yoyo:true, repeat:1, ease:"sine.inOut"}, 0.065);
+  tl.fromTo("#q03-karte", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 1.105);
+  const z = {v:0};
+  tl.fromTo(z, {v:0}, {v:84250, duration:1.82, ease:"power3.out", onUpdate: () => { q("#q03-zahl").textContent = euro(z.v); } }, 1.43);
+  tl.fromTo("#q03-f1", {scaleX:0}, {scaleX:1, duration:1.17, ease:"power3.out", transformOrigin:"0% 50%"}, 2.08);
+  tl.fromTo("#q03-f2", {scaleX:0}, {scaleX:1, duration:1.17, ease:"power3.out", transformOrigin:"0% 50%"}, 2.34);
+  tl.fromTo(["#q03-r1","#q03-r2"], {opacity:0}, {opacity:1, duration:0.52, stagger:0.26}, 1.95);
+  tl.fromTo("#q03-p1", {opacity:0, y:14, scale:0.9}, {opacity:1, y:0, scale:1, duration:0.52, ease:"back.out(2)"}, 3.419);
+  tl.fromTo("#q03-p2", {opacity:0, y:14, scale:0.9}, {opacity:1, y:0, scale:1, duration:0.52, ease:"back.out(2)"}, 3.588);
+  tl.fromTo("#q03-p3", {opacity:0, y:14, scale:0.9}, {opacity:1, y:0, scale:1, duration:0.52, ease:"back.out(2)"}, 3.757);
+  tl.fromTo("#q03-p4", {opacity:0, y:14, scale:0.9}, {opacity:1, y:0, scale:1, duration:0.52, ease:"back.out(2)"}, 3.926);
+  tl.fromTo("#q03-p5", {opacity:0, y:14, scale:0.9}, {opacity:1, y:0, scale:1, duration:0.52, ease:"back.out(2)"}, 4.095);
+  tl.to("#q03-an-fibu", {opacity:0.6, duration:0.9, yoyo:true, repeat:3, ease:"sine.inOut"}, 4.80);
+  tl.to("#q03-kick", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.90);
+  tl.to("#q03-titel", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.98);
+  tl.to("#q03-karte", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 9.06);
+  window.__timelines["q2-03-fibu"] = tl;
+})();
+</script>
+</template>

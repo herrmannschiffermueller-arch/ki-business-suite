@@ -1,0 +1,9 @@
+# Arbeitsdateien von HyperFrames (Prüfbilder, Bau-Pakete, Vorschau-Cache)
+.hyperframes/artifacts/
+.hyperframes/frame-packets/
+node_modules/
+.hyperframes/preview/
+.hyperframes/history-id
+.hyperframes/hf-ids-stamped.json
+.thumbnails/
+.waveform-cache/

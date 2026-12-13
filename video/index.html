@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1080, height=1920">
+    <!-- Version 2, Konzept „Waben-Baukasten“, 80 s – erzeugt von bin/v2-bauen.py. Version 1: archiv/index-v1.html -->
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js" integrity="sha384-sG0Hv1tP1lZCk9KQmrIbY/XNwi+OY84GQqhMscbnsoBFqAz8KNCil1kvfL3Hbbk2" crossorigin="anonymous"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: #081133; }
+      .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="80" data-width="1080" data-height="1920">
+      <div id="el-v2-01-alte-endkarte" class="scene" data-composition-id="v2-01-alte-endkarte" data-composition-src="compositions/v2/01-alte-endkarte.html" data-start="0" data-duration="9.1" data-track-index="0" data-track-kind="graphics"></div>
+      <div id="el-v2-02-wabe" class="scene" data-composition-id="v2-02-wabe" data-composition-src="compositions/v2/02-wabe.html" data-start="8.5" data-duration="10.1" data-track-index="1" data-track-kind="graphics"></div>
+      <div id="el-v2-03-fibu" class="scene" data-composition-id="v2-03-fibu" data-composition-src="compositions/v2/03-fibu.html" data-start="18" data-duration="10.6" data-track-index="0" data-track-kind="graphics"></div>
+      <div id="el-v2-04-vertrieb" class="scene" data-composition-id="v2-04-vertrieb" data-composition-src="compositions/v2/04-vertrieb.html" data-start="28" data-duration="10.6" data-track-index="1" data-track-kind="graphics"></div>
+      <div id="el-v2-05-projekte-marketing" class="scene" data-composition-id="v2-05-projekte-marketing" data-composition-src="compositions/v2/05-projekte-marketing.html" data-start="38" data-duration="10.6" data-track-index="0" data-track-kind="graphics"></div>
+      <div id="el-v2-06-ki-agent" class="scene" data-composition-id="v2-06-ki-agent" data-composition-src="compositions/v2/06-ki-agent.html" data-start="48" data-duration="11.6" data-track-index="1" data-track-kind="graphics"></div>
+      <div id="el-v2-07-saas" class="scene" data-composition-id="v2-07-saas" data-composition-src="compositions/v2/07-saas.html" data-start="59" data-duration="10.6" data-track-index="0" data-track-kind="graphics"></div>
+      <div id="el-v2-08-endkarte" class="scene" data-composition-id="v2-08-endkarte" data-composition-src="compositions/v2/08-endkarte.html" data-start="69" data-duration="11" data-track-index="1" data-track-kind="graphics"></div>
+
+      <audio id="el-bgm" src="assets/bgm/track-v2-80s.mp3" data-start="0" data-duration="80" data-track-index="11" data-volume="0.6"></audio>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+      (function () { var tl = window.__timelines["main"];
+        tl.to("#el-v2-01-alte-endkarte", { opacity: 0, duration: 0.6, ease: "power2.inOut" }, 8.5);
+        tl.fromTo("#el-v2-02-wabe", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.inOut" }, 8.5);
+        tl.to("#el-v2-02-wabe", { opacity: 0, duration: 0.6, ease: "power2.inOut" }, 18);
+        tl.fromTo("#el-v2-03-fibu", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.inOut" }, 18);
+        tl.to("#el-v2-03-fibu", { opacity: 0, duration: 0.6, ease: "power2.inOut" }, 28);
+        tl.fromTo("#el-v2-04-vertrieb", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.inOut" }, 28);
+        tl.to("#el-v2-04-vertrieb", { opacity: 0, duration: 0.6, ease: "power2.inOut" }, 38);
+        tl.fromTo("#el-v2-05-projekte-marketing", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.inOut" }, 38);
+        tl.to("#el-v2-05-projekte-marketing", { opacity: 0, duration: 0.6, ease: "power2.inOut" }, 48);
+        tl.fromTo("#el-v2-06-ki-agent", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.inOut" }, 48);
+        tl.to("#el-v2-06-ki-agent", { opacity: 0, duration: 0.6, ease: "power2.inOut" }, 59);
+        tl.fromTo("#el-v2-07-saas", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.inOut" }, 59);
+        tl.to("#el-v2-07-saas", { opacity: 0, duration: 0.6, ease: "power2.inOut" }, 69);
+        tl.fromTo("#el-v2-08-endkarte", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.inOut" }, 69);
+        tl.to({}, { duration: 80 }, 0);
+      })();
+    </script>
+  </body>
+</html>

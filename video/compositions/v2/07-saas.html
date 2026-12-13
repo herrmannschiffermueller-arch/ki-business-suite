@@ -1,0 +1,93 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.v07-bg{position:absolute;inset:0;background:linear-gradient(155deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.v07-glow{position:absolute;inset:0;background:radial-gradient(650px 430px at 95% 6%,rgba(76,181,224,.22),transparent 70%),radial-gradient(600px 490px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(540px 430px at 0% 65%,rgba(8,94,198,.30),transparent 70%);}
+.v07-ebene{position:absolute;inset:0;}
+.v07-ebene > *{position:absolute;}
+.v07-kicker{font-size:34px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.v07-titel{left:65px;right:151px;font-size:66px;font-weight:800;letter-spacing:-.02em;line-height:1.12;}
+.v07-titel span{display:block;}
+.v07-verlauf{background:linear-gradient(90deg,#3fd4f0,#4f8dff 55%,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.v07-karte{left:65px;right:151px;padding:48px 54px;border-radius:40px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.v07-klein{font-size:36px;color:#b9c4e0;}
+.v07-zahl{font-size:120px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1.05;}
+.v07-pille{display:inline-block;padding:10px 26px;border-radius:100px;font-size:30px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.v07-wabe{left:140px;top:620px;width:800px;height:760px;}
+.v07-wabe > *{position:absolute;}
+.v07-zelle{width:250px;height:289px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,rgba(143,200,238,.75),rgba(139,92,246,.6));}
+.v07-innen{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,#13235f,#1b1a5a);}
+.v07-an{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(150deg,#19c6e8,#2563eb 50%,#8b5cf6);opacity:0;}
+.v07-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:33px;font-weight:700;text-align:center;}
+.v07-text i{width:110px;height:121px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.v07-text small{font-size:27px;font-weight:700;color:#e6f6ff;}
+
+.v07-pillen{left:65px;right:151px;top:1030px;display:flex;flex-wrap:wrap;justify-content:center;gap:18px;}
+.v07-pillen .v07-pille{font-size:38px;padding:14px 32px;}
+.v07-sicher{top:1235px;}
+.v07-haken{display:flex;align-items:flex-start;gap:20px;margin-top:18px;font-size:34px;line-height:1.3;color:#e2e8f8;}
+.v07-haken i{flex:none;width:44px;height:44px;border-radius:50%;background:rgba(52,211,153,.2);color:#6ee7b7;font-style:normal;font-weight:800;font-size:28px;display:flex;align-items:center;justify-content:center;}
+.v07-schild{display:flex;align-items:center;gap:18px;font-size:36px;font-weight:700;}
+.v07-schild svg{width:50px;height:50px;color:#5ab0ff;flex:none;}
+
+</style>
+<div id="root" data-composition-id="v2-07-saas" data-width="1080" data-height="1920" data-start="0" data-duration="10.6">
+  <div class="clip v07-bg" id="v07-hintergrund" data-start="0" data-duration="10.6" data-track-index="0"><div class="v07-glow"></div></div>
+  <div class="clip v07-ebene" id="v07-inhalt" data-start="0" data-duration="10.6" data-track-index="1">
+    <div class="v07-wabe" id="v07-wabe"><div class="v07-zelle" id="v07-z-agent" style="left:275px;top:236px"><div class="v07-innen"></div><div class="v07-an" id="v07-an-agent"></div><div class="v07-text"><i></i><small>KI-Agent</small></div></div><div class="v07-zelle" id="v07-z-fibu" style="left:142px;top:4px"><div class="v07-innen"></div><div class="v07-an" id="v07-an-fibu"></div><div class="v07-text">FIBU</div></div><div class="v07-zelle" id="v07-z-kontakte" style="left:408px;top:4px"><div class="v07-innen"></div><div class="v07-an" id="v07-an-kontakte"></div><div class="v07-text">Kontakte</div></div><div class="v07-zelle" id="v07-z-crm" style="left:541px;top:236px"><div class="v07-innen"></div><div class="v07-an" id="v07-an-crm"></div><div class="v07-text">CRM</div></div><div class="v07-zelle" id="v07-z-rechnungen" style="left:408px;top:466px"><div class="v07-innen"></div><div class="v07-an" id="v07-an-rechnungen"></div><div class="v07-text">Rechnungen</div></div><div class="v07-zelle" id="v07-z-projekte" style="left:142px;top:466px"><div class="v07-innen"></div><div class="v07-an" id="v07-an-projekte"></div><div class="v07-text">Projekte</div></div><div class="v07-zelle" id="v07-z-marketing" style="left:9px;top:236px"><div class="v07-innen"></div><div class="v07-an" id="v07-an-marketing"></div><div class="v07-text">Marketing</div></div></div>
+    <p class="v07-kicker" id="v07-kick" style="left:65px;top:150px">Software-as-a-Service (SaaS)</p>
+    <p class="v07-titel" id="v07-titel" style="top:205px">Modular aufgebaut. <span class="v07-verlauf">Nimm, was du brauchst.</span></p>
+    <div class="v07-pillen" id="v07-pillen"><span class="v07-pille" id="v07-p1">einzeln lizenzierbar</span><span class="v07-pille" id="v07-p2">hochgradig skalierbar</span></div>
+    <div class="v07-karte v07-sicher" id="v07-sicher">
+      <div class="v07-schild"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.4"/></svg>Sicher bei dir</div>
+      <div class="v07-haken" id="v07-h1"><i>✓</i><span>AES-256 mit eigenem Schlüssel je Organisation</span></div><div class="v07-haken" id="v07-h2"><i>✓</i><span>DSGVO: keine Tracking-Cookies, keine Werbung</span></div><div class="v07-haken" id="v07-h3"><i>✓</i><span>Betrieb in einem deutschen Rechenzentrum</span></div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  gsap.set("#v07-wabe", {x:0, y:-700, scale:0.42, transformOrigin:"50% 50%"});
+  gsap.set("#v07-an-agent", {opacity:1});
+  gsap.set("#v07-an-fibu", {opacity:1});
+  gsap.set("#v07-an-kontakte", {opacity:1});
+  gsap.set("#v07-an-crm", {opacity:1});
+  gsap.set("#v07-an-rechnungen", {opacity:1});
+  gsap.set("#v07-an-projekte", {opacity:1});
+  gsap.set("#v07-an-marketing", {opacity:1});
+  tl.to("#v07-wabe", {y:-300, scale:0.7, duration:1.17, ease:"power3.inOut"}, 0.065);
+  tl.to("#v07-an-fibu", {opacity:0, duration:0.455}, 1.17);
+  tl.to("#v07-z-fibu", {opacity:0.25, duration:0.455}, 1.17);
+  tl.to("#v07-z-fibu", {opacity:1, duration:0.455, ease:"power2.out"}, 1.885);
+  tl.to("#v07-an-kontakte", {opacity:0, duration:0.455}, 1.209);
+  tl.to("#v07-z-kontakte", {opacity:0.25, duration:0.455}, 1.209);
+  tl.to("#v07-z-kontakte", {opacity:1, duration:0.455, ease:"power2.out"}, 2.145);
+  tl.to("#v07-an-crm", {opacity:0, duration:0.455}, 1.248);
+  tl.to("#v07-z-crm", {opacity:0.25, duration:0.455}, 1.248);
+  tl.to("#v07-z-crm", {opacity:1, duration:0.455, ease:"power2.out"}, 2.405);
+  tl.to("#v07-an-rechnungen", {opacity:0, duration:0.455}, 1.287);
+  tl.to("#v07-z-rechnungen", {opacity:0.25, duration:0.455}, 1.287);
+  tl.to("#v07-z-rechnungen", {opacity:1, duration:0.455, ease:"power2.out"}, 2.665);
+  tl.to("#v07-an-projekte", {opacity:0, duration:0.455}, 1.326);
+  tl.to("#v07-z-projekte", {opacity:0.25, duration:0.455}, 1.326);
+  tl.to("#v07-z-projekte", {opacity:1, duration:0.455, ease:"power2.out"}, 2.925);
+  tl.to("#v07-an-marketing", {opacity:0, duration:0.455}, 1.365);
+  tl.to("#v07-z-marketing", {opacity:0.25, duration:0.455}, 1.365);
+  tl.to("#v07-z-marketing", {opacity:1, duration:0.455, ease:"power2.out"}, 3.185);
+  tl.fromTo("#v07-kick", {opacity:0, x:80, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.91, ease:"power3.out"}, 0.91);
+  tl.fromTo("#v07-titel", {opacity:0, x:136, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 1.105);
+  tl.fromTo(["#v07-p1","#v07-p2"], {opacity:0, y:20, scale:0.9}, {opacity:1, y:0, scale:1, duration:0.585, stagger:0.26, ease:"back.out(2)"}, 2.6);
+  tl.fromTo("#v07-sicher", {opacity:0, x:160, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 3.38);
+  tl.fromTo("#v07-h1", {opacity:0, x:-20}, {opacity:1, x:0, duration:0.52, ease:"power3.out"}, 3.835);
+  tl.fromTo("#v07-h2", {opacity:0, x:-20}, {opacity:1, x:0, duration:0.52, ease:"power3.out"}, 4.225);
+  tl.fromTo("#v07-h3", {opacity:0, x:-20}, {opacity:1, x:0, duration:0.52, ease:"power3.out"}, 4.615);
+  tl.to("#v07-pillen", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.90);
+  tl.to("#v07-sicher", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.98);
+  window.__timelines["v2-07-saas"] = tl;
+})();
+</script>
+</template>

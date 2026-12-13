@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "preferences": {
+    "destination": {
+      "value": "youtube-shorts",
+      "confirmed_in": [
+        "ki-business-suite-video"
+      ],
+      "updated_at": "2026-11-19T14:34:56.987Z"
+    },
+    "aspect": {
+      "value": "1080x1920",
+      "confirmed_in": [
+        "ki-business-suite-video"
+      ],
+      "updated_at": "2026-11-19T14:34:57.268Z"
+    },
+    "language": {
+      "value": "de",
+      "confirmed_in": [
+        "ki-business-suite-video"
+      ],
+      "updated_at": "2026-11-19T14:34:57.460Z"
+    },
+    "flow": {
+      "value": "automation",
+      "confirmed_in": [
+        "ki-business-suite-video"
+      ],
+      "updated_at": "2026-11-19T14:34:57.646Z"
+    },
+    "storyboard": {
+      "value": "yes",
+      "confirmed_in": [
+        "ki-business-suite-video"
+      ],
+      "updated_at": "2026-11-19T14:34:57.825Z"
+    },
+    "style_preset.product-launch-video": {
+      "value": "blue-professional",
+      "confirmed_in": [
+        "ki-business-suite-video"
+      ],
+      "updated_at": "2026-11-19T14:37:01.174Z"
+    }
+  },
+  "sightings": {}
+}

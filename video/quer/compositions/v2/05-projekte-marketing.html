@@ -1,0 +1,99 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.q05-bg{position:absolute;inset:0;background:linear-gradient(120deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.q05-glow{position:absolute;inset:0;background:radial-gradient(760px 420px at 96% 4%,rgba(76,181,224,.22),transparent 70%),radial-gradient(760px 520px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(620px 460px at 0% 70%,rgba(8,94,198,.30),transparent 70%);}
+.q05-ebene{position:absolute;inset:0;}
+.q05-ebene > *{position:absolute;}
+.q05-spalte{left:880px;right:120px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;}
+.q05-kicker{font-size:28px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.q05-titel{margin-top:12px;font-size:58px;font-weight:800;letter-spacing:-.02em;line-height:1.12;}
+.q05-titel span{display:block;}
+.q05-verlauf{background:linear-gradient(90deg,#3fd4f0,#4f8dff 55%,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.q05-karte{margin-top:32px;padding:34px 42px;border-radius:32px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.q05-karte + .q05-karte{margin-top:22px;}
+.q05-klein{font-size:28px;color:#b9c4e0;}
+.q05-zahl{font-size:92px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1.05;}
+.q05-pille{display:inline-block;padding:8px 22px;border-radius:100px;font-size:25px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.q05-wabe{left:560px;top:160px;width:800px;height:760px;}
+.q05-wabe > *{position:absolute;}
+.q05-zelle{width:250px;height:289px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,rgba(143,200,238,.75),rgba(139,92,246,.6));}
+.q05-innen{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,#13235f,#1b1a5a);}
+.q05-an{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(150deg,#19c6e8,#2563eb 50%,#8b5cf6);opacity:0;}
+.q05-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:35px;font-weight:700;text-align:center;}
+.q05-text i{width:110px;height:121px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.q05-text small{font-size:28px;font-weight:700;color:#e6f6ff;}
+
+.q05-proj{display:flex;align-items:center;gap:18px;margin-top:16px;font-size:29px;}
+.q05-proj i{width:20px;height:20px;border-radius:50%;flex:none;}
+.q05-proj span{width:300px;flex:none;}
+.q05-spur{flex:1;height:14px;border-radius:7px;background:rgba(255,255,255,.08);overflow:hidden;}
+.q05-fuell{height:100%;border-radius:7px;background:linear-gradient(90deg,#19c6e8,#2563eb);}
+.q05-proj b{width:80px;text-align:right;font-weight:700;}
+.q05-art{margin-top:20px;font-size:25px;color:#b9c4e0;}
+.q05-mkt{display:flex;align-items:center;gap:26px;}
+.q05-mkt .q05-zahl{font-size:84px;}
+.q05-mkt p{font-size:29px;line-height:1.3;color:#e2e8f8;}
+.q05-frei{margin-top:8px;font-size:26px;color:#6ee7b7;font-weight:600;}
+
+</style>
+<div id="root" data-composition-id="q2-05-projekte-marketing" data-width="1920" data-height="1080" data-start="0" data-duration="10.6">
+  <div class="clip q05-bg" id="q05-hintergrund" data-start="0" data-duration="10.6" data-track-index="0"><div class="q05-glow"></div></div>
+  <div class="clip q05-ebene" id="q05-inhalt" data-start="0" data-duration="10.6" data-track-index="1">
+    <div class="q05-wabe" id="q05-wabe"><div class="q05-zelle" id="q05-z-agent" style="left:275px;top:236px"><div class="q05-innen"></div><div class="q05-an" id="q05-an-agent"></div><div class="q05-text"><i></i><small>KI-Agent</small></div></div><div class="q05-zelle" id="q05-z-fibu" style="left:142px;top:4px"><div class="q05-innen"></div><div class="q05-an" id="q05-an-fibu"></div><div class="q05-text">FIBU</div></div><div class="q05-zelle" id="q05-z-kontakte" style="left:408px;top:4px"><div class="q05-innen"></div><div class="q05-an" id="q05-an-kontakte"></div><div class="q05-text">Kontakte</div></div><div class="q05-zelle" id="q05-z-crm" style="left:541px;top:236px"><div class="q05-innen"></div><div class="q05-an" id="q05-an-crm"></div><div class="q05-text">CRM</div></div><div class="q05-zelle" id="q05-z-rechnungen" style="left:408px;top:466px"><div class="q05-innen"></div><div class="q05-an" id="q05-an-rechnungen"></div><div class="q05-text">Rechnungen</div></div><div class="q05-zelle" id="q05-z-projekte" style="left:142px;top:466px"><div class="q05-innen"></div><div class="q05-an" id="q05-an-projekte"></div><div class="q05-text">Projekte</div></div><div class="q05-zelle" id="q05-z-marketing" style="left:9px;top:236px"><div class="q05-innen"></div><div class="q05-an" id="q05-an-marketing"></div><div class="q05-text">Marketing</div></div></div>
+    <div class="q05-spalte">
+      <p class="q05-kicker" id="q05-kick">Arbeit</p>
+      <p class="q05-titel" id="q05-titel"><span class="q05-verlauf">Projekte</span> und Marketing</p>
+      <div class="q05-karte" id="q05-karte1">
+        <p class="q05-klein">Portfolio · Ampeln · Roadmap</p>
+        <div class="q05-proj" id="q05-pr1"><i style="background:#34d399"></i><span>Website-Relaunch</span><div class="q05-spur"><div class="q05-fuell" id="q05-pf1" style="width:72%"></div></div><b>72 %</b></div><div class="q05-proj" id="q05-pr2"><i style="background:#fbbf24"></i><span>ERP-Einführung</span><div class="q05-spur"><div class="q05-fuell" id="q05-pf2" style="width:45%"></div></div><b>45 %</b></div><div class="q05-proj" id="q05-pr3"><i style="background:#34d399"></i><span>Messe 2027</span><div class="q05-spur"><div class="q05-fuell" id="q05-pf3" style="width:20%"></div></div><b>20 %</b></div>
+        <p class="q05-art" id="q05-art">klassisch oder agil mit Scrum und Kanban</p>
+      </div>
+      <div class="q05-karte" id="q05-karte2">
+        <div class="q05-mkt"><p class="q05-zahl" id="q05-zahl">0</p><p>persönliche Mail-Entwürfe vom KI-Agenten</p></div>
+        <p class="q05-frei" id="q05-frei">Versand erst nach deiner Freigabe</p>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  gsap.set("#q05-wabe", {x:-520, y:0, scale:0.62, transformOrigin:"50% 50%"});
+  gsap.set("#q05-an-agent", {opacity:0});
+  gsap.set("#q05-an-fibu", {opacity:0});
+  gsap.set("#q05-an-kontakte", {opacity:1});
+  gsap.set("#q05-an-crm", {opacity:1});
+  gsap.set("#q05-an-rechnungen", {opacity:1});
+  gsap.set("#q05-an-projekte", {opacity:0});
+  gsap.set("#q05-an-marketing", {opacity:0});
+  tl.to("#q05-an-kontakte", {opacity:0, duration:0.585, ease:"power2.out"}, 0.13);
+  tl.to("#q05-an-crm", {opacity:0, duration:0.585, ease:"power2.out"}, 0.195);
+  tl.to("#q05-an-rechnungen", {opacity:0, duration:0.585, ease:"power2.out"}, 0.26);
+  tl.to("#q05-an-projekte", {opacity:1, duration:0.65, ease:"power2.out"}, 0.455);
+  tl.to("#q05-an-marketing", {opacity:1, duration:0.65, ease:"power2.out"}, 0.741);
+  tl.fromTo("#q05-kick", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.91, ease:"power3.out"}, 0.325);
+  tl.fromTo("#q05-titel", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 0.52);
+  tl.to("#q05-wabe", {scale:0.670, duration:0.585, yoyo:true, repeat:1, ease:"sine.inOut"}, 0.065);
+  tl.fromTo("#q05-karte1", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 1.105);
+  tl.fromTo(["#q05-pr1","#q05-pr2","#q05-pr3"], {opacity:0, x:-24}, {opacity:1, x:0, duration:0.585, stagger:0.195, ease:"power3.out"}, 1.495);
+  tl.fromTo(["#q05-pf1","#q05-pf2","#q05-pf3"], {scaleX:0}, {scaleX:1, duration:1.04, stagger:0.195, ease:"power3.out", transformOrigin:"0% 50%"}, 1.82);
+  tl.fromTo("#q05-art", {opacity:0}, {opacity:1, duration:0.52}, 2.6);
+  tl.fromTo("#q05-karte2", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 2.99);
+  const z = {v:0};
+  tl.fromTo(z, {v:0}, {v:48, duration:1.43, ease:"power2.out", onUpdate: () => { q("#q05-zahl").textContent = Math.round(z.v); } }, 3.25);
+  tl.fromTo("#q05-frei", {opacity:0, y:12}, {opacity:1, y:0, duration:0.585, ease:"power3.out"}, 4.55);
+  tl.to("#q05-an-projekte", {opacity:0.6, duration:0.9, yoyo:true, repeat:3, ease:"sine.inOut"}, 4.80);
+  tl.to("#q05-an-marketing", {opacity:0.6, duration:0.9, yoyo:true, repeat:3, ease:"sine.inOut"}, 4.80);
+  tl.to("#q05-kick", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.90);
+  tl.to("#q05-titel", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.98);
+  tl.to("#q05-karte1", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 9.06);
+  tl.to("#q05-karte2", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 9.14);
+  window.__timelines["q2-05-projekte-marketing"] = tl;
+})();
+</script>
+</template>

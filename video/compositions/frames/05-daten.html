@@ -1,0 +1,62 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:1080px;height:1920px;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.k05-bg{position:absolute;inset:0;background:linear-gradient(155deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.k05-glow{position:absolute;inset:0;background:radial-gradient(650px 430px at 95% 6%,rgba(76,181,224,.22),transparent 70%),radial-gradient(600px 490px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(540px 430px at 0% 65%,rgba(8,94,198,.30),transparent 70%);}
+.k05-ebene{position:absolute;inset:0;}
+.k05-ebene > *{position:absolute;}
+.k05-kopf{left:65px;right:151px;top:76px;display:flex;align-items:center;gap:32px;padding-bottom:38px;border-bottom:1.5px solid rgba(143,200,238,.28);}
+.k05-kopf img{width:108px;height:auto;display:block;}
+.k05-kopf b{display:block;font-size:50px;font-weight:700;line-height:1.15;}
+.k05-kopf i{display:block;font-style:normal;font-size:35px;color:#b9c4e0;}
+.k05-punkt{width:24px;height:24px;border-radius:50%;background:#34d399;margin-left:auto;box-shadow:0 0 0 11px rgba(52,211,153,.18);}
+.k05-kicker{font-size:34px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.k05-frage{right:151px;max-width:713px;padding:37px 48px;border-radius:54px 54px 13px 54px;font-size:52px;font-weight:600;line-height:1.25;background:linear-gradient(120deg,#2563eb,#8b5cf6);}
+.k05-antwort{left:65px;right:151px;padding:54px;border-radius:54px 54px 54px 13px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.k05-von{display:flex;align-items:center;gap:22px;font-size:32px;color:#b9c4e0;margin-bottom:32px;}
+.k05-von i{width:58px;height:64px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.k05-klein{font-size:39px;color:#b9c4e0;}
+.k05-zahl{font-size:140px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1;}
+.k05-schildzeile{display:flex;align-items:center;gap:43px;margin-bottom:22px;}
+.k05-schild{width:151px;height:151px;flex:none;}
+.k05-schildzeile p{font-size:69px;font-weight:800;line-height:1.1;}
+.k05-haken{display:flex;gap:32px;align-items:flex-start;font-size:44px;line-height:1.35;padding:28px 0;}
+.k05-kreis{flex:none;display:grid;place-items:center;width:69px;height:69px;border-radius:50%;background:#34d399;color:#0b2a1f;font-weight:800;font-size:39px;}
+</style>
+<div data-hf-id="hf-veml" id="root" data-composition-id="05-daten" data-width="1080" data-height="1920" data-start="0" data-duration="4.4">
+  <div data-hf-id="hf-sl2d" class="clip k05-bg" id="k05-hintergrund" data-start="0" data-duration="4.4" data-track-index="0"><div data-hf-id="hf-c11w" class="k05-glow"></div></div>
+  <div data-hf-id="hf-3kh0" class="clip k05-ebene" id="k05-inhalt" data-start="0" data-duration="4.4" data-track-index="1">
+    <div data-hf-id="hf-ijoq" class="k05-kopf" id="k05-kopf"><img data-hf-id="hf-eme0" id="k05-avatar" src="assets/kbs-zeichen.png" alt=""><div data-hf-id="hf-yeow"><b data-hf-id="hf-geh6">WebAgent</b><i data-hf-id="hf-j5dy">KI Business Suite</i></div><span data-hf-id="hf-6aba" class="k05-punkt"></span></div>
+    <div data-hf-id="hf-58n0" class="k05-frage" id="k05-frage" style="top:346px">Und meine Daten?</div>
+    <div data-hf-id="hf-zlpo" class="k05-antwort" id="k05-karte" style="top:562px">
+      <div data-hf-id="hf-vqpb" class="k05-von"><i data-hf-id="hf-wt6k"></i>WebAgent</div>
+      <div data-hf-id="hf-ml8x" class="k05-schildzeile">
+        <svg data-hf-id="hf-qt35" viewBox="0 0 24 24" class="k05-schild" fill="none" stroke="#19c6e8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path data-hf-id="hf-wqhs" id="k05-p1" pathLength="1" d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z" /><path data-hf-id="hf-06u8" id="k05-p2" pathLength="1" d="m8.8 12.2 2.2 2.2 4.3-4.4" /></svg>
+        <p data-hf-id="hf-nvdc" id="k05-titel">Sicher bei dir.</p>
+      </div>
+      <div data-hf-id="hf-qq4t" class="k05-haken" id="k05-h0"><span data-hf-id="hf-a3g3" class="k05-kreis" id="k05-k0">✓</span><span data-hf-id="hf-3l4e" id="k05-t0">AES-256-verschlüsselt, eigener Schlüssel je Organisation</span></div><div data-hf-id="hf-pyh0" class="k05-haken" id="k05-h1"><span data-hf-id="hf-u1w0" class="k05-kreis" id="k05-k1">✓</span><span data-hf-id="hf-3b14" id="k05-t1">DSGVO: keine Tracking-Cookies, keine Werbung</span></div><div data-hf-id="hf-0tyn" class="k05-haken" id="k05-h2"><span data-hf-id="hf-3lm9" class="k05-kreis" id="k05-k2">✓</span><span data-hf-id="hf-o7fg" id="k05-t2">KI mit Modellen, die in der EU betrieben werden</span></div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const qa = (s) => Array.from(document.querySelectorAll(s));
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  tl.fromTo("#k05-frage", {opacity:0, y:40, scale:0.94}, {opacity:1, y:0, scale:1, duration:0.55, ease:"back.out(1.6)"}, 0.1);
+  tl.fromTo("#k05-karte", {opacity:0, clipPath:"inset(0 0 100% 0 round 54px)"}, {opacity:1, clipPath:"inset(0 0 0% 0 round 54px)", duration:0.6, ease:"power3.out"}, 0.8);
+  tl.fromTo("#k05-p1", {strokeDasharray:1, strokeDashoffset:1}, {strokeDashoffset:0, duration:0.7, ease:"power2.inOut"}, 0.9);
+  tl.fromTo("#k05-p2", {strokeDasharray:1, strokeDashoffset:1}, {strokeDashoffset:0, duration:0.35, ease:"power2.out"}, 1.5);
+  tl.fromTo("#k05-titel", {opacity:0, x:-20}, {opacity:1, x:0, duration:0.5, ease:"power3.out"}, 1.3);
+  [0, 1, 2].forEach(i => {
+    tl.fromTo("#k05-k" + i, {scale:0, opacity:0}, {scale:1, opacity:1, duration:0.4, ease:"back.out(2.6)"}, 1.8 + i * 0.5);
+    tl.fromTo("#k05-t" + i, {opacity:0, x:-24}, {opacity:1, x:0, duration:0.45, ease:"power3.out"}, 1.85 + i * 0.5);
+  });
+  tl.fromTo("#k05-avatar", {filter:"drop-shadow(0 0 0px rgba(76,181,224,0)) brightness(1)"}, {filter:"drop-shadow(0 0 26px rgba(76,181,224,.9)) brightness(1.25)", duration:0.7, ease:"power2.out"}, 3.3);
+  window.__timelines["05-daten"] = tl;
+})();
+</script>
+</template>

@@ -1,0 +1,76 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.q01-bg{position:absolute;inset:0;background:linear-gradient(120deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.q01-glow{position:absolute;inset:0;background:radial-gradient(760px 420px at 96% 4%,rgba(76,181,224,.22),transparent 70%),radial-gradient(760px 520px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(620px 460px at 0% 70%,rgba(8,94,198,.30),transparent 70%);}
+.q01-ebene{position:absolute;inset:0;}
+.q01-ebene > *{position:absolute;}
+.q01-spalte{left:880px;right:120px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;}
+.q01-kicker{font-size:28px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.q01-titel{margin-top:12px;font-size:58px;font-weight:800;letter-spacing:-.02em;line-height:1.12;}
+.q01-titel span{display:block;}
+.q01-verlauf{background:linear-gradient(90deg,#3fd4f0,#4f8dff 55%,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.q01-karte{margin-top:32px;padding:34px 42px;border-radius:32px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.q01-karte + .q01-karte{margin-top:22px;}
+.q01-klein{font-size:28px;color:#b9c4e0;}
+.q01-zahl{font-size:92px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1.05;}
+.q01-pille{display:inline-block;padding:8px 22px;border-radius:100px;font-size:25px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.q01-wabe{left:560px;top:160px;width:800px;height:760px;}
+.q01-wabe > *{position:absolute;}
+.q01-zelle{width:250px;height:289px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,rgba(143,200,238,.75),rgba(139,92,246,.6));}
+.q01-innen{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,#13235f,#1b1a5a);}
+.q01-an{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(150deg,#19c6e8,#2563eb 50%,#8b5cf6);opacity:0;}
+.q01-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:35px;font-weight:700;text-align:center;}
+.q01-text i{width:110px;height:121px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.q01-text small{font-size:28px;font-weight:700;color:#e6f6ff;}
+
+.q01-schein{left:-10px;top:90px;width:900px;height:900px;background:radial-gradient(closest-side,rgba(76,181,224,.38),rgba(131,106,220,.18) 55%,transparent);}
+.q01-zeichen{left:260px;top:342px;width:360px;height:396px;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.q01-endtext{left:820px;right:100px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;}
+.q01-wortmarke{font-size:96px;font-weight:800;letter-spacing:-.02em;line-height:1.05;}
+.q01-ki{background:linear-gradient(90deg,#3fd4f0,#4f8dff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.q01-claim{margin-top:14px;font-size:26px;}
+.q01-bereiche{margin-top:44px;font-size:38px;font-weight:600;color:#b9c4e0;line-height:1.45;}
+.q01-bereiche span{display:block;}
+.q01-linie{width:320px;height:8px;margin:34px 0;border-radius:8px;background:linear-gradient(90deg,#19c6e8,#2563eb 45%,#8b5cf6);}
+.q01-name{margin-top:14px;font-size:62px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;}
+.q01-kontaktzeile{display:flex;align-items:baseline;gap:34px;margin-top:10px;}
+.q01-mail{font-size:52px;font-weight:700;color:#19c6e8;}
+.q01-web{font-size:34px;color:#8a97b8;}
+.q01-test{align-self:flex-start;margin-top:30px;padding:12px 34px;border-radius:100px;font-size:34px;font-weight:800;color:#6ee7b7;background:rgba(52,211,153,.16);border:2px solid rgba(110,231,183,.55);}
+
+</style>
+<div id="root" data-composition-id="q2-01-alte-endkarte" data-width="1920" data-height="1080" data-start="0" data-duration="9.1">
+  <div class="clip q01-bg" id="q01-hintergrund" data-start="0" data-duration="9.1" data-track-index="0"><div class="q01-glow"></div></div>
+  <div class="clip q01-ebene" id="q01-inhalt" data-start="0" data-duration="9.1" data-track-index="1">
+    <div class="q01-schein" id="q01-schein"></div>
+    <div class="q01-zeichen" id="q01-zeichen"></div>
+    <div class="q01-endtext" id="q01-endtext">
+      <p class="q01-wortmarke" id="q01-wortmarke"><span class="q01-ki">KI</span> Business Suite</p>
+      <p class="q01-kicker q01-claim" id="q01-claim">Intelligente Lösungen für Unternehmen</p>
+      <div id="q01-kontakt">
+        <p class="q01-bereiche"><span id="q01-b1">Buchhaltung · Kunden · Rechnungen</span><span id="q01-b2">Projekte · Marketing</span></p>
+        <div class="q01-linie" id="q01-linie"></div>
+        <p class="q01-kicker" id="q01-jetzt">Jetzt kennenlernen</p>
+        <p class="q01-name" id="q01-name">Herrmann Schiffermüller</p>
+        <div class="q01-kontaktzeile"><p class="q01-mail" id="q01-mail">hsc@hsc-sa.de</p><p class="q01-web" id="q01-web">hsc-sa.de/ki-business-suite</p></div>
+      </div>
+      
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  tl.fromTo("#q01-zeichen", {filter:"brightness(1.18)"}, {filter:"brightness(1)", duration:1.56, ease:"sine.inOut"}, 0);
+  tl.to("#q01-kontakt > *", {opacity:0, y:60, filter:"blur(8px)", duration:0.9, stagger:0.1, ease:"power2.in"}, 5.3);
+  tl.to("#q01-schein", {opacity:0.55, duration:1.6, ease:"sine.inOut"}, 5.9);
+  tl.fromTo("#q01-zeichen", {scale:1}, {scale:1.04, duration:1.1, yoyo:true, repeat:1, ease:"sine.inOut", transformOrigin:"50% 50%", immediateRender:false}, 6.1);
+  window.__timelines["q2-01-alte-endkarte"] = tl;
+})();
+</script>
+</template>

@@ -1,0 +1,65 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:1080px;height:1920px;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.k04-bg{position:absolute;inset:0;background:linear-gradient(155deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.k04-glow{position:absolute;inset:0;background:radial-gradient(650px 430px at 95% 6%,rgba(76,181,224,.22),transparent 70%),radial-gradient(600px 490px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(540px 430px at 0% 65%,rgba(8,94,198,.30),transparent 70%);}
+.k04-ebene{position:absolute;inset:0;}
+.k04-ebene > *{position:absolute;}
+.k04-kopf{left:65px;right:151px;top:76px;display:flex;align-items:center;gap:32px;padding-bottom:38px;border-bottom:1.5px solid rgba(143,200,238,.28);}
+.k04-kopf img{width:108px;height:auto;display:block;}
+.k04-kopf b{display:block;font-size:50px;font-weight:700;line-height:1.15;}
+.k04-kopf i{display:block;font-style:normal;font-size:35px;color:#b9c4e0;}
+.k04-punkt{width:24px;height:24px;border-radius:50%;background:#34d399;margin-left:auto;box-shadow:0 0 0 11px rgba(52,211,153,.18);}
+.k04-kicker{font-size:34px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.k04-frage{right:151px;max-width:713px;padding:37px 48px;border-radius:54px 54px 13px 54px;font-size:52px;font-weight:600;line-height:1.25;background:linear-gradient(120deg,#2563eb,#8b5cf6);}
+.k04-antwort{left:65px;right:151px;padding:54px;border-radius:54px 54px 54px 13px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.k04-von{display:flex;align-items:center;gap:22px;font-size:32px;color:#b9c4e0;margin-bottom:32px;}
+.k04-von i{width:58px;height:64px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.k04-klein{font-size:39px;color:#b9c4e0;}
+.k04-zahl{font-size:140px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1;}
+.k04-karte{left:65px;right:151px;padding:48px 54px;border-radius:48px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.k04-kopfz{display:flex;justify-content:space-between;align-items:baseline;font-size:35px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8fc8ee;}
+.k04-kopfz em{font-style:normal;letter-spacing:0;text-transform:none;font-weight:600;color:#8a97b8;}
+.k04-wert{font-size:91px;font-weight:800;color:#19c6e8;margin-top:17px;letter-spacing:-.02em;line-height:1.08;}
+.k04-text{font-size:41px;color:#b9c4e0;margin-top:17px;line-height:1.35;}
+.k04-balken{height:14px;border-radius:14px;background:rgba(143,200,238,.18);margin-top:26px;overflow:hidden;}
+.k04-balken span{display:block;height:100%;width:100%;border-radius:14px;background:linear-gradient(90deg,#19c6e8,#2563eb 55%,#8b5cf6);transform-origin:0 50%;}
+</style>
+<div data-hf-id="hf-z6ro" id="root" data-composition-id="04-was-steht-an" data-width="1080" data-height="1920" data-start="0" data-duration="5.5">
+  <div data-hf-id="hf-2o4h" class="clip k04-bg" id="k04-hintergrund" data-start="0" data-duration="5.5" data-track-index="0"><div data-hf-id="hf-u963" class="k04-glow"></div></div>
+  <div data-hf-id="hf-u16y" class="clip k04-ebene" id="k04-inhalt" data-start="0" data-duration="5.5" data-track-index="1">
+    <div data-hf-id="hf-5h1a" class="k04-kopf" id="k04-kopf"><img data-hf-id="hf-kazt" id="k04-avatar" src="assets/kbs-zeichen.png" alt=""><div data-hf-id="hf-yeow"><b data-hf-id="hf-geh6">WebAgent</b><i data-hf-id="hf-j5dy">KI Business Suite</i></div><span data-hf-id="hf-z6kn" class="k04-punkt"></span></div>
+    <div data-hf-id="hf-w0ib" class="k04-frage" id="k04-frage" style="top:346px">Was steht diese Woche an?</div>
+    <div data-hf-id="hf-8d57" class="k04-karte" id="k04-karte1" style="top:562px">
+      <div data-hf-id="hf-rxqi" class="k04-kopfz"><span data-hf-id="hf-gxk4">Vertrieb</span><em data-hf-id="hf-8jv9">gewichtet</em></div>
+      <p data-hf-id="hf-j4xb" class="k04-wert"><span data-hf-id="hf-lsjq" id="k04-pipe">0 €</span> Pipeline</p>
+      <p data-hf-id="hf-d50n" class="k04-text" id="k04-schritt">Nächster Schritt: Angebot an Nordlicht UG · Do.</p>
+    </div>
+    <div data-hf-id="hf-t7x8" class="k04-karte" id="k04-karte2" style="top:1004px">
+      <div data-hf-id="hf-mudq" class="k04-kopfz"><span data-hf-id="hf-6145">Projekte</span><em data-hf-id="hf-wljn">diese Woche</em></div>
+      <p data-hf-id="hf-0npi" class="k04-wert" id="k04-projekt" style="font-size:67px;color:#ffffff">Website-Relaunch: Entwurf</p>
+      <div data-hf-id="hf-padl" class="k04-balken"><span data-hf-id="hf-xug2" id="k04-fuell"></span></div>
+      <p data-hf-id="hf-ukh3" class="k04-text" id="k04-meta">fällig Fr. · 12,5 Std. erfasst</p>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const qa = (s) => Array.from(document.querySelectorAll(s));
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  tl.fromTo("#k04-frage", {opacity:0, y:40, scale:0.94}, {opacity:1, y:0, scale:1, duration:0.55, ease:"back.out(1.6)"}, 0.1);
+  tl.fromTo("#k04-karte1", {opacity:0, x:-90}, {opacity:1, x:0, duration:0.6, ease:"power3.out"}, 1.0);
+  const z = { v: 0 };
+  tl.fromTo(z, {v:0}, {v:42500, duration:1.1, ease:"power3.out", onUpdate: () => { q("#k04-pipe").textContent = euro(z.v); } }, 1.15);
+  tl.fromTo("#k04-schritt", {opacity:0, y:14}, {opacity:1, y:0, duration:0.45, ease:"power3.out"}, 2.2);
+  tl.fromTo("#k04-karte2", {opacity:0, x:-90}, {opacity:1, x:0, duration:0.6, ease:"power3.out"}, 2.8);
+  tl.fromTo("#k04-fuell", {scaleX:0}, {scaleX:0.72, duration:0.9, ease:"power3.out"}, 3.25);
+  tl.fromTo("#k04-meta", {opacity:0, y:14}, {opacity:1, y:0, duration:0.45, ease:"power3.out"}, 3.8);
+  window.__timelines["04-was-steht-an"] = tl;
+})();
+</script>
+</template>

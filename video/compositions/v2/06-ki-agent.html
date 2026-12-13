@@ -1,0 +1,91 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.v06-bg{position:absolute;inset:0;background:linear-gradient(155deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.v06-glow{position:absolute;inset:0;background:radial-gradient(650px 430px at 95% 6%,rgba(76,181,224,.22),transparent 70%),radial-gradient(600px 490px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(540px 430px at 0% 65%,rgba(8,94,198,.30),transparent 70%);}
+.v06-ebene{position:absolute;inset:0;}
+.v06-ebene > *{position:absolute;}
+.v06-kicker{font-size:34px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.v06-titel{left:65px;right:151px;font-size:66px;font-weight:800;letter-spacing:-.02em;line-height:1.12;}
+.v06-titel span{display:block;}
+.v06-verlauf{background:linear-gradient(90deg,#3fd4f0,#4f8dff 55%,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.v06-karte{left:65px;right:151px;padding:48px 54px;border-radius:40px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.v06-klein{font-size:36px;color:#b9c4e0;}
+.v06-zahl{font-size:120px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1.05;}
+.v06-pille{display:inline-block;padding:10px 26px;border-radius:100px;font-size:30px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.v06-wabe{left:140px;top:620px;width:800px;height:760px;}
+.v06-wabe > *{position:absolute;}
+.v06-zelle{width:250px;height:289px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,rgba(143,200,238,.75),rgba(139,92,246,.6));}
+.v06-innen{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,#13235f,#1b1a5a);}
+.v06-an{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(150deg,#19c6e8,#2563eb 50%,#8b5cf6);opacity:0;}
+.v06-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:33px;font-weight:700;text-align:center;}
+.v06-text i{width:110px;height:121px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.v06-text small{font-size:27px;font-weight:700;color:#e6f6ff;}
+
+.v06-hinweis{left:65px;right:151px;top:680px;font-size:32px;color:#8fc8ee;font-weight:600;}
+.v06-frage{right:151px;top:770px;padding:30px 44px;border-radius:48px 48px 12px 48px;font-size:44px;font-weight:600;background:linear-gradient(120deg,#2563eb,#8b5cf6);}
+.v06-antwort{top:930px;border-radius:48px 48px 48px 12px;}
+.v06-von{display:flex;align-items:center;gap:20px;font-size:30px;color:#b9c4e0;margin-bottom:10px;}
+.v06-von i{width:52px;height:58px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.v06-punkt{display:inline-block;width:14px;height:14px;border-radius:50%;background:#8fc8ee;margin-left:8px;}
+.v06-eintrag{margin-top:24px;}
+.v06-eintrag p{margin-top:8px;font-size:38px;font-weight:600;line-height:1.25;}
+
+</style>
+<div id="root" data-composition-id="v2-06-ki-agent" data-width="1080" data-height="1920" data-start="0" data-duration="11.6">
+  <div class="clip v06-bg" id="v06-hintergrund" data-start="0" data-duration="11.6" data-track-index="0"><div class="v06-glow"></div></div>
+  <div class="clip v06-ebene" id="v06-inhalt" data-start="0" data-duration="11.6" data-track-index="1">
+    <div class="v06-wabe" id="v06-wabe"><div class="v06-zelle" id="v06-z-agent" style="left:275px;top:236px"><div class="v06-innen"></div><div class="v06-an" id="v06-an-agent"></div><div class="v06-text"><i></i><small>KI-Agent</small></div></div><div class="v06-zelle" id="v06-z-fibu" style="left:142px;top:4px"><div class="v06-innen"></div><div class="v06-an" id="v06-an-fibu"></div><div class="v06-text">FIBU</div></div><div class="v06-zelle" id="v06-z-kontakte" style="left:408px;top:4px"><div class="v06-innen"></div><div class="v06-an" id="v06-an-kontakte"></div><div class="v06-text">Kontakte</div></div><div class="v06-zelle" id="v06-z-crm" style="left:541px;top:236px"><div class="v06-innen"></div><div class="v06-an" id="v06-an-crm"></div><div class="v06-text">CRM</div></div><div class="v06-zelle" id="v06-z-rechnungen" style="left:408px;top:466px"><div class="v06-innen"></div><div class="v06-an" id="v06-an-rechnungen"></div><div class="v06-text">Rechnungen</div></div><div class="v06-zelle" id="v06-z-projekte" style="left:142px;top:466px"><div class="v06-innen"></div><div class="v06-an" id="v06-an-projekte"></div><div class="v06-text">Projekte</div></div><div class="v06-zelle" id="v06-z-marketing" style="left:9px;top:236px"><div class="v06-innen"></div><div class="v06-an" id="v06-an-marketing"></div><div class="v06-text">Marketing</div></div></div>
+    <p class="v06-kicker" id="v06-kick" style="left:65px;top:530px">KI-Agent</p>
+    <p class="v06-titel" id="v06-titel" style="top:585px">Kennt <span class="v06-verlauf" style="display:inline">alle deine Apps.</span></p>
+    <p class="v06-hinweis" id="v06-hinweis">Modelle in der EU · ändert nur nach deiner Freigabe</p>
+    <div class="v06-frage" id="v06-frage">Was steht diese Woche an?</div>
+    <div class="v06-karte v06-antwort" id="v06-antwort">
+      <div class="v06-von" id="v06-von"><i></i>KI-Agent<span id="v06-denk"><span class="v06-punkt"></span><span class="v06-punkt"></span><span class="v06-punkt"></span></span></div>
+      <div class="v06-eintrag" id="v06-e1"><span class="v06-pille">CRM</span><p>Angebot an Nordlicht UG – Do.</p></div><div class="v06-eintrag" id="v06-e2"><span class="v06-pille">Rechnungen</span><p>2 überfällig · 3.530 €</p></div><div class="v06-eintrag" id="v06-e3"><span class="v06-pille">Projekte</span><p>Meilenstein Relaunch – Fr.</p></div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  gsap.set("#v06-wabe", {x:0, y:-700, scale:0.42, transformOrigin:"50% 50%"});
+  gsap.set("#v06-an-agent", {opacity:0});
+  gsap.set("#v06-an-fibu", {opacity:0});
+  gsap.set("#v06-an-kontakte", {opacity:0});
+  gsap.set("#v06-an-crm", {opacity:0});
+  gsap.set("#v06-an-rechnungen", {opacity:0});
+  gsap.set("#v06-an-projekte", {opacity:1});
+  gsap.set("#v06-an-marketing", {opacity:1});
+  tl.to("#v06-an-projekte", {opacity:0, duration:0.585, ease:"power2.out"}, 0.13);
+  tl.to("#v06-an-marketing", {opacity:0, duration:0.585, ease:"power2.out"}, 0.195);
+  tl.to("#v06-an-agent", {opacity:1, duration:0.65, ease:"power2.out"}, 0.455);
+  tl.to("#v06-an-fibu", {opacity:1, duration:0.455, ease:"power2.out"}, 1.17);
+  tl.to("#v06-an-kontakte", {opacity:1, duration:0.455, ease:"power2.out"}, 1.326);
+  tl.to("#v06-an-crm", {opacity:1, duration:0.455, ease:"power2.out"}, 1.482);
+  tl.to("#v06-an-rechnungen", {opacity:1, duration:0.455, ease:"power2.out"}, 1.638);
+  tl.to("#v06-an-projekte", {opacity:1, duration:0.455, ease:"power2.out"}, 1.794);
+  tl.to("#v06-an-marketing", {opacity:1, duration:0.455, ease:"power2.out"}, 1.95);
+  tl.fromTo("#v06-kick", {opacity:0, x:80, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.91, ease:"power3.out"}, 0.325);
+  tl.fromTo("#v06-titel", {opacity:0, x:136, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 0.52);
+  tl.fromTo("#v06-hinweis", {opacity:0, x:64, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.91, ease:"power3.out"}, 1.17);
+  tl.fromTo("#v06-frage", {opacity:0, y:30, scale:0.92}, {opacity:1, y:0, scale:1, duration:0.65, ease:"back.out(1.8)", transformOrigin:"100% 100%"}, 1.69);
+  tl.fromTo("#v06-antwort", {opacity:0, x:160, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 2.47);
+  tl.fromTo("#v06-denk", {opacity:1}, {opacity:0, duration:0.26}, 3.38);
+  tl.fromTo("#v06-denk .v06-punkt", {opacity:0.3}, {opacity:1, duration:0.325, stagger:0.156, repeat:1, yoyo:true}, 2.535);
+  tl.fromTo("#v06-e1", {opacity:0, y:22}, {opacity:1, y:0, duration:0.65, ease:"power3.out"}, 3.51);
+  tl.fromTo("#v06-e2", {opacity:0, y:22}, {opacity:1, y:0, duration:0.65, ease:"power3.out"}, 4.095);
+  tl.fromTo("#v06-e3", {opacity:0, y:22}, {opacity:1, y:0, duration:0.65, ease:"power3.out"}, 4.68);
+  tl.to("#v06-kick", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 9.70);
+  tl.to("#v06-titel", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 9.78);
+  tl.to("#v06-hinweis", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 9.86);
+  tl.to("#v06-frage", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 9.94);
+  tl.to("#v06-antwort", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 10.02);
+  window.__timelines["v2-06-ki-agent"] = tl;
+})();
+</script>
+</template>

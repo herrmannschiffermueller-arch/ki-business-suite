@@ -1,0 +1,9 @@
+Sprachaufnahmen des Suite-Assistenten (Anmeldeseite)
+
+Erzeugt mit bin/assistent-stimme.js über Piper (Open-Source-Sprachsynthese, https://github.com/OHF-Voice/piper1-gpl)
+mit der Stimme „de_DE-thorsten-medium“ (https://huggingface.co/rhasspy/piper-voices, de/de_DE/thorsten/medium).
+
+Stimme und Datensatz: Thorsten-Voice von Thorsten Müller (https://github.com/thorstenMueller/Thorsten-Voice),
+Lizenz CC0 1.0 (gemeinfrei). Basismodell „rdh“ (nl_BE), ebenfalls CC0. Kommerzielle Nutzung ist erlaubt.
+
+texte.json enthält den gesprochenen Text je Aufnahme und dient dem Skript zum Erkennen geänderter Antworten.

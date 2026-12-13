@@ -1,0 +1,26 @@
+Vorlesestimme des KI-Assistenten (KI Business Suite) – Bestandteile und Lizenzen
+==========================================================================
+
+Die Dateien in diesem Ordner laufen im Browser der Benutzer (WebAssembly). Sie werden vom eigenen Server
+ausgeliefert; Texte verlassen das Gerät nicht. Angelegt mit `npm run stimme` (bin/stimme-bereitstellen.js).
+
+1. Stimme „de_DE-thorsten-medium“ (de_DE-thorsten-medium.onnx, .onnx.json)
+   Thorsten-Voice von Thorsten Müller, Piper-Modell – Lizenz CC0 1.0 (gemeinfrei).
+   https://www.thorsten-voice.de/  ·  https://huggingface.co/rhasspy/piper-voices
+
+2. ONNX Runtime Web 1.18.0 (ort.wasm.min.js, ort-wasm-simd.wasm)
+   Copyright (c) Microsoft Corporation – MIT-Lizenz.
+   https://github.com/microsoft/onnxruntime
+
+3. Lautwandler piper-phonemize mit espeak-ng (piper_phonemize.js, piper_phonemize.wasm, piper_phonemize.data)
+   Paket @diffusionstudio/piper-wasm 1.0.0 (MIT), übersetzt nach WebAssembly aus:
+   - piper-phonemize (MIT): https://github.com/wide-video/piper-phonemize
+   - espeak-ng mit Sprachdaten (GNU General Public License, Version 3 oder später):
+     https://github.com/rhasspy/espeak-ng
+   Die enthaltene espeak-ng-Komponente steht unter der GPL-3.0. Der vollständige Quellcode ist unter den oben
+   genannten Adressen verfügbar; die Bauanleitung steht in der README von @diffusionstudio/piper-wasm
+   (https://www.npmjs.com/package/@diffusionstudio/piper-wasm). Lizenztext: https://www.gnu.org/licenses/gpl-3.0.html
+   Auf Anfrage stellt der Betreiber der KI Business Suite den Quellcode dieser Komponente bereit.
+
+Erzeugt wird die Sprache mit Piper (https://github.com/OHF-Voice/piper1-gpl) im Browser; der Server führt dafür
+nichts aus.

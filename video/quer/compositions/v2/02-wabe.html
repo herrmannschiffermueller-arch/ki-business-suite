@@ -1,0 +1,108 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.q02-bg{position:absolute;inset:0;background:linear-gradient(120deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.q02-glow{position:absolute;inset:0;background:radial-gradient(760px 420px at 96% 4%,rgba(76,181,224,.22),transparent 70%),radial-gradient(760px 520px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(620px 460px at 0% 70%,rgba(8,94,198,.30),transparent 70%);}
+.q02-ebene{position:absolute;inset:0;}
+.q02-ebene > *{position:absolute;}
+.q02-spalte{left:880px;right:120px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;}
+.q02-kicker{font-size:28px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.q02-titel{margin-top:12px;font-size:58px;font-weight:800;letter-spacing:-.02em;line-height:1.12;}
+.q02-titel span{display:block;}
+.q02-verlauf{background:linear-gradient(90deg,#3fd4f0,#4f8dff 55%,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.q02-karte{margin-top:32px;padding:34px 42px;border-radius:32px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.q02-karte + .q02-karte{margin-top:22px;}
+.q02-klein{font-size:28px;color:#b9c4e0;}
+.q02-zahl{font-size:92px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1.05;}
+.q02-pille{display:inline-block;padding:8px 22px;border-radius:100px;font-size:25px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.q02-wabe{left:560px;top:160px;width:800px;height:760px;}
+.q02-wabe > *{position:absolute;}
+.q02-zelle{width:250px;height:289px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,rgba(143,200,238,.75),rgba(139,92,246,.6));}
+.q02-innen{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,#13235f,#1b1a5a);}
+.q02-an{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(150deg,#19c6e8,#2563eb 50%,#8b5cf6);opacity:0;}
+.q02-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:35px;font-weight:700;text-align:center;}
+.q02-text i{width:110px;height:121px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.q02-text small{font-size:28px;font-weight:700;color:#e6f6ff;}
+
+.q02-schein{left:-10px;top:90px;width:900px;height:900px;background:radial-gradient(closest-side,rgba(76,181,224,.38),rgba(131,106,220,.18) 55%,transparent);}
+.q02-zeichen{left:260px;top:342px;width:360px;height:396px;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.q02-endtext{left:820px;right:100px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;}
+.q02-wortmarke{font-size:96px;font-weight:800;letter-spacing:-.02em;line-height:1.05;}
+.q02-ki{background:linear-gradient(90deg,#3fd4f0,#4f8dff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.q02-claim{margin-top:14px;font-size:26px;}
+.q02-bereiche{margin-top:44px;font-size:38px;font-weight:600;color:#b9c4e0;line-height:1.45;}
+.q02-bereiche span{display:block;}
+.q02-linie{width:320px;height:8px;margin:34px 0;border-radius:8px;background:linear-gradient(90deg,#19c6e8,#2563eb 45%,#8b5cf6);}
+.q02-name{margin-top:14px;font-size:62px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;}
+.q02-kontaktzeile{display:flex;align-items:baseline;gap:34px;margin-top:10px;}
+.q02-mail{font-size:52px;font-weight:700;color:#19c6e8;}
+.q02-web{font-size:34px;color:#8a97b8;}
+.q02-test{align-self:flex-start;margin-top:30px;padding:12px 34px;border-radius:100px;font-size:34px;font-weight:800;color:#6ee7b7;background:rgba(52,211,153,.16);border:2px solid rgba(110,231,183,.55);}
+
+.q02-links{left:120px;width:850px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;}
+.q02-gross{font-size:68px;font-weight:800;letter-spacing:-.02em;line-height:1.1;}
+.q02-gross span{display:block;}
+.q02-unter{margin-top:34px;font-size:36px;font-weight:600;color:#b9c4e0;line-height:1.35;}
+
+</style>
+<div id="root" data-composition-id="q2-02-wabe" data-width="1920" data-height="1080" data-start="0" data-duration="10.1">
+  <div class="clip q02-bg" id="q02-hintergrund" data-start="0" data-duration="10.1" data-track-index="0"><div class="q02-glow"></div></div>
+  <div class="clip q02-ebene" id="q02-inhalt" data-start="0" data-duration="10.1" data-track-index="1">
+    <div class="q02-schein" id="q02-schein"></div>
+    <div class="q02-wabe" id="q02-wabe"><div class="q02-zelle" id="q02-z-agent" style="left:275px;top:236px"><div class="q02-innen"></div><div class="q02-an" id="q02-an-agent"></div><div class="q02-text"><i></i><small>KI-Agent</small></div></div><div class="q02-zelle" id="q02-z-fibu" style="left:142px;top:4px"><div class="q02-innen"></div><div class="q02-an" id="q02-an-fibu"></div><div class="q02-text">FIBU</div></div><div class="q02-zelle" id="q02-z-kontakte" style="left:408px;top:4px"><div class="q02-innen"></div><div class="q02-an" id="q02-an-kontakte"></div><div class="q02-text">Kontakte</div></div><div class="q02-zelle" id="q02-z-crm" style="left:541px;top:236px"><div class="q02-innen"></div><div class="q02-an" id="q02-an-crm"></div><div class="q02-text">CRM</div></div><div class="q02-zelle" id="q02-z-rechnungen" style="left:408px;top:466px"><div class="q02-innen"></div><div class="q02-an" id="q02-an-rechnungen"></div><div class="q02-text">Rechnungen</div></div><div class="q02-zelle" id="q02-z-projekte" style="left:142px;top:466px"><div class="q02-innen"></div><div class="q02-an" id="q02-an-projekte"></div><div class="q02-text">Projekte</div></div><div class="q02-zelle" id="q02-z-marketing" style="left:9px;top:236px"><div class="q02-innen"></div><div class="q02-an" id="q02-an-marketing"></div><div class="q02-text">Marketing</div></div></div>
+    <div class="q02-zeichen" id="q02-zeichen"></div>
+    <div class="q02-endtext"><p class="q02-wortmarke" id="q02-wortmarke"><span class="q02-ki">KI</span> Business Suite</p>
+      <p class="q02-kicker q02-claim" id="q02-claim">Intelligente Lösungen für Unternehmen</p></div>
+    <div class="q02-links" id="q02-links">
+      <p class="q02-gross" id="q02-titel"><span id="q02-t1">Alle wichtigen</span><span id="q02-t2">Anwendungen an einem</span><span id="q02-t3" class="q02-verlauf">zentralen Ort.</span></p>
+      <p class="q02-unter" id="q02-unter">Sechs Apps und ein KI-Agent – in einer Suite.</p>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  gsap.set("#q02-wabe", {x:370, y:0, scale:0.85, transformOrigin:"50% 50%"});
+  gsap.set("#q02-an-agent", {opacity:0});
+  gsap.set("#q02-z-agent", {opacity:0});
+  gsap.set("#q02-an-fibu", {opacity:0});
+  gsap.set("#q02-z-fibu", {opacity:0});
+  gsap.set("#q02-an-kontakte", {opacity:0});
+  gsap.set("#q02-z-kontakte", {opacity:0});
+  gsap.set("#q02-an-crm", {opacity:0});
+  gsap.set("#q02-z-crm", {opacity:0});
+  gsap.set("#q02-an-rechnungen", {opacity:0});
+  gsap.set("#q02-z-rechnungen", {opacity:0});
+  gsap.set("#q02-an-projekte", {opacity:0});
+  gsap.set("#q02-z-projekte", {opacity:0});
+  gsap.set("#q02-an-marketing", {opacity:0});
+  gsap.set("#q02-z-marketing", {opacity:0});
+  gsap.set("#q02-schein", {opacity:0.55});
+  tl.to(["#q02-wortmarke","#q02-claim"], {opacity:0, x:80, filter:"blur(8px)", duration:0.65, ease:"power2.in"}, 0.065);
+  tl.to("#q02-schein", {opacity:0, duration:1.04}, 0.26);
+  tl.to("#q02-zeichen", {x:890, y:-21, scale:0.26, duration:1.43, ease:"power3.inOut", transformOrigin:"50% 50%"}, 0.195);
+  tl.fromTo("#q02-z-agent", {opacity:0, scale:0.85}, {opacity:1, scale:1, duration:0.585, ease:"power2.out"}, 1.365);
+  tl.to("#q02-zeichen", {opacity:0, duration:0.325}, 1.625);
+  tl.fromTo("#q02-an-agent", {opacity:0}, {opacity:1, duration:0.78, ease:"power2.out"}, 1.56);
+  tl.fromTo("#q02-z-fibu", {opacity:0, x:93, y:162, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 1.82);
+  tl.fromTo("#q02-z-kontakte", {opacity:0, x:-93, y:162, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 2.002);
+  tl.fromTo("#q02-z-crm", {opacity:0, x:-186, y:0, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 2.184);
+  tl.fromTo("#q02-z-rechnungen", {opacity:0, x:-93, y:-162, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 2.366);
+  tl.fromTo("#q02-z-projekte", {opacity:0, x:93, y:-162, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 2.548);
+  tl.fromTo("#q02-z-marketing", {opacity:0, x:186, y:0, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 2.73);
+  tl.fromTo("#q02-t1", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 1.3);
+  tl.fromTo("#q02-t2", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 1.56);
+  tl.fromTo("#q02-t3", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 1.885);
+  tl.fromTo("#q02-unter", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.91, ease:"power3.out"}, 3.12);
+  tl.to("#q02-an-agent", {opacity:0.6, duration:0.9, yoyo:true, repeat:3, ease:"sine.inOut"}, 4.10);
+  tl.to("#q02-titel", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.10);
+  tl.to("#q02-unter", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.18);
+  tl.to("#q02-wabe", {x:-520, scale:0.62, duration:1.1, ease:"power3.inOut"}, 8.35);
+  window.__timelines["q2-02-wabe"] = tl;
+})();
+</script>
+</template>

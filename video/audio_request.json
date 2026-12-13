@@ -1,0 +1,11 @@
+{
+  "provider": "auto",
+  "speed": "1.0",
+  "lines": [],
+  "bgm": {
+    "mode": "retrieve",
+    "query": "light calm corporate tech underscore, soft piano and warm pads, positive and unobtrusive, no vocals",
+    "blob": "Buchhaltung, Kunden, Rechnungen, Projekte und Marketing – an einem Ort, mit einem KI-Assistenten, der deine Zahlen kennt.",
+    "arc": "Demo Loop — Frage → Produkt → Antwort 1 → Antwort 2 → Antwort 3 → Vertrauen → CTA"
+  }
+}

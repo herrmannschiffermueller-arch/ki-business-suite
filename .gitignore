@@ -1,0 +1,17 @@
+config.php
+node_modules/
+daten/logos/*
+!daten/logos/.gitkeep
+config.server.php
+daten/test-mails/
+daten/fehler.log
+daten/schema-stand-*.txt
+daten/test-zugang.txt
+daten/profilbilder/
+# Piper-Stimme für den KI-Assistenten (rund 93 MB, npm run stimme legt sie an; wird mit hochgeladen)
+assets/stimme/*
+!assets/stimme/LIZENZEN.txt
+daten/personal/
+daten/agent-uploads/
+daten/agent-medien/
+daten/kuendigungen/

@@ -1,0 +1,77 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:1080px;height:1920px;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.k02-bg{position:absolute;inset:0;background:linear-gradient(155deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.k02-glow{position:absolute;inset:0;background:radial-gradient(650px 430px at 95% 6%,rgba(76,181,224,.22),transparent 70%),radial-gradient(600px 490px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(540px 430px at 0% 65%,rgba(8,94,198,.30),transparent 70%);}
+.k02-ebene{position:absolute;inset:0;}
+.k02-ebene > *{position:absolute;}
+.k02-kopf{left:65px;right:151px;top:76px;display:flex;align-items:center;gap:32px;padding-bottom:38px;border-bottom:1.5px solid rgba(143,200,238,.28);}
+.k02-kopf img{width:108px;height:auto;display:block;}
+.k02-kopf b{display:block;font-size:50px;font-weight:700;line-height:1.15;}
+.k02-kopf i{display:block;font-style:normal;font-size:35px;color:#b9c4e0;}
+.k02-punkt{width:24px;height:24px;border-radius:50%;background:#34d399;margin-left:auto;box-shadow:0 0 0 11px rgba(52,211,153,.18);}
+.k02-kicker{font-size:34px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.k02-frage{right:151px;max-width:713px;padding:37px 48px;border-radius:54px 54px 13px 54px;font-size:52px;font-weight:600;line-height:1.25;background:linear-gradient(120deg,#2563eb,#8b5cf6);}
+.k02-antwort{left:65px;right:151px;padding:54px;border-radius:54px 54px 54px 13px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.k02-von{display:flex;align-items:center;gap:22px;font-size:32px;color:#b9c4e0;margin-bottom:32px;}
+.k02-von i{width:58px;height:64px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.k02-klein{font-size:39px;color:#b9c4e0;}
+.k02-zahl{font-size:140px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1;}
+.k02-claim{margin-top:26px;font-size:71px;font-weight:800;line-height:1.12;letter-spacing:-.02em;}
+.k02-zeile{display:inline-block;}
+.k02-denken{left:65px;top:800px;display:flex;align-items:center;gap:14px;}
+.k02-denken i{width:58px;height:64px;margin-right:10px;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.k02-denken span{width:18px;height:18px;border-radius:50%;background:#8fc8ee;opacity:.3;}
+.k02-saeulen{display:flex;align-items:flex-end;gap:24px;height:119px;margin-top:32px;}
+.k02-s{flex:1;border-radius:13px 13px 0 0;background:rgba(143,200,238,.35);transform-origin:50% 100%;}
+.k02-s:last-child{background:linear-gradient(180deg,#19c6e8,#2563eb);}
+.k02-monate{display:flex;gap:24px;margin-top:15px;}
+.k02-monate i{flex:1;text-align:center;font-style:normal;font-size:28px;color:#8a97b8;}
+.k02-fuss{margin-top:32px;padding-top:28px;border-top:1.5px solid rgba(143,200,238,.28);font-size:32px;color:#8a97b8;white-space:nowrap;}
+</style>
+<div data-hf-id="hf-tfua" id="root" data-composition-id="02-zahlen" data-width="1080" data-height="1920" data-start="0" data-duration="5.5">
+  <div data-hf-id="hf-q9a1" class="clip k02-bg" id="k02-hintergrund" data-start="0" data-duration="5.5" data-track-index="0"><div data-hf-id="hf-37c5" class="k02-glow"></div></div>
+  <div data-hf-id="hf-o4b6" class="clip k02-ebene" id="k02-inhalt" data-start="0" data-duration="5.5" data-track-index="1">
+    <div data-hf-id="hf-ngg2" class="k02-kopf" id="k02-kopf"><img data-hf-id="hf-msyv" id="k02-avatar" src="assets/kbs-zeichen.png" alt=""><div data-hf-id="hf-yeow"><b data-hf-id="hf-geh6">WebAgent</b><i data-hf-id="hf-j5dy">KI Business Suite</i></div><span data-hf-id="hf-nb2d" class="k02-punkt"></span></div>
+    <div data-hf-id="hf-tys8" style="left:65px;right:151px;top:270px">
+      <p data-hf-id="hf-0zm9" class="k02-kicker" id="k02-kicker">KI Business Suite</p>
+      <p data-hf-id="hf-ty8v" class="k02-claim"><span data-hf-id="hf-wyl3" class="k02-zeile">Alles an einem Ort.</span><br data-hf-id="hf-x5px"><span data-hf-id="hf-ftqr" class="k02-zeile">Mit KI, die deine Zahlen kennt.</span></p>
+    </div>
+    <div data-hf-id="hf-80ms" class="k02-frage" id="k02-frage" style="top:616px">Wie läuft mein November?</div>
+    <div data-hf-id="hf-68tm" class="k02-denken" id="k02-denken"><i data-hf-id="hf-wt6k"></i><span data-hf-id="hf-uckh"></span><span data-hf-id="hf-l73p"></span><span data-hf-id="hf-me0s"></span></div>
+    <div data-hf-id="hf-q3mw" class="k02-antwort" id="k02-karte" style="top:788px">
+      <div data-hf-id="hf-8vmz" class="k02-von" id="k02-von"><i data-hf-id="hf-zeb8"></i>WebAgent</div>
+      <p data-hf-id="hf-mnl6" class="k02-klein" id="k02-label">Gewinn im November</p>
+      <p data-hf-id="hf-dmap" class="k02-zahl" id="k02-zahl" style="margin-top:17px">0 €</p>
+      <div data-hf-id="hf-hd5d" class="k02-saeulen"><span data-hf-id="hf-3qbm" class="k02-s" style="height:46%"></span><span data-hf-id="hf-0lwl" class="k02-s" style="height:58%"></span><span data-hf-id="hf-7eqb" class="k02-s" style="height:41%"></span><span data-hf-id="hf-n35b" class="k02-s" style="height:67%"></span><span data-hf-id="hf-tjdl" class="k02-s" style="height:72%"></span><span data-hf-id="hf-epkp" class="k02-s" style="height:100%"></span></div>
+      <div data-hf-id="hf-e11a" class="k02-monate" id="k02-monate"><i data-hf-id="hf-0d29">Jun</i><i data-hf-id="hf-15ob">Jul</i><i data-hf-id="hf-9ts3">Aug</i><i data-hf-id="hf-pyeg">Sep</i><i data-hf-id="hf-sncm">Okt</i><i data-hf-id="hf-86l3">Nov</i></div>
+      <p data-hf-id="hf-1667" class="k02-fuss" id="k02-fuss">aus deiner FIBU · EÜR oder Bilanz &amp; GuV</p>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const qa = (s) => Array.from(document.querySelectorAll(s));
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  tl.fromTo("#k02-frage", {y:384}, {y:0, duration:0.8, ease:"power3.inOut"}, 0);
+  const punkte = qa(".k02-denken span");
+  tl.fromTo("#k02-denken", {opacity:0}, {opacity:1, duration:0.2}, 0.35);
+  punkte.forEach((d, i) => { tl.fromTo(d, {opacity:0.3, y:0}, {opacity:1, y:-10, duration:0.18, ease:"sine.out"}, 0.45 + i * 0.12); tl.to(d, {opacity:0.3, y:0, duration:0.18, ease:"sine.in"}, 0.63 + i * 0.12); });
+  tl.set("#k02-denken", {opacity:0}, 0.95);
+  tl.fromTo("#k02-karte", {opacity:0, clipPath:"inset(0 0 100% 0 round 54px)"}, {opacity:1, clipPath:"inset(0 0 0% 0 round 54px)", duration:0.7, ease:"power3.out"}, 0.9);
+  tl.fromTo("#k02-label", {opacity:0, y:16}, {opacity:1, y:0, duration:0.4, ease:"power3.out"}, 1.05);
+  const z = { v: 0 };
+  tl.fromTo(z, {v:0}, {v:18420, duration:1.3, ease:"power3.out", onUpdate: () => { q("#k02-zahl").textContent = euro(z.v); } }, 1.15);
+  tl.fromTo(".k02-s", {scaleY:0}, {scaleY:1, duration:0.6, ease:"power3.out", stagger:0.12}, 2.4);
+  tl.fromTo("#k02-monate", {opacity:0}, {opacity:1, duration:0.4}, 2.5);
+  tl.fromTo("#k02-fuss", {opacity:0, y:12}, {opacity:1, y:0, duration:0.4, ease:"power3.out"}, 3.25);
+  tl.fromTo("#k02-kicker", {opacity:0, y:18}, {opacity:1, y:0, duration:0.45, ease:"power3.out"}, 3.6);
+  qa(".k02-zeile").forEach((zl, i) => tl.fromTo(zl, {opacity:0, y:40}, {opacity:1, y:0, duration:0.6, ease:"power3.out"}, 3.75 + i * 0.25));
+  window.__timelines["02-zahlen"] = tl;
+})();
+</script>
+</template>

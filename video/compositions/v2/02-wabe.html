@@ -1,0 +1,104 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.v02-bg{position:absolute;inset:0;background:linear-gradient(155deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.v02-glow{position:absolute;inset:0;background:radial-gradient(650px 430px at 95% 6%,rgba(76,181,224,.22),transparent 70%),radial-gradient(600px 490px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(540px 430px at 0% 65%,rgba(8,94,198,.30),transparent 70%);}
+.v02-ebene{position:absolute;inset:0;}
+.v02-ebene > *{position:absolute;}
+.v02-kicker{font-size:34px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.v02-titel{left:65px;right:151px;font-size:66px;font-weight:800;letter-spacing:-.02em;line-height:1.12;}
+.v02-titel span{display:block;}
+.v02-verlauf{background:linear-gradient(90deg,#3fd4f0,#4f8dff 55%,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.v02-karte{left:65px;right:151px;padding:48px 54px;border-radius:40px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.v02-klein{font-size:36px;color:#b9c4e0;}
+.v02-zahl{font-size:120px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1.05;}
+.v02-pille{display:inline-block;padding:10px 26px;border-radius:100px;font-size:30px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.v02-wabe{left:140px;top:620px;width:800px;height:760px;}
+.v02-wabe > *{position:absolute;}
+.v02-zelle{width:250px;height:289px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,rgba(143,200,238,.75),rgba(139,92,246,.6));}
+.v02-innen{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,#13235f,#1b1a5a);}
+.v02-an{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(150deg,#19c6e8,#2563eb 50%,#8b5cf6);opacity:0;}
+.v02-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:33px;font-weight:700;text-align:center;}
+.v02-text i{width:110px;height:121px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.v02-text small{font-size:27px;font-weight:700;color:#e6f6ff;}
+
+.v02-schein{left:90px;top:40px;width:900px;height:680px;background:radial-gradient(closest-side,rgba(76,181,224,.38),rgba(131,106,220,.18) 55%,transparent);}
+.v02-marke{left:0;right:0;top:173px;text-align:center;}
+.v02-marke img{width:367px;height:auto;display:inline-block;}
+.v02-wortmarke{margin-top:43px;font-size:97px;font-weight:800;letter-spacing:-.02em;}
+.v02-ki{background:linear-gradient(90deg,#3fd4f0,#4f8dff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.v02-claim{margin-top:17px;font-size:30px;}
+.v02-kontakt{left:86px;right:86px;top:929px;text-align:center;}
+.v02-bereiche{font-size:45px;font-weight:600;color:#b9c4e0;line-height:1.5;}
+.v02-bereiche span{display:block;}
+.v02-linie{width:367px;height:9px;margin:48px auto;border-radius:9px;background:linear-gradient(90deg,#19c6e8,#2563eb 45%,#8b5cf6);}
+.v02-name{margin-top:26px;font-size:71px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;}
+.v02-mail{margin-top:19px;font-size:65px;font-weight:700;color:#19c6e8;}
+.v02-web{margin-top:19px;font-size:41px;color:#8a97b8;}
+.v02-test{display:inline-block;margin-top:44px;padding:16px 40px;border-radius:100px;font-size:42px;font-weight:800;color:#6ee7b7;background:rgba(52,211,153,.16);border:2px solid rgba(110,231,183,.55);}
+
+.v02-titel{top:170px;}
+.v02-unter{left:65px;right:151px;top:1440px;text-align:center;font-size:40px;font-weight:600;color:#b9c4e0;line-height:1.35;}
+
+</style>
+<div id="root" data-composition-id="v2-02-wabe" data-width="1080" data-height="1920" data-start="0" data-duration="10.1">
+  <div class="clip v02-bg" id="v02-hintergrund" data-start="0" data-duration="10.1" data-track-index="0"><div class="v02-glow"></div></div>
+  <div class="clip v02-ebene" id="v02-inhalt" data-start="0" data-duration="10.1" data-track-index="1">
+    <div class="v02-schein" id="v02-schein"></div>
+    <div class="v02-wabe" id="v02-wabe"><div class="v02-zelle" id="v02-z-agent" style="left:275px;top:236px"><div class="v02-innen"></div><div class="v02-an" id="v02-an-agent"></div><div class="v02-text"><i></i><small>KI-Agent</small></div></div><div class="v02-zelle" id="v02-z-fibu" style="left:142px;top:4px"><div class="v02-innen"></div><div class="v02-an" id="v02-an-fibu"></div><div class="v02-text">FIBU</div></div><div class="v02-zelle" id="v02-z-kontakte" style="left:408px;top:4px"><div class="v02-innen"></div><div class="v02-an" id="v02-an-kontakte"></div><div class="v02-text">Kontakte</div></div><div class="v02-zelle" id="v02-z-crm" style="left:541px;top:236px"><div class="v02-innen"></div><div class="v02-an" id="v02-an-crm"></div><div class="v02-text">CRM</div></div><div class="v02-zelle" id="v02-z-rechnungen" style="left:408px;top:466px"><div class="v02-innen"></div><div class="v02-an" id="v02-an-rechnungen"></div><div class="v02-text">Rechnungen</div></div><div class="v02-zelle" id="v02-z-projekte" style="left:142px;top:466px"><div class="v02-innen"></div><div class="v02-an" id="v02-an-projekte"></div><div class="v02-text">Projekte</div></div><div class="v02-zelle" id="v02-z-marketing" style="left:9px;top:236px"><div class="v02-innen"></div><div class="v02-an" id="v02-an-marketing"></div><div class="v02-text">Marketing</div></div></div>
+    <div class="v02-marke" id="v02-marke">
+      <img id="v02-zeichen" src="assets/kbs-zeichen.png" alt="">
+      <p class="v02-wortmarke" id="v02-wortmarke"><span class="v02-ki">KI</span> Business Suite</p>
+      <p class="v02-kicker v02-claim" id="v02-claim">Intelligente Lösungen für Unternehmen</p>
+    </div>
+    <p class="v02-titel" id="v02-titel"><span id="v02-t1">Alle wichtigen</span><span id="v02-t2">Anwendungen an einem</span><span id="v02-t3" class="v02-verlauf">zentralen Ort.</span></p>
+    <p class="v02-unter" id="v02-unter">Sechs Apps und ein KI-Agent – in einer Suite.</p>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  gsap.set("#v02-wabe", {x:0, y:0, scale:1, transformOrigin:"50% 50%"});
+  gsap.set("#v02-an-agent", {opacity:0});
+  gsap.set("#v02-z-agent", {opacity:0});
+  gsap.set("#v02-an-fibu", {opacity:0});
+  gsap.set("#v02-z-fibu", {opacity:0});
+  gsap.set("#v02-an-kontakte", {opacity:0});
+  gsap.set("#v02-z-kontakte", {opacity:0});
+  gsap.set("#v02-an-crm", {opacity:0});
+  gsap.set("#v02-z-crm", {opacity:0});
+  gsap.set("#v02-an-rechnungen", {opacity:0});
+  gsap.set("#v02-z-rechnungen", {opacity:0});
+  gsap.set("#v02-an-projekte", {opacity:0});
+  gsap.set("#v02-z-projekte", {opacity:0});
+  gsap.set("#v02-an-marketing", {opacity:0});
+  gsap.set("#v02-z-marketing", {opacity:0});
+  gsap.set("#v02-schein", {opacity:0.55});
+  tl.to(["#v02-wortmarke","#v02-claim"], {opacity:0, y:-24, duration:0.585, ease:"power2.in"}, 0.065);
+  tl.to("#v02-schein", {opacity:0, duration:1.04}, 0.26);
+  tl.to("#v02-zeichen", {y:600, scale:0.3, duration:1.3, ease:"power3.inOut", transformOrigin:"50% 50%"}, 0.195);
+  tl.fromTo("#v02-z-agent", {opacity:0, scale:0.85}, {opacity:1, scale:1, duration:0.585, ease:"power2.out"}, 1.235);
+  tl.to("#v02-zeichen", {opacity:0, duration:0.325}, 1.495);
+  tl.fromTo("#v02-an-agent", {opacity:0}, {opacity:1, duration:0.78, ease:"power2.out"}, 1.43);
+  tl.fromTo("#v02-z-fibu", {opacity:0, x:93, y:162, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 1.69);
+  tl.fromTo("#v02-z-kontakte", {opacity:0, x:-93, y:162, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 1.872);
+  tl.fromTo("#v02-z-crm", {opacity:0, x:-186, y:0, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 2.054);
+  tl.fromTo("#v02-z-rechnungen", {opacity:0, x:-93, y:-162, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 2.236);
+  tl.fromTo("#v02-z-projekte", {opacity:0, x:93, y:-162, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 2.418);
+  tl.fromTo("#v02-z-marketing", {opacity:0, x:186, y:0, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 2.6);
+  tl.fromTo("#v02-t1", {opacity:0, x:136, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 1.3);
+  tl.fromTo("#v02-t2", {opacity:0, x:136, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 1.56);
+  tl.fromTo("#v02-t3", {opacity:0, x:136, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 1.885);
+  tl.fromTo("#v02-unter", {opacity:0, x:80, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.91, ease:"power3.out"}, 3.12);
+  tl.to("#v02-an-agent", {opacity:0.6, duration:0.9, yoyo:true, repeat:3, ease:"sine.inOut"}, 4.10);
+  tl.to("#v02-titel", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.10);
+  tl.to("#v02-unter", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.18);
+  tl.to("#v02-wabe", {y:-700, scale:0.42, duration:1.1, ease:"power3.inOut"}, 8.35);
+  window.__timelines["v2-02-wabe"] = tl;
+})();
+</script>
+</template>

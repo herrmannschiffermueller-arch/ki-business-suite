@@ -1,0 +1,212 @@
+<?php
+declare(strict_types=1);
+
+/** Kontakte (Personen und Firmen) je Organisation. */
+final class Kontakte
+{
+    public const FELDER = [
+        'anrede' => 20, 'vorname' => 80, 'nachname' => 80, 'firmenname' => 150, 'position' => 100, 'email' => 190, 'telefon' => 40,
+        'mobil' => 40, 'strasse' => 150, 'plz' => 10, 'ort' => 100, 'land' => 60, 'website' => 190, 'ust_id' => 20,
+    ];
+    /** Felder, die eine Person aus ihrer Firma übernimmt. */
+    public const VON_FIRMA = ['strasse', 'plz', 'ort', 'land', 'website'];
+    public const ANREDEN = ['', 'Frau', 'Herr', 'Divers'];
+    /** Rolle des Kontakts (Spalte kontakt_rolle): Schlüssel => Bezeichnung. */
+    public const ROLLEN = [
+        'partner' => 'Partner', 'kunde' => 'Kunde', 'rechnungskontakt' => 'Rechnungskontakt',
+        'geschaeftsfuehrer' => 'Geschäftsführer', 'administrator' => 'Administrator',
+    ];
+
+    public function __construct(private PDO $pdo, private int $orgId)
+    {
+    }
+
+    public static function name(array $k): string
+    {
+        if ($k['typ'] === 'firma') {
+            return (string)$k['firmenname'];
+        }
+        return trim($k['vorname'] . ' ' . $k['nachname']);
+    }
+
+    public static function rolleName(array $k): string
+    {
+        return self::ROLLEN[$k['kontakt_rolle'] ?? ''] ?? '';
+    }
+
+    /** Anschrift als Zeilen (für Rechnungen). */
+    public function anschrift(array $k): array
+    {
+        $zeilen = [];
+        if ($k['typ'] === 'person' && $k['firma_id']) {
+            $firma = $this->nachId((int)$k['firma_id']);
+            if ($firma) {
+                $zeilen[] = $firma['firmenname'];
+                $k['strasse'] = $k['strasse'] ?: $firma['strasse'];
+                $k['plz'] = $k['plz'] ?: $firma['plz'];
+                $k['ort'] = $k['ort'] ?: $firma['ort'];
+                $k['land'] = $k['land'] ?: $firma['land'];
+            }
+        }
+        $zeilen[] = $k['typ'] === 'person' ? trim($k['anrede'] . ' ' . $k['vorname'] . ' ' . $k['nachname']) : $k['firmenname'];
+        if ($k['strasse'] !== '') {
+            $zeilen[] = $k['strasse'];
+        }
+        $ort = trim($k['plz'] . ' ' . $k['ort']);
+        if ($ort !== '') {
+            $zeilen[] = $ort;
+        }
+        if ($k['land'] !== '' && $k['land'] !== 'Deutschland') {
+            $zeilen[] = $k['land'];
+        }
+        return array_values(array_filter($zeilen, fn($z) => trim($z) !== ''));
+    }
+
+    public function liste(string $suche = '', string $typ = '', string $rolle = '', int $grenze = 500): array
+    {
+        $sql = 'SELECT k.*, f.firmenname AS firma_name FROM kbs_kontakte k LEFT JOIN kbs_kontakte f ON f.id = k.firma_id AND f.org_id = k.org_id WHERE k.org_id = ?';
+        $p = [$this->orgId];
+        if (in_array($typ, ['person', 'firma'], true)) {
+            $sql .= ' AND k.typ = ?';
+            $p[] = $typ;
+        }
+        if ($rolle === 'kunde') {
+            $sql .= ' AND k.kunde = 1';
+        } elseif ($rolle === 'lieferant') {
+            $sql .= ' AND k.lieferant = 1';
+        }
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($p);
+        // Suche und Sortierung in PHP (die Spalten sind verschlüsselt)
+        $treffer = array_filter($stmt->fetchAll(), fn($k) => Tresor::passt($suche, $k['vorname'], $k['nachname'], $k['firmenname'], $k['email'], $k['ort'],
+            $k['firma_name'], trim($k['vorname'] . ' ' . $k['nachname'])));
+        $sortiert = Tresor::sortieren(array_values($treffer), fn($k) => ($k['firmenname'] !== '' ? $k['firmenname'] : $k['nachname']) . ' ' . $k['vorname']);
+        return array_slice($sortiert, 0, max(1, $grenze));
+    }
+
+    public function nachId(int $id): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM kbs_kontakte WHERE id = ? AND org_id = ?');
+        $stmt->execute([$id, $this->orgId]);
+        return $stmt->fetch() ?: null;
+    }
+
+    /** Für Auswahllisten: id => Anzeigename (Personen mit Firma). */
+    public function auswahl(?string $typ = null): array
+    {
+        $liste = [];
+        foreach ($this->liste('', $typ ?? '', '', 5000) as $k) {
+            $liste[(int)$k['id']] = self::name($k) . ($k['typ'] === 'person' && $k['firma_name'] ? ' (' . $k['firma_name'] . ')' : '');
+        }
+        asort($liste, SORT_NATURAL | SORT_FLAG_CASE);
+        return $liste;
+    }
+
+    /** Für die Auswahl eines Ansprechpartners: alle Personen mit id, Name, Firma und Rolle. */
+    public function personen(): array
+    {
+        $liste = [];
+        foreach ($this->liste('', 'person', '', 5000) as $k) {
+            $liste[] = ['id' => (int)$k['id'], 'name' => self::name($k), 'firma_id' => $k['firma_id'] !== null ? (int)$k['firma_id'] : null,
+                'rolle' => self::rolleName($k), 'position' => (string)$k['position']];
+        }
+        usort($liste, fn($a, $b) => strnatcasecmp($a['name'], $b['name']));
+        return $liste;
+    }
+
+    public function personenDerFirma(int $firmaId): array
+    {
+        $stmt = $this->pdo->prepare("SELECT * FROM kbs_kontakte WHERE org_id = ? AND firma_id = ? AND typ = 'person'");
+        $stmt->execute([$this->orgId, $firmaId]);
+        return Tresor::sortieren($stmt->fetchAll(), fn($k) => $k['nachname'] . ' ' . $k['vorname']);
+    }
+
+    public function speichern(?int $id, array $d): int
+    {
+        $typ = (string)($d['typ'] ?? 'person');
+        if (!in_array($typ, ['person', 'firma'], true)) {
+            throw new EingabeFehler('Unbekannte Kontaktart.');
+        }
+        $w = [];
+        foreach (self::FELDER as $feld => $max) {
+            $wert = trim((string)($d[$feld] ?? ''));
+            if (mb_strlen($wert) > $max) {
+                throw new EingabeFehler("Das Feld „{$feld}“ ist zu lang (höchstens {$max} Zeichen).");
+            }
+            $w[$feld] = $wert;
+        }
+        if ($typ === 'person' && $w['nachname'] === '') {
+            throw new EingabeFehler('Bitte einen Nachnamen angeben.');
+        }
+        if ($typ === 'firma' && $w['firmenname'] === '') {
+            throw new EingabeFehler('Bitte den Firmennamen angeben.');
+        }
+        if (!in_array($w['anrede'], self::ANREDEN, true)) {
+            $w['anrede'] = '';
+        }
+        if ($w['email'] !== '' && !filter_var($w['email'], FILTER_VALIDATE_EMAIL)) {
+            throw new EingabeFehler('Die E-Mail-Adresse ist ungültig.');
+        }
+        if ($w['website'] !== '' && !preg_match('#^https?://#i', $w['website'])) {
+            $w['website'] = 'https://' . $w['website'];
+        }
+        // Personen einer Firma haben keine eigene Anschrift und Website – beides kommt aus der Firma.
+        if ($typ === 'person' && !empty($d['firma_id'])) {
+            foreach (self::VON_FIRMA as $feld) {
+                $w[$feld] = '';
+            }
+        } elseif ($w['land'] === '') {
+            $w['land'] = 'Deutschland';
+        }
+        $firmaId = null;
+        if ($typ === 'person' && !empty($d['firma_id'])) {
+            $firma = $this->nachId((int)$d['firma_id']);
+            if ($firma === null || $firma['typ'] !== 'firma') {
+                throw new EingabeFehler('Die gewählte Firma gibt es nicht.');
+            }
+            $firmaId = (int)$firma['id'];
+        }
+        $rolle = (string)($d['kontakt_rolle'] ?? '');
+        if ($rolle !== '' && !isset(self::ROLLEN[$rolle])) {
+            throw new EingabeFehler('Unbekannte Rolle.');
+        }
+        $w['typ'] = $typ;
+        $w['firma_id'] = $firmaId;
+        $w['kontakt_rolle'] = $rolle;
+        $w['kunde'] = !empty($d['kunde']) ? 1 : 0;
+        $w['lieferant'] = !empty($d['lieferant']) ? 1 : 0;
+        $w['notiz'] = mb_substr(trim((string)($d['notiz'] ?? '')), 0, 5000);
+        $w = Tresor::werteZu($this->orgId, 'kbs_kontakte', $w);
+
+        if ($id === null) {
+            $spalten = array_keys($w);
+            $this->pdo->prepare('INSERT INTO kbs_kontakte (org_id, ' . implode(', ', $spalten) . ') VALUES (?, ' . implode(', ', array_fill(0, count($spalten), '?')) . ')')
+                ->execute([$this->orgId, ...array_values($w)]);
+            return (int)$this->pdo->lastInsertId();
+        }
+        $this->nachId($id) ?? throw new EingabeFehler('Kontakt nicht gefunden.');
+        if ($firmaId === $id) {
+            throw new EingabeFehler('Ein Kontakt kann nicht zu sich selbst gehören.');
+        }
+        $setze = implode(', ', array_map(fn($s) => "$s = ?", array_keys($w)));
+        $this->pdo->prepare("UPDATE kbs_kontakte SET $setze WHERE id = ? AND org_id = ?")->execute([...array_values($w), $id, $this->orgId]);
+        return $id;
+    }
+
+    public function loeschen(int $id): void
+    {
+        $this->nachId($id) ?? throw new EingabeFehler('Kontakt nicht gefunden.');
+        $this->pdo->prepare('DELETE FROM kbs_kontakte WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
+    }
+
+    public function anzahl(): array
+    {
+        $stmt = $this->pdo->prepare('SELECT typ, COUNT(*) AS n FROM kbs_kontakte WHERE org_id = ? GROUP BY typ');
+        $stmt->execute([$this->orgId]);
+        $a = ['person' => 0, 'firma' => 0];
+        foreach ($stmt->fetchAll() as $z) {
+            $a[$z['typ']] = (int)$z['n'];
+        }
+        return $a;
+    }
+}

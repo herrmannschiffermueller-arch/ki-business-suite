@@ -1,0 +1,112 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.v08-bg{position:absolute;inset:0;background:linear-gradient(155deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.v08-glow{position:absolute;inset:0;background:radial-gradient(650px 430px at 95% 6%,rgba(76,181,224,.22),transparent 70%),radial-gradient(600px 490px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(540px 430px at 0% 65%,rgba(8,94,198,.30),transparent 70%);}
+.v08-ebene{position:absolute;inset:0;}
+.v08-ebene > *{position:absolute;}
+.v08-kicker{font-size:34px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.v08-titel{left:65px;right:151px;font-size:66px;font-weight:800;letter-spacing:-.02em;line-height:1.12;}
+.v08-titel span{display:block;}
+.v08-verlauf{background:linear-gradient(90deg,#3fd4f0,#4f8dff 55%,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.v08-karte{left:65px;right:151px;padding:48px 54px;border-radius:40px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.v08-klein{font-size:36px;color:#b9c4e0;}
+.v08-zahl{font-size:120px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1.05;}
+.v08-pille{display:inline-block;padding:10px 26px;border-radius:100px;font-size:30px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.v08-wabe{left:140px;top:620px;width:800px;height:760px;}
+.v08-wabe > *{position:absolute;}
+.v08-zelle{width:250px;height:289px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,rgba(143,200,238,.75),rgba(139,92,246,.6));}
+.v08-innen{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,#13235f,#1b1a5a);}
+.v08-an{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(150deg,#19c6e8,#2563eb 50%,#8b5cf6);opacity:0;}
+.v08-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:33px;font-weight:700;text-align:center;}
+.v08-text i{width:110px;height:121px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.v08-text small{font-size:27px;font-weight:700;color:#e6f6ff;}
+
+.v08-schein{left:90px;top:40px;width:900px;height:680px;background:radial-gradient(closest-side,rgba(76,181,224,.38),rgba(131,106,220,.18) 55%,transparent);}
+.v08-marke{left:0;right:0;top:173px;text-align:center;}
+.v08-marke img{width:367px;height:auto;display:inline-block;}
+.v08-wortmarke{margin-top:43px;font-size:97px;font-weight:800;letter-spacing:-.02em;}
+.v08-ki{background:linear-gradient(90deg,#3fd4f0,#4f8dff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.v08-claim{margin-top:17px;font-size:30px;}
+.v08-kontakt{left:86px;right:86px;top:929px;text-align:center;}
+.v08-bereiche{font-size:45px;font-weight:600;color:#b9c4e0;line-height:1.5;}
+.v08-bereiche span{display:block;}
+.v08-linie{width:367px;height:9px;margin:48px auto;border-radius:9px;background:linear-gradient(90deg,#19c6e8,#2563eb 45%,#8b5cf6);}
+.v08-name{margin-top:26px;font-size:71px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;}
+.v08-mail{margin-top:19px;font-size:65px;font-weight:700;color:#19c6e8;}
+.v08-web{margin-top:19px;font-size:41px;color:#8a97b8;}
+.v08-test{display:inline-block;margin-top:44px;padding:16px 40px;border-radius:100px;font-size:42px;font-weight:800;color:#6ee7b7;background:rgba(52,211,153,.16);border:2px solid rgba(110,231,183,.55);}
+
+.v08-pillen{left:65px;right:151px;top:1030px;display:flex;flex-wrap:wrap;justify-content:center;gap:18px;}
+.v08-pillen .v08-pille{font-size:38px;padding:14px 32px;}
+
+</style>
+<div id="root" data-composition-id="v2-08-endkarte" data-width="1080" data-height="1920" data-start="0" data-duration="11">
+  <div class="clip v08-bg" id="v08-hintergrund" data-start="0" data-duration="11" data-track-index="0"><div class="v08-glow"></div></div>
+  <div class="clip v08-ebene" id="v08-inhalt" data-start="0" data-duration="11" data-track-index="1">
+    <div class="v08-wabe" id="v08-wabe"><div class="v08-zelle" id="v08-z-agent" style="left:275px;top:236px"><div class="v08-innen"></div><div class="v08-an" id="v08-an-agent"></div><div class="v08-text"><i></i><small>KI-Agent</small></div></div><div class="v08-zelle" id="v08-z-fibu" style="left:142px;top:4px"><div class="v08-innen"></div><div class="v08-an" id="v08-an-fibu"></div><div class="v08-text">FIBU</div></div><div class="v08-zelle" id="v08-z-kontakte" style="left:408px;top:4px"><div class="v08-innen"></div><div class="v08-an" id="v08-an-kontakte"></div><div class="v08-text">Kontakte</div></div><div class="v08-zelle" id="v08-z-crm" style="left:541px;top:236px"><div class="v08-innen"></div><div class="v08-an" id="v08-an-crm"></div><div class="v08-text">CRM</div></div><div class="v08-zelle" id="v08-z-rechnungen" style="left:408px;top:466px"><div class="v08-innen"></div><div class="v08-an" id="v08-an-rechnungen"></div><div class="v08-text">Rechnungen</div></div><div class="v08-zelle" id="v08-z-projekte" style="left:142px;top:466px"><div class="v08-innen"></div><div class="v08-an" id="v08-an-projekte"></div><div class="v08-text">Projekte</div></div><div class="v08-zelle" id="v08-z-marketing" style="left:9px;top:236px"><div class="v08-innen"></div><div class="v08-an" id="v08-an-marketing"></div><div class="v08-text">Marketing</div></div></div>
+    <p class="v08-kicker" id="v08-kick" style="left:65px;top:150px">Software-as-a-Service (SaaS)</p>
+    <p class="v08-titel" id="v08-titel" style="top:205px">Modular aufgebaut. <span class="v08-verlauf">Nimm, was du brauchst.</span></p>
+    <div class="v08-schein" id="v08-schein"></div>
+    <div class="v08-marke" id="v08-marke">
+      <img id="v08-zeichen" src="assets/kbs-zeichen.png" alt="">
+      <p class="v08-wortmarke" id="v08-wortmarke"><span class="v08-ki">KI</span> Business Suite</p>
+      <p class="v08-kicker v08-claim" id="v08-claim">Intelligente Lösungen für Unternehmen</p>
+    </div>
+    <div class="v08-kontakt" id="v08-kontakt">
+      <p class="v08-bereiche"><span id="v08-b1">FIBU · Vertrieb · Projekte</span><span id="v08-b2">Marketing · KI-Agent</span></p>
+      <div class="v08-linie" id="v08-linie"></div>
+      <p class="v08-kicker" id="v08-jetzt">Jetzt kennenlernen</p>
+      <p class="v08-name" id="v08-name">Herrmann Schiffermüller</p>
+      <p class="v08-mail" id="v08-mail">hsc@hsc-sa.de</p>
+      <p class="v08-web" id="v08-web">hsc-sa.de/ki-business-suite</p>
+      <p class="v08-test" id="v08-test">30 Tage kostenlos testen</p>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  gsap.set("#v08-wabe", {x:0, y:-300, scale:0.7, transformOrigin:"50% 50%"});
+  gsap.set("#v08-an-agent", {opacity:1});
+  gsap.set("#v08-an-fibu", {opacity:0});
+  gsap.set("#v08-an-kontakte", {opacity:0});
+  gsap.set("#v08-an-crm", {opacity:0});
+  gsap.set("#v08-an-rechnungen", {opacity:0});
+  gsap.set("#v08-an-projekte", {opacity:0});
+  gsap.set("#v08-an-marketing", {opacity:0});
+  gsap.set(["#v08-marke","#v08-kontakt","#v08-schein"], {opacity:0});
+  tl.to("#v08-kick", {opacity:0, x:-140, filter:"blur(10px)", duration:1.04, ease:"power2.in"}, 0.065);
+  tl.to("#v08-titel", {opacity:0, x:-140, filter:"blur(10px)", duration:1.04, ease:"power2.in"}, 0.169);
+  tl.to("#v08-z-fibu", {x:133, y:231, scale:0.3, opacity:0, duration:0.78, ease:"power3.in"}, 0.26);
+  tl.to("#v08-z-kontakte", {x:-133, y:231, scale:0.3, opacity:0, duration:0.78, ease:"power3.in"}, 0.325);
+  tl.to("#v08-z-crm", {x:-266, y:0, scale:0.3, opacity:0, duration:0.78, ease:"power3.in"}, 0.39);
+  tl.to("#v08-z-rechnungen", {x:-133, y:-231, scale:0.3, opacity:0, duration:0.78, ease:"power3.in"}, 0.455);
+  tl.to("#v08-z-projekte", {x:133, y:-231, scale:0.3, opacity:0, duration:0.78, ease:"power3.in"}, 0.52);
+  tl.to("#v08-z-marketing", {x:266, y:0, scale:0.3, opacity:0, duration:0.78, ease:"power3.in"}, 0.585);
+  tl.to("#v08-z-agent", {opacity:0, duration:0.39}, 1.105);
+  tl.set("#v08-marke", {opacity:1}, 1.105);
+  gsap.set(["#v08-wortmarke","#v08-claim"], {opacity:0});
+  tl.fromTo("#v08-zeichen", {y:308, scale:0.21, transformOrigin:"50% 50%"}, {y:0, scale:1, duration:1.3, ease:"expo.out"}, 1.105);
+  tl.fromTo("#v08-schein", {opacity:0, scale:0.7}, {opacity:1, scale:1, duration:1.56, ease:"power2.out"}, 1.3);
+  tl.fromTo("#v08-wortmarke", {opacity:0, y:36}, {opacity:1, y:0, duration:0.78, ease:"power3.out"}, 1.95);
+  tl.fromTo("#v08-claim", {opacity:0, y:16}, {opacity:1, y:0, duration:0.78, ease:"power3.out"}, 2.275);
+  tl.set("#v08-kontakt", {opacity:1}, 2.47);
+  tl.fromTo("#v08-b1", {opacity:0, y:20}, {opacity:1, y:0, duration:0.65, ease:"power3.out"}, 2.6);
+  tl.fromTo("#v08-b2", {opacity:0, y:20}, {opacity:1, y:0, duration:0.65, ease:"power3.out"}, 2.86);
+  tl.fromTo("#v08-linie", {scaleX:0}, {scaleX:1, duration:0.78, ease:"power3.inOut"}, 3.185);
+  tl.fromTo("#v08-jetzt", {opacity:0, y:14}, {opacity:1, y:0, duration:0.585, ease:"power3.out"}, 3.77);
+  tl.fromTo("#v08-name", {opacity:0, y:30}, {opacity:1, y:0, duration:0.78, ease:"power3.out"}, 4.16);
+  tl.fromTo("#v08-mail", {opacity:0, y:30}, {opacity:1, y:0, duration:0.78, ease:"power3.out"}, 4.68);
+  tl.fromTo("#v08-web", {opacity:0}, {opacity:1, duration:0.65}, 5.2);
+  tl.fromTo("#v08-test", {opacity:0, y:20, scale:0.9}, {opacity:1, y:0, scale:1, duration:0.715, ease:"back.out(2)"}, 5.59);
+  tl.fromTo("#v08-zeichen", {filter:"brightness(1)"}, {filter:"brightness(1.18)", duration:1.95, ease:"sine.inOut", immediateRender:false}, 5.85);
+  tl.to("#v08-test", {scale:1.06, duration:0.8, yoyo:true, repeat:3, ease:"sine.inOut", transformOrigin:"50% 50%"}, 7.2);
+  window.__timelines["v2-08-endkarte"] = tl;
+})();
+</script>
+</template>

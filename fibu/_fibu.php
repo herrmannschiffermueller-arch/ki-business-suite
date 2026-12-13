@@ -1,0 +1,144 @@
+<?php
+/** Gemeinsamer Anfang aller FIBU-Seiten: Anmeldung, Modus, Navigation, Jahr. */
+declare(strict_types=1);
+require __DIR__ . '/../includes/bootstrap.php';
+
+$ich = anmeldungPflicht();
+$orgId = $ich['org_id'];
+$modus = $ich['org']['fibu_modus'];
+$kontenrahmen = Kontenrahmen::vonOrg($ich['org']);
+$app = 'fibu';
+$kleinunternehmer = (int)$ich['org']['kleinunternehmer'] === 1;
+// Belege liegen im zentralen Archiv (App „Archiv“); ohne die App gibt es kein Beleg-Feld
+$fibuArchiv = appAn('archiv') ? new Archiv(db(), $orgId, $ich['benutzer_id']) : null;
+
+/** Liest einen optional hochgeladenen Beleg (Feld „beleg“) vor dem Buchen: [Inhalt, Name] oder null. Wirft EingabeFehler. */
+function fibuBelegLesen(?Archiv $archiv): ?array
+{
+    $datei = $_FILES['beleg'] ?? null;
+    if ($archiv === null || !is_array($datei) || ($datei['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+    return Archiv::uploadLesen($datei);
+}
+
+/** Legt den gelesenen Beleg zur Buchung im Archiv ab; gibt einen Zusatz für die Erfolgsmeldung zurück. */
+function fibuBelegAblegen(?Archiv $archiv, ?array $beleg, string $bezugTyp, int $buchungId, string $datum, string $belegnummer): string
+{
+    if ($archiv === null || $beleg === null) {
+        return '';
+    }
+    try {
+        $id = $archiv->ablegen($beleg[0], $beleg[1], 'fibu', 'buchungsbeleg', $bezugTyp, $buchungId, $datum, null, ['schlagwoerter' => $belegnummer]);
+        return ' Beleg archiviert als ' . $archiv->finden($id)['archivnummer'] . '.';
+    } catch (RuntimeException $ex) {
+        return ' Der Beleg konnte nicht archiviert werden (' . $ex->getMessage() . ') – bitte über „+ Beleg“ in der Liste nachreichen.';
+    }
+}
+
+/** Hinweis in Buchungslisten: Link auf die archivierten Belege bzw. „+ Beleg“ zum Nachreichen. */
+function fibuBelegLink(?Archiv $archiv, array $anzahl, string $bezugTyp, int $buchungId): string
+{
+    if ($archiv === null) {
+        return '';
+    }
+    $n = $anzahl[$buchungId] ?? 0;
+    return $n > 0
+        ? ' <a class="badge badge-akzent no-underline" href="' . e(url('archiv/index.php', ['bezug' => $bezugTyp . '-' . $buchungId])) . '" title="Belege im Archiv">Beleg' . ($n > 1 ? ' ' . $n : '') . '</a>'
+        : ' <a class="text-xs text-leise" href="' . e(url('archiv/hochladen.php', ['bezug_typ' => $bezugTyp, 'bezug_id' => $buchungId])) . '" title="Beleg ins Archiv hochladen">+ Beleg</a>';
+}
+
+/** Seite verlangt einen bestimmten Modus; ohne Modus geht es zur Auswahl. */
+function fibuModusPflicht(?string $erwartet = null): void
+{
+    global $modus;
+    if ($modus === null) {
+        umleiten('fibu/index.php');
+    }
+    if ($erwartet !== null && $modus !== $erwartet) {
+        umleiten('fibu/index.php');
+    }
+}
+
+$unterNav = match ($modus) {
+    'euer' => [
+        ['Überblick', 'fibu/index.php', 'start'],
+        ['Buchungen', 'fibu/buchungen.php', 'buchungen'],
+        ['Neue Buchung', 'fibu/buchen.php', 'buchen'],
+        ['EÜR-Auswertung', 'fibu/euer.php', 'euer'],
+        ['Konten und Kategorien', 'fibu/stammdaten.php', 'stammdaten'],
+        ['Einstellungen', 'fibu/modus.php', 'modus'],
+    ],
+    'doppik' => [
+        ['Überblick', 'fibu/index.php', 'start'],
+        ['Journal', 'fibu/journal.php', 'journal'],
+        ['Buchen', 'fibu/dp-buchen.php', 'buchen'],
+        ['Kontoblatt', 'fibu/kontoblatt.php', 'kontoblatt'],
+        ['Summen und Salden', 'fibu/susa.php', 'susa'],
+        ['GuV', 'fibu/guv.php', 'guv'],
+        ['Bilanz', 'fibu/bilanz.php', 'bilanz'],
+        ['UStVA', 'fibu/ustva.php', 'ustva'],
+        ['Kontenplan', 'fibu/kontenplan.php', 'kontenplan'],
+        ['Geschäftsjahre', 'fibu/jahre.php', 'jahre'],
+        ['Einstellungen', 'fibu/modus.php', 'modus'],
+    ],
+    default => [],
+};
+
+/** Gewähltes Jahr (EÜR: Kalenderjahr; Doppik: Geschäftsjahr-Datensatz). */
+function fibuJahr(): int
+{
+    $j = (int)($_GET['jahr'] ?? date('Y'));
+    return ($j >= 1990 && $j <= 2100) ? $j : (int)date('Y');
+}
+
+/** Für Doppik: das gewählte Geschäftsjahr oder das neueste. */
+function dpJahr(DpJahre $jahre): ?array
+{
+    $liste = $jahre->liste();
+    if ($liste === []) {
+        return null;
+    }
+    $gesucht = (int)($_GET['jahr'] ?? date('Y'));
+    foreach ($liste as $j) {
+        if ((int)$j['jahr'] === $gesucht) {
+            return $j;
+        }
+    }
+    return $liste[0];
+}
+
+/** Auswahlfeld für das Jahr als GET-Formular. */
+function jahrAuswahl(array $jahre, int $aktuell, array $weitere = []): string
+{
+    $html = '<form method="get" class="flex items-center gap-2">';
+    foreach ($weitere as $k => $v) {
+        $html .= '<input type="hidden" name="' . e((string)$k) . '" value="' . e((string)$v) . '">';
+    }
+    $html .= '<label class="text-sm text-leise" for="jahr-wahl">Jahr</label><select id="jahr-wahl" name="jahr" class="select h-9 w-28" data-auto-absenden>';
+    foreach ($jahre as $j) {
+        $html .= '<option' . ((int)$j === $aktuell ? ' selected' : '') . '>' . (int)$j . '</option>';
+    }
+    return $html . '</select><noscript><button class="btn btn-rand btn-klein">Zeigen</button></noscript></form>';
+}
+
+function euerJahre(int $orgId): array
+{
+    $stmt = db()->prepare('SELECT DISTINCT YEAR(datum) FROM kbs_euer_buchungen WHERE org_id = ? ORDER BY 1 DESC');
+    $stmt->execute([$orgId]);
+    $jahre = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    $jetzt = (int)date('Y');
+    if (!in_array($jetzt, $jahre, true)) {
+        array_unshift($jahre, $jetzt);
+    }
+    rsort($jahre);
+    return $jahre;
+}
+
+/** Ein Kennzahl-Block. */
+function kennzahl(string $titel, string $wert, string $zusatz = '', string $ton = ''): string
+{
+    $farbe = ['plus' => 'text-plus', 'minus' => 'text-minus'][$ton] ?? 'text-tinte';
+    return '<div class="karte p-5"><p class="text-sm text-leise">' . e($titel) . '</p><p class="mt-1 font-kopf text-2xl font-semibold ' . $farbe . ' zahl text-left">' . e($wert) . '</p>'
+        . ($zusatz !== '' ? '<p class="mt-1 text-xs text-leise">' . e($zusatz) . '</p>' : '') . '</div>';
+}

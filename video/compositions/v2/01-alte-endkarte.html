@@ -1,0 +1,77 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.v01-bg{position:absolute;inset:0;background:linear-gradient(155deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.v01-glow{position:absolute;inset:0;background:radial-gradient(650px 430px at 95% 6%,rgba(76,181,224,.22),transparent 70%),radial-gradient(600px 490px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(540px 430px at 0% 65%,rgba(8,94,198,.30),transparent 70%);}
+.v01-ebene{position:absolute;inset:0;}
+.v01-ebene > *{position:absolute;}
+.v01-kicker{font-size:34px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.v01-titel{left:65px;right:151px;font-size:66px;font-weight:800;letter-spacing:-.02em;line-height:1.12;}
+.v01-titel span{display:block;}
+.v01-verlauf{background:linear-gradient(90deg,#3fd4f0,#4f8dff 55%,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.v01-karte{left:65px;right:151px;padding:48px 54px;border-radius:40px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.v01-klein{font-size:36px;color:#b9c4e0;}
+.v01-zahl{font-size:120px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1.05;}
+.v01-pille{display:inline-block;padding:10px 26px;border-radius:100px;font-size:30px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.v01-wabe{left:140px;top:620px;width:800px;height:760px;}
+.v01-wabe > *{position:absolute;}
+.v01-zelle{width:250px;height:289px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,rgba(143,200,238,.75),rgba(139,92,246,.6));}
+.v01-innen{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,#13235f,#1b1a5a);}
+.v01-an{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(150deg,#19c6e8,#2563eb 50%,#8b5cf6);opacity:0;}
+.v01-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:33px;font-weight:700;text-align:center;}
+.v01-text i{width:110px;height:121px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.v01-text small{font-size:27px;font-weight:700;color:#e6f6ff;}
+
+.v01-schein{left:90px;top:40px;width:900px;height:680px;background:radial-gradient(closest-side,rgba(76,181,224,.38),rgba(131,106,220,.18) 55%,transparent);}
+.v01-marke{left:0;right:0;top:173px;text-align:center;}
+.v01-marke img{width:367px;height:auto;display:inline-block;}
+.v01-wortmarke{margin-top:43px;font-size:97px;font-weight:800;letter-spacing:-.02em;}
+.v01-ki{background:linear-gradient(90deg,#3fd4f0,#4f8dff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.v01-claim{margin-top:17px;font-size:30px;}
+.v01-kontakt{left:86px;right:86px;top:929px;text-align:center;}
+.v01-bereiche{font-size:45px;font-weight:600;color:#b9c4e0;line-height:1.5;}
+.v01-bereiche span{display:block;}
+.v01-linie{width:367px;height:9px;margin:48px auto;border-radius:9px;background:linear-gradient(90deg,#19c6e8,#2563eb 45%,#8b5cf6);}
+.v01-name{margin-top:26px;font-size:71px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;}
+.v01-mail{margin-top:19px;font-size:65px;font-weight:700;color:#19c6e8;}
+.v01-web{margin-top:19px;font-size:41px;color:#8a97b8;}
+.v01-test{display:inline-block;margin-top:44px;padding:16px 40px;border-radius:100px;font-size:42px;font-weight:800;color:#6ee7b7;background:rgba(52,211,153,.16);border:2px solid rgba(110,231,183,.55);}
+
+</style>
+<div id="root" data-composition-id="v2-01-alte-endkarte" data-width="1080" data-height="1920" data-start="0" data-duration="9.1">
+  <div class="clip v01-bg" id="v01-hintergrund" data-start="0" data-duration="9.1" data-track-index="0"><div class="v01-glow"></div></div>
+  <div class="clip v01-ebene" id="v01-inhalt" data-start="0" data-duration="9.1" data-track-index="1">
+    <div class="v01-schein" id="v01-schein"></div>
+    <div class="v01-marke" id="v01-marke">
+      <img id="v01-zeichen" src="assets/kbs-zeichen.png" alt="">
+      <p class="v01-wortmarke" id="v01-wortmarke"><span class="v01-ki">KI</span> Business Suite</p>
+      <p class="v01-kicker v01-claim" id="v01-claim">Intelligente Lösungen für Unternehmen</p>
+    </div>
+    <div class="v01-kontakt" id="v01-kontakt">
+      <p class="v01-bereiche"><span id="v01-b1">Buchhaltung · Kunden · Rechnungen</span><span id="v01-b2">Projekte · Marketing</span></p>
+      <div class="v01-linie" id="v01-linie"></div>
+      <p class="v01-kicker" id="v01-jetzt">Jetzt kennenlernen</p>
+      <p class="v01-name" id="v01-name">Herrmann Schiffermüller</p>
+      <p class="v01-mail" id="v01-mail">hsc@hsc-sa.de</p>
+      <p class="v01-web" id="v01-web">hsc-sa.de/ki-business-suite</p>
+      
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  
+  tl.fromTo("#v01-zeichen", {filter:"brightness(1.18)"}, {filter:"brightness(1)", duration:1.56, ease:"sine.inOut"}, 0);
+
+  tl.to("#v01-kontakt > *", {opacity:0, y:70, filter:"blur(8px)", duration:0.9, stagger:0.1, ease:"power2.in"}, 5.3);
+  tl.to("#v01-schein", {opacity:0.55, duration:1.6, ease:"sine.inOut"}, 5.9);
+  tl.fromTo("#v01-zeichen", {scale:1}, {scale:1.04, duration:1.1, yoyo:true, repeat:1, ease:"sine.inOut", transformOrigin:"50% 50%", immediateRender:false}, 6.1);
+  window.__timelines["v2-01-alte-endkarte"] = tl;
+})();
+</script>
+</template>

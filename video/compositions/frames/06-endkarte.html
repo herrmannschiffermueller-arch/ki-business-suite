@@ -1,0 +1,76 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:1080px;height:1920px;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.k06-bg{position:absolute;inset:0;background:linear-gradient(155deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.k06-glow{position:absolute;inset:0;background:radial-gradient(650px 430px at 95% 6%,rgba(76,181,224,.22),transparent 70%),radial-gradient(600px 490px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(540px 430px at 0% 65%,rgba(8,94,198,.30),transparent 70%);}
+.k06-ebene{position:absolute;inset:0;}
+.k06-ebene > *{position:absolute;}
+.k06-kopf{left:65px;right:151px;top:76px;display:flex;align-items:center;gap:32px;padding-bottom:38px;border-bottom:1.5px solid rgba(143,200,238,.28);}
+.k06-kopf img{width:108px;height:auto;display:block;}
+.k06-kopf b{display:block;font-size:50px;font-weight:700;line-height:1.15;}
+.k06-kopf i{display:block;font-style:normal;font-size:35px;color:#b9c4e0;}
+.k06-punkt{width:24px;height:24px;border-radius:50%;background:#34d399;margin-left:auto;box-shadow:0 0 0 11px rgba(52,211,153,.18);}
+.k06-kicker{font-size:34px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.k06-frage{right:151px;max-width:713px;padding:37px 48px;border-radius:54px 54px 13px 54px;font-size:52px;font-weight:600;line-height:1.25;background:linear-gradient(120deg,#2563eb,#8b5cf6);}
+.k06-antwort{left:65px;right:151px;padding:54px;border-radius:54px 54px 54px 13px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.k06-von{display:flex;align-items:center;gap:22px;font-size:32px;color:#b9c4e0;margin-bottom:32px;}
+.k06-von i{width:58px;height:64px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.k06-klein{font-size:39px;color:#b9c4e0;}
+.k06-zahl{font-size:140px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1;}
+.k06-schein{left:90px;top:40px;width:900px;height:680px;background:radial-gradient(closest-side,rgba(76,181,224,.38),rgba(131,106,220,.18) 55%,transparent);}
+.k06-marke{left:0;right:0;top:173px;text-align:center;}
+.k06-marke img{width:367px;height:auto;display:inline-block;}
+.k06-wortmarke{margin-top:43px;font-size:97px;font-weight:800;letter-spacing:-.02em;}
+.k06-ki{background:linear-gradient(90deg,#3fd4f0,#4f8dff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.k06-claim{margin-top:17px;font-size:30px;}
+.k06-kontakt{left:86px;right:86px;top:929px;text-align:center;}
+.k06-bereiche{font-size:45px;font-weight:600;color:#b9c4e0;line-height:1.5;}
+.k06-bereiche span{display:inline-block;}
+.k06-linie{width:367px;height:9px;margin:48px auto;border-radius:9px;background:linear-gradient(90deg,#19c6e8,#2563eb 45%,#8b5cf6);}
+.k06-name{margin-top:26px;font-size:71px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;}
+.k06-mail{margin-top:19px;font-size:65px;font-weight:700;color:#19c6e8;}
+.k06-web{margin-top:19px;font-size:41px;color:#8a97b8;}
+</style>
+<div data-hf-id="hf-ye3z" id="root" data-composition-id="06-endkarte" data-width="1080" data-height="1920" data-start="0" data-duration="7">
+  <div data-hf-id="hf-d2sy" class="clip k06-bg" id="k06-hintergrund" data-start="0" data-duration="7" data-track-index="0"><div data-hf-id="hf-ruyh" class="k06-glow"></div></div>
+  <div data-hf-id="hf-kvq7" class="clip k06-ebene" id="k06-inhalt" data-start="0" data-duration="7" data-track-index="1">
+    <div data-hf-id="hf-3rpm" class="k06-schein" id="k06-schein"></div>
+    <div data-hf-id="hf-i3bm" class="k06-marke">
+      <img data-hf-id="hf-0nxo" id="k06-zeichen" src="assets/kbs-zeichen.png" alt="">
+      <p data-hf-id="hf-jb5r" class="k06-wortmarke" id="k06-wortmarke"><span data-hf-id="hf-221j" class="k06-ki">KI</span> Business Suite</p>
+      <p data-hf-id="hf-5tlx" class="k06-kicker k06-claim" id="k06-claim">Intelligente Lösungen für Unternehmen</p>
+    </div>
+    <div data-hf-id="hf-tkea" class="k06-kontakt">
+      <p data-hf-id="hf-cthc" class="k06-bereiche"><span data-hf-id="hf-7b8o" id="k06-b1">Buchhaltung · Kunden · Rechnungen</span><br data-hf-id="hf-x5px"><span data-hf-id="hf-0ot5" id="k06-b2">Projekte · Marketing</span></p>
+      <div data-hf-id="hf-gcwk" class="k06-linie" id="k06-linie"></div>
+      <p data-hf-id="hf-lcb5" class="k06-kicker" id="k06-jetzt">Jetzt kennenlernen</p>
+      <p data-hf-id="hf-dqvc" class="k06-name" id="k06-name">Herrmann Schiffermüller</p>
+      <p data-hf-id="hf-cbmr" class="k06-mail" id="k06-mail">hsc@hsc-sa.de</p>
+      <p data-hf-id="hf-dfye" class="k06-web" id="k06-web">hsc-sa.de/ki-business-suite</p>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const qa = (s) => Array.from(document.querySelectorAll(s));
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  tl.fromTo("#k06-zeichen", {opacity:0, scale:0.55}, {opacity:1, scale:1, duration:1.0, ease:"expo.out"}, 0.0);
+  tl.fromTo("#k06-schein", {opacity:0, scale:0.7}, {opacity:1, scale:1, duration:1.2, ease:"power2.out"}, 0.2);
+  tl.fromTo("#k06-wortmarke", {opacity:0, y:36}, {opacity:1, y:0, duration:0.6, ease:"power3.out"}, 0.75);
+  tl.fromTo("#k06-claim", {opacity:0, y:16}, {opacity:1, y:0, duration:0.6, ease:"power3.out"}, 1.05);
+  tl.fromTo("#k06-b1", {opacity:0, y:20}, {opacity:1, y:0, duration:0.5, ease:"power3.out"}, 1.5);
+  tl.fromTo("#k06-b2", {opacity:0, y:20}, {opacity:1, y:0, duration:0.5, ease:"power3.out"}, 1.75);
+  tl.fromTo("#k06-linie", {scaleX:0}, {scaleX:1, duration:0.6, ease:"power3.inOut"}, 2.05);
+  tl.fromTo("#k06-jetzt", {opacity:0, y:14}, {opacity:1, y:0, duration:0.45, ease:"power3.out"}, 2.7);
+  tl.fromTo("#k06-name", {opacity:0, y:30}, {opacity:1, y:0, duration:0.6, ease:"power3.out"}, 3.05);
+  tl.fromTo("#k06-mail", {opacity:0, y:30}, {opacity:1, y:0, duration:0.6, ease:"power3.out"}, 3.55);
+  tl.fromTo("#k06-web", {opacity:0}, {opacity:1, duration:0.5}, 4.0);
+  tl.fromTo("#k06-zeichen", {filter:"brightness(1)"}, {filter:"brightness(1.18)", duration:2.4, ease:"sine.inOut", immediateRender:false}, 4.5);
+  window.__timelines["06-endkarte"] = tl;
+})();
+</script>
+</template>

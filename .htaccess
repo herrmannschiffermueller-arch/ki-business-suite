@@ -1,0 +1,54 @@
+# KI Business Suite – Schutz für Apache
+Options -Indexes
+DirectoryIndex index.php
+
+<FilesMatch "^(config\.php|config\.example\.php|config\.server\.php|schema\.sql|package\.json|package-lock\.json|\.gitignore|README\.md)$">
+  Require all denied
+</FilesMatch>
+<FilesMatch "\.(sql|md|lock)$">
+  Require all denied
+</FilesMatch>
+
+RewriteEngine On
+RewriteRule ^(lib|includes|bin|tests|daten|src|node_modules|\.claude)(/|$) - [F,L]
+# Teilvorlagen (_name.php) nie direkt aufrufbar
+RewriteRule (^|/)_[^/]*\.php$ - [F,L]
+
+# Piper-Stimme des KI-Assistenten (assets/stimme/): richtige Typen, lange zwischenspeichern
+AddType application/wasm .wasm
+AddType application/octet-stream .onnx .data
+# Untertitel des Werbespots (assets/video/)
+AddType text/vtt .vtt
+<IfModule mod_headers.c>
+  <FilesMatch "\.(wasm|onnx|data)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "same-origin"
+</IfModule>
+# Die .htaccess der Hauptseite hsc-sa.de gilt auch hier und überschreibt die Köpfe aus PHP (ihr frame-src sperrte den
+# Mail-Rahmen). Deshalb dieselben Werte wie in sicherheitsKoepfe() und Kommunikation::rahmenCsp() hier noch einmal
+# setzen; tests/HtaccessTest.php prüft die Übereinstimmung.
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'"
+  Header always set X-Frame-Options "DENY"
+  # HTML einer E-Mail für den Rahmen in kommunikation/ansehen.php
+  <Files "inhalt.php">
+    Header always set Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-popups allow-popups-to-escape-sandbox"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "no-referrer"
+  </Files>
+  <If "%{REQUEST_URI} =~ m#/kommunikation/inhalt\.php$# && %{QUERY_STRING} =~ /(^|&)bilder=1(&|$)/">
+    Header always set Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data: https:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-popups allow-popups-to-escape-sandbox"
+  </If>
+</IfModule>
+# Download-Seite des Datenexports: Link-Schlüssel nie als Referer weitergeben, nichts zwischenspeichern
+<IfModule mod_headers.c>
+  <Files "export-abholen.php">
+    Header always set Referrer-Policy "no-referrer"
+    Header always set Cache-Control "no-store, max-age=0"
+  </Files>
+</IfModule>

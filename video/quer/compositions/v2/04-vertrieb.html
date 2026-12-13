@@ -1,0 +1,101 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.q04-bg{position:absolute;inset:0;background:linear-gradient(120deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.q04-glow{position:absolute;inset:0;background:radial-gradient(760px 420px at 96% 4%,rgba(76,181,224,.22),transparent 70%),radial-gradient(760px 520px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(620px 460px at 0% 70%,rgba(8,94,198,.30),transparent 70%);}
+.q04-ebene{position:absolute;inset:0;}
+.q04-ebene > *{position:absolute;}
+.q04-spalte{left:880px;right:120px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;}
+.q04-kicker{font-size:28px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.q04-titel{margin-top:12px;font-size:58px;font-weight:800;letter-spacing:-.02em;line-height:1.12;}
+.q04-titel span{display:block;}
+.q04-verlauf{background:linear-gradient(90deg,#3fd4f0,#4f8dff 55%,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.q04-karte{margin-top:32px;padding:34px 42px;border-radius:32px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.q04-karte + .q04-karte{margin-top:22px;}
+.q04-klein{font-size:28px;color:#b9c4e0;}
+.q04-zahl{font-size:92px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1.05;}
+.q04-pille{display:inline-block;padding:8px 22px;border-radius:100px;font-size:25px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.q04-wabe{left:560px;top:160px;width:800px;height:760px;}
+.q04-wabe > *{position:absolute;}
+.q04-zelle{width:250px;height:289px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,rgba(143,200,238,.75),rgba(139,92,246,.6));}
+.q04-innen{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,#13235f,#1b1a5a);}
+.q04-an{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(150deg,#19c6e8,#2563eb 50%,#8b5cf6);opacity:0;}
+.q04-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:35px;font-weight:700;text-align:center;}
+.q04-text i{width:110px;height:121px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.q04-text small{font-size:28px;font-weight:700;color:#e6f6ff;}
+
+.q04-kopf{display:flex;align-items:baseline;justify-content:space-between;}
+.q04-phasen{display:flex;gap:14px;margin-top:18px;}
+.q04-phase{flex:1;padding:16px 18px;border-radius:20px;background:rgba(37,99,235,.18);border:1.5px solid rgba(143,200,238,.25);}
+.q04-phase i{display:block;font-style:normal;font-size:23px;color:#b9c4e0;}
+.q04-phase b{display:block;margin-top:4px;font-size:31px;font-weight:800;}
+.q04-re{display:flex;justify-content:space-between;align-items:baseline;font-size:32px;font-weight:700;}
+.q04-re span{font-size:27px;font-weight:500;color:#b9c4e0;}
+.q04-status{display:flex;align-items:center;gap:16px;margin-top:16px;font-size:27px;font-weight:700;}
+.q04-offen{padding:6px 20px;border-radius:100px;background:rgba(248,113,113,.18);color:#fca5a5;}
+.q04-bezahlt{padding:6px 20px;border-radius:100px;background:rgba(52,211,153,.2);color:#6ee7b7;}
+.q04-gebucht{font-size:27px;color:#6ee7b7;font-weight:600;}
+
+</style>
+<div id="root" data-composition-id="q2-04-vertrieb" data-width="1920" data-height="1080" data-start="0" data-duration="10.6">
+  <div class="clip q04-bg" id="q04-hintergrund" data-start="0" data-duration="10.6" data-track-index="0"><div class="q04-glow"></div></div>
+  <div class="clip q04-ebene" id="q04-inhalt" data-start="0" data-duration="10.6" data-track-index="1">
+    <div class="q04-wabe" id="q04-wabe"><div class="q04-zelle" id="q04-z-agent" style="left:275px;top:236px"><div class="q04-innen"></div><div class="q04-an" id="q04-an-agent"></div><div class="q04-text"><i></i><small>KI-Agent</small></div></div><div class="q04-zelle" id="q04-z-fibu" style="left:142px;top:4px"><div class="q04-innen"></div><div class="q04-an" id="q04-an-fibu"></div><div class="q04-text">FIBU</div></div><div class="q04-zelle" id="q04-z-kontakte" style="left:408px;top:4px"><div class="q04-innen"></div><div class="q04-an" id="q04-an-kontakte"></div><div class="q04-text">Kontakte</div></div><div class="q04-zelle" id="q04-z-crm" style="left:541px;top:236px"><div class="q04-innen"></div><div class="q04-an" id="q04-an-crm"></div><div class="q04-text">CRM</div></div><div class="q04-zelle" id="q04-z-rechnungen" style="left:408px;top:466px"><div class="q04-innen"></div><div class="q04-an" id="q04-an-rechnungen"></div><div class="q04-text">Rechnungen</div></div><div class="q04-zelle" id="q04-z-projekte" style="left:142px;top:466px"><div class="q04-innen"></div><div class="q04-an" id="q04-an-projekte"></div><div class="q04-text">Projekte</div></div><div class="q04-zelle" id="q04-z-marketing" style="left:9px;top:236px"><div class="q04-innen"></div><div class="q04-an" id="q04-an-marketing"></div><div class="q04-text">Marketing</div></div></div>
+    <div class="q04-spalte">
+      <p class="q04-kicker" id="q04-kick">Vertrieb</p>
+      <p class="q04-titel" id="q04-titel"><span class="q04-verlauf">Kontakte, CRM</span> und Rechnungen</p>
+      <div class="q04-karte" id="q04-karte1">
+        <p class="q04-klein">Pipeline im CRM</p>
+        <p class="q04-zahl" id="q04-zahl">0 €</p>
+        <div class="q04-phasen"><div class="q04-phase" id="q04-ph1"><i>Erstkontakt</i><b>12.000 €</b></div><div class="q04-phase" id="q04-ph2"><i>Angebot</i><b>18.500 €</b></div><div class="q04-phase" id="q04-ph3"><i>Verhandlung</i><b>12.000 €</b></div></div>
+      </div>
+      <div class="q04-karte" id="q04-karte2">
+        <p class="q04-re">RE-0044-2026 <span>Café am Markt · 640 €</span></p>
+        <div class="q04-status"><span class="q04-offen" id="q04-offen">offen</span><span class="q04-bezahlt" id="q04-bezahlt">bezahlt ✓</span><span class="q04-gebucht" id="q04-gebucht">automatisch in der FIBU gebucht</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  gsap.set("#q04-wabe", {x:-520, y:0, scale:0.62, transformOrigin:"50% 50%"});
+  gsap.set("#q04-an-agent", {opacity:0});
+  gsap.set("#q04-an-fibu", {opacity:1});
+  gsap.set("#q04-an-kontakte", {opacity:0});
+  gsap.set("#q04-an-crm", {opacity:0});
+  gsap.set("#q04-an-rechnungen", {opacity:0});
+  gsap.set("#q04-an-projekte", {opacity:0});
+  gsap.set("#q04-an-marketing", {opacity:0});
+  tl.to("#q04-an-fibu", {opacity:0, duration:0.585, ease:"power2.out"}, 0.13);
+  tl.to("#q04-an-kontakte", {opacity:1, duration:0.65, ease:"power2.out"}, 0.455);
+  tl.to("#q04-an-crm", {opacity:1, duration:0.65, ease:"power2.out"}, 0.741);
+  tl.to("#q04-an-rechnungen", {opacity:1, duration:0.65, ease:"power2.out"}, 1.027);
+  tl.fromTo("#q04-kick", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.91, ease:"power3.out"}, 0.325);
+  tl.fromTo("#q04-titel", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 0.52);
+  tl.to("#q04-wabe", {scale:0.670, duration:0.585, yoyo:true, repeat:1, ease:"sine.inOut"}, 0.065);
+  tl.fromTo("#q04-karte1", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 1.105);
+  const z = {v:0};
+  tl.fromTo(z, {v:0}, {v:42500, duration:1.69, ease:"power3.out", onUpdate: () => { q("#q04-zahl").textContent = euro(z.v); } }, 1.43);
+  tl.fromTo(["#q04-ph1","#q04-ph2","#q04-ph3"], {opacity:0, x:-30}, {opacity:1, x:0, duration:0.65, stagger:0.195, ease:"power3.out"}, 1.82);
+  tl.fromTo("#q04-karte2", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 2.86);
+  gsap.set("#q04-bezahlt", {opacity:0, scale:0.6});
+  gsap.set("#q04-gebucht", {opacity:0});
+  tl.to("#q04-offen", {opacity:0.35, duration:0.39}, 4.03);
+  tl.to("#q04-bezahlt", {opacity:1, scale:1, duration:0.65, ease:"back.out(2.2)"}, 4.095);
+  tl.fromTo("#q04-gebucht", {opacity:0, x:14}, {opacity:1, x:0, duration:0.65, ease:"power3.out"}, 4.55);
+  tl.to("#q04-an-kontakte", {opacity:0.6, duration:0.9, yoyo:true, repeat:3, ease:"sine.inOut"}, 4.80);
+  tl.to("#q04-an-crm", {opacity:0.6, duration:0.9, yoyo:true, repeat:3, ease:"sine.inOut"}, 4.80);
+  tl.to("#q04-an-rechnungen", {opacity:0.6, duration:0.9, yoyo:true, repeat:3, ease:"sine.inOut"}, 4.80);
+  tl.to("#q04-kick", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.90);
+  tl.to("#q04-titel", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.98);
+  tl.to("#q04-karte1", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 9.06);
+  tl.to("#q04-karte2", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 9.14);
+  window.__timelines["q2-04-vertrieb"] = tl;
+})();
+</script>
+</template>

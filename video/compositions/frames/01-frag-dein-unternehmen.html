@@ -1,0 +1,64 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:1080px;height:1920px;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.k01-bg{position:absolute;inset:0;background:linear-gradient(155deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.k01-glow{position:absolute;inset:0;background:radial-gradient(650px 430px at 95% 6%,rgba(76,181,224,.22),transparent 70%),radial-gradient(600px 490px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(540px 430px at 0% 65%,rgba(8,94,198,.30),transparent 70%);}
+.k01-ebene{position:absolute;inset:0;}
+.k01-ebene > *{position:absolute;}
+.k01-kopf{left:65px;right:151px;top:76px;display:flex;align-items:center;gap:32px;padding-bottom:38px;border-bottom:1.5px solid rgba(143,200,238,.28);}
+.k01-kopf img{width:108px;height:auto;display:block;}
+.k01-kopf b{display:block;font-size:50px;font-weight:700;line-height:1.15;}
+.k01-kopf i{display:block;font-style:normal;font-size:35px;color:#b9c4e0;}
+.k01-punkt{width:24px;height:24px;border-radius:50%;background:#34d399;margin-left:auto;box-shadow:0 0 0 11px rgba(52,211,153,.18);}
+.k01-kicker{font-size:34px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.k01-frage{right:151px;max-width:713px;padding:37px 48px;border-radius:54px 54px 13px 54px;font-size:52px;font-weight:600;line-height:1.25;background:linear-gradient(120deg,#2563eb,#8b5cf6);}
+.k01-antwort{left:65px;right:151px;padding:54px;border-radius:54px 54px 54px 13px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.k01-von{display:flex;align-items:center;gap:22px;font-size:32px;color:#b9c4e0;margin-bottom:32px;}
+.k01-von i{width:58px;height:64px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.k01-klein{font-size:39px;color:#b9c4e0;}
+.k01-zahl{font-size:140px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1;}
+.k01-titel{margin-top:43px;font-size:135px;font-weight:800;line-height:1.02;letter-spacing:-.035em;}
+.k01-wort{display:inline-block;}
+.k01-verlauf{background:linear-gradient(90deg,#3fd4f0,#4f8dff 55%,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.k01-eingabe{left:65px;right:151px;top:1253px;display:flex;align-items:center;gap:6px;padding:39px 39px 39px 54px;border-radius:999px;background:rgba(255,255,255,.09);border:2px solid rgba(143,200,238,.28);font-size:46px;font-weight:500;white-space:nowrap;}
+.k01-z{display:none;}
+.k01-caret{width:6px;height:62px;background:#19c6e8;margin-left:4px;}
+.k01-senden{margin-left:auto;flex:none;width:108px;height:108px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(120deg,#2563eb,#8b5cf6);font-size:50px;}
+</style>
+<div data-hf-id="hf-5lol" id="root" data-composition-id="01-frag-dein-unternehmen" data-width="1080" data-height="1920" data-start="0" data-duration="4.5">
+  <div data-hf-id="hf-hk3u" class="clip k01-bg" id="k01-hintergrund" data-start="0" data-duration="4.5" data-track-index="0"><div data-hf-id="hf-060g" class="k01-glow"></div></div>
+  <div data-hf-id="hf-6ulx" class="clip k01-ebene" id="k01-inhalt" data-start="0" data-duration="4.5" data-track-index="1">
+    <div data-hf-id="hf-1smy" class="k01-kopf" id="k01-kopf"><img data-hf-id="hf-77ik" id="k01-avatar" src="assets/kbs-zeichen.png" alt=""><div data-hf-id="hf-yeow"><b data-hf-id="hf-geh6">WebAgent</b><i data-hf-id="hf-j5dy">KI Business Suite</i></div><span data-hf-id="hf-w5fu" class="k01-punkt"></span></div>
+    <div data-hf-id="hf-gm6c" style="left:65px;right:130px;top:475px">
+      <p data-hf-id="hf-umor" class="k01-kicker" id="k01-kicker">Neu gedacht</p>
+      <p data-hf-id="hf-xc94" class="k01-titel"><span data-hf-id="hf-ygh2" class="k01-wort">Frag</span> <span data-hf-id="hf-si8a" class="k01-wort">dein</span><br data-hf-id="hf-x5px"><span data-hf-id="hf-70t7" class="k01-wort k01-verlauf">Unternehmen.</span></p>
+    </div>
+    <div data-hf-id="hf-k482" class="k01-eingabe" id="k01-eingabe"><span data-hf-id="hf-s13k" id="k01-text"><span data-hf-id="hf-jvix" class="k01-z">W</span><span data-hf-id="hf-m9d3" class="k01-z">i</span><span data-hf-id="hf-r11f" class="k01-z">e</span><span data-hf-id="hf-rd10" class="k01-z">&#160;</span><span data-hf-id="hf-o8w8" class="k01-z">l</span><span data-hf-id="hf-6ak0" class="k01-z">ä</span><span data-hf-id="hf-xdxv" class="k01-z">u</span><span data-hf-id="hf-qmqe" class="k01-z">f</span><span data-hf-id="hf-xs8w" class="k01-z">t</span><span data-hf-id="hf-9ubw" class="k01-z">&#160;</span><span data-hf-id="hf-nul7" class="k01-z">m</span><span data-hf-id="hf-qjr7" class="k01-z">e</span><span data-hf-id="hf-kq6f" class="k01-z">i</span><span data-hf-id="hf-nga6" class="k01-z">n</span><span data-hf-id="hf-8net" class="k01-z">&#160;</span><span data-hf-id="hf-aqha" class="k01-z">N</span><span data-hf-id="hf-n1z5" class="k01-z">o</span><span data-hf-id="hf-wzmu" class="k01-z">v</span><span data-hf-id="hf-q5g6" class="k01-z">e</span><span data-hf-id="hf-xhwb" class="k01-z">m</span><span data-hf-id="hf-p1ia" class="k01-z">b</span><span data-hf-id="hf-pr55" class="k01-z">e</span><span data-hf-id="hf-veeq" class="k01-z">r</span><span data-hf-id="hf-iuhd" class="k01-z">?</span></span><span data-hf-id="hf-kbg3" class="k01-caret" id="k01-caret"></span><span data-hf-id="hf-tamh" class="k01-senden" id="k01-senden">➤</span></div>
+    <div data-hf-id="hf-dn5s" class="k01-frage k01-blase" id="k01-blase" style="top:1000px">Wie läuft mein November?</div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const qa = (s) => Array.from(document.querySelectorAll(s));
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  tl.fromTo("#k01-kicker", {opacity:0, y:24}, {opacity:1, y:0, duration:0.5, ease:"power3.out"}, 0.1);
+  qa(".k01-wort").forEach((w, i) => tl.fromTo(w, {opacity:0, y:70}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 0.25 + i * 0.22));
+  tl.fromTo("#k01-eingabe", {opacity:0, scale:0.92}, {opacity:1, scale:1, duration:0.5, ease:"back.out(1.6)"}, 1.4);
+  const zs = qa(".k01-z");
+  zs.forEach((z, i) => tl.set(z, {display:"inline"}, 1.75 + i * 0.055));
+  // Cursor blinkt vor und nach dem Tippen (diskrete Zustände, seek-sicher)
+  [1.9, 3.3].forEach(t => { tl.set("#k01-caret", {opacity:1}, t); });
+  [3.15, 3.45].forEach(t => { tl.set("#k01-caret", {opacity:0}, t); });
+  tl.set("#k01-caret", {opacity:0}, 1.4); tl.set("#k01-caret", {opacity:1}, 1.65);
+  tl.fromTo("#k01-senden", {scale:1}, {scale:0.84, duration:0.1, ease:"power2.in"}, 3.3);
+  tl.to("#k01-senden", {scale:1, boxShadow:"0 0 0 18px rgba(139,92,246,.25)", duration:0.35, ease:"back.out(2)"}, 3.4);
+  tl.set(zs, {display:"none"}, 3.45);
+  tl.fromTo("#k01-blase", {opacity:0, y:253, scale:0.96}, {opacity:1, y:0, scale:1, duration:0.55, ease:"power3.out"}, 3.45);
+  window.__timelines["01-frag-dein-unternehmen"] = tl;
+})();
+</script>
+</template>

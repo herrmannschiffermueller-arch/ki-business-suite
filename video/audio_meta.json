@@ -1,0 +1,11 @@
+{
+  "bgm": {
+    "path": "assets/bgm/track.mp3",
+    "volume": 0.6,
+    "query": "light calm corporate tech underscore, soft piano and warm pads, positive and unobtrusive, no vocals (HeyGen fc9fb2c5, 0–30 s, Ein-/Ausblendung)",
+    "duration_s": 30
+  },
+  "bgm_pending": false,
+  "voices": [],
+  "sfx": []
+}

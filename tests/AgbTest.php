@@ -1,0 +1,58 @@
+<?php
+// AGB: PDF im Wurzelverzeichnis, Inhalt aus lib/Agb.php, Pflicht-Checkbox bei der Registrierung
+
+$datei = KBS_WURZEL . '/' . Agb::DATEI;
+pruefe(is_file($datei), 'AGB-KBS-2026.pdf liegt im Wurzelverzeichnis');
+pruefe(str_starts_with((string)file_get_contents($datei), '%PDF-'), 'AGB-Datei ist ein PDF');
+
+$pdf = Agb::pdf();
+pruefe(str_starts_with($pdf, '%PDF-') && str_contains($pdf, '%%EOF'), 'AGB-PDF wird erzeugt');
+pruefe(preg_match_all('#/Type\s*/Page[^s]#', $pdf) >= 3, 'AGB-PDF hat mehrere Seiten');
+
+$p = Agb::paragraphen();
+pruefe(count($p) >= 15, 'AGB mit allen Paragraphen');
+$alles = implode(' ', array_merge(...array_values($p)));
+pruefe(str_contains($alles, 'Hetzner Online GmbH') && str_contains($alles, 'Software as a Service'), 'AGB nennen SaaS und Hetzner');
+pruefe(str_contains($alles, Apps::TEST_TAGE . ' Tage') && str_contains($alles, RegistrierungsRechnung::ZAHLUNGSZIEL_TAGE . ' Tagen'), 'Testzeitraum und Zahlungsziel aus den Konstanten');
+pruefe(str_contains(Agb::anbieterText(), RegistrierungsRechnung::betreiber()['name']), 'Anbieter aus RECHNUNG_BETREIBER');
+
+$reg = (string)file_get_contents(KBS_WURZEL . '/registrieren.php');
+pruefe(str_contains($reg, 'name="agb"') && str_contains($reg, "empty(\$_POST['agb'])"), 'Registrierung verlangt die Zustimmung zu den AGB');
+
+// AVV nach Art. 28 DSGVO: PDF, Anlagen mit Unterauftragsverarbeitern, Verweis aus den AGB und Link bei der Registrierung
+pruefe(is_file(KBS_WURZEL . '/' . Avv::DATEI) && str_starts_with((string)file_get_contents(KBS_WURZEL . '/' . Avv::DATEI), '%PDF-'), 'AVV-KBS-2026.pdf liegt im Wurzelverzeichnis');
+$avvPdf = Avv::pdf();
+pruefe(str_starts_with($avvPdf, '%PDF-') && preg_match_all('#/Type\s*/Page[^s]#', $avvPdf) >= 3, 'AVV-PDF wird mit mehreren Seiten erzeugt');
+$avv = Avv::abschnitte();
+pruefe(isset($avv['Anlage 1 – Gegenstand, Zweck, Daten und Betroffene'], $avv['Anlage 2 – Technische und organisatorische Maßnahmen (Art. 32 DSGVO)'], $avv['Anlage 3 – Unterauftragsverarbeiter']), 'AVV mit den Anlagen 1 bis 3');
+$anlage3 = implode(' ', $avv['Anlage 3 – Unterauftragsverarbeiter']);
+pruefe(str_contains($anlage3, 'Hetzner Online GmbH') && str_contains($anlage3, 'Amazon Bedrock') && str_contains($anlage3, 'Mistral AI') && str_contains($anlage3, 'eu-west-1'), 'Anlage 3 nennt Hetzner, Amazon Bedrock (EU-Region) und Mistral');
+pruefe(str_contains(implode(' ', $avv['§ 5 Unterauftragsverarbeiter']), 'eigenen Zugang'), 'AVV regelt KI-Anbieter mit eigenem Zugang des Kunden');
+pruefe(str_contains(implode(' ', $p['§ 13 Datenschutz und Auftragsverarbeitung']), Avv::DATEI), 'AGB § 13 verweist auf die AVV');
+pruefe(str_contains($reg, 'url(Avv::DATEI)'), 'Registrierung verlinkt die AVV');
+
+// Abgelaufene Testkonten ohne gebuchte Pakete: Löschung ohne weitere Frist, Export vorher selbst
+$agbP = Agb::paragraphen();
+$p4 = implode(' ', $agbP['§ 4 Kostenloser Testzeitraum']);
+pruefe(str_contains($p4, 'ohne weitere Frist löschen') && str_contains($p4, 'über die Exportfunktion'), 'AGB § 4: Export selbst, Löschung ohne Frist');
+pruefe(str_contains(implode(' ', $agbP['§ 12 Daten des Kunden, Export und Löschung']), '§ 4 Abs. 2'), 'AGB § 12 verweist auf die Ausnahme');
+pruefe(str_contains(implode(' ', Avv::abschnitte()['§ 10 Rückgabe und Löschung']), 'ohne weitere Frist löschen'), 'AVV § 10 nennt die Ausnahme');
+pruefe(Agb::STAND === '12. Dezember 2026' && Avv::STAND === 'Dezember 2026', 'Stand der Vertragstexte angehoben');
+
+// Plattform-Abrechnung: erste Rechnung, Jahresrabatt, Nachberechnung, Wechsel und Gutschrift
+$p8 = implode(' ', $agbP['§ 8 Preise und Zahlung']);
+pruefe(str_contains($p8, AbrechnungPlan::RABATT_PROZENT . ' %') && str_contains($p8, 'am 1.') && !str_contains($p8, 'Registrierungsmail'),
+    'AGB § 8: Jahresrabatt, Rechnung am 1., nicht mehr mit der Registrierungsmail');
+pruefe(str_contains($p8, 'vollen Monate') && str_contains($p8, 'Vereinsverwaltung') && str_contains($p8, 'Laufzeit von zwölf Monaten'),
+    'AGB § 8: anteilige Nachberechnung, Wechsel zur Vereinsverwaltung und der Zahlungsweise');
+$p10 = implode(' ', $agbP['§ 10 Laufzeit und Kündigung']);
+pruefe(str_contains($p10, 'Beginn der jährlichen Zahlung') && str_contains($p10, 'Gutschrift'), 'AGB § 10: Laufzeit ab Beginn der jährlichen Zahlung, Gutschrift');
+pruefe(str_contains(SuiteHilfe::THEMEN['Abrechnung'][1] ?? '', AbrechnungPlan::RABATT_PROZENT . ' %')
+    && !str_contains(SuiteHilfe::THEMEN['Einstellungen'][1], 'die Änderung gilt sofort'), 'Hilfe beschreibt die Abrechnung');
+
+// Firmenpostfächer der Benutzer: AVV Anlage 1 und Hilfe
+$anlage1 = implode(' ', Avv::abschnitte()['Anlage 1 – Gegenstand, Zweck, Daten und Betroffene']);
+pruefe(str_contains($anlage1, 'Firmenpostfächer') && str_contains($anlage1, 'Zugangsdaten'), 'AVV Anlage 1 nennt Firmenpostfächer und deren Zugangsdaten');
+pruefe(str_contains($anlage1, 'gelesene Mailinhalte an das gewählte KI-Modell'), 'AVV Anlage 1: Mailinhalte gehen an das KI-Modell');
+$hilfe = SuiteHilfe::suchen('Firmenpostfach einrichten');
+pruefe(($hilfe[0]['thema'] ?? '') === 'Firmenpostfach' && str_contains($hilfe[0]['text'], 'Mein Profil') && str_contains($hilfe[0]['text'], 'Benutzer-Postfächer'), 'Hilfe erklärt das Firmenpostfach');
