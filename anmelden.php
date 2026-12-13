@@ -73,7 +73,7 @@ eingangKopf('Anmelden', 'hanse', '', suiteCss());
       </p>
       <p class="mt-3 flex max-w-md items-start gap-2.5 text-[14px] leading-relaxed text-white/80">
         <svg class="mt-0.5 size-[18px] shrink-0 text-[#5ab0ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/></svg>
-        <span>Open Source Software und Code und Dokumentation auf GitHub unter <a href="https://github.com/herrmannschiffermueller-arch/ki-business-suite" target="_blank" rel="noopener noreferrer" class="text-[#8fc8ee]" style="text-decoration:underline;overflow-wrap:anywhere">https://github.com/herrmannschiffermueller-arch/ki-business-suite</a> verfügbar. Support und Weiterentwicklung durch den Entwickler der KI Suite.</span>
+        <span>Open Source Software und Code und Dokumentation auf GitHub verfügbar. Support und Weiterentwicklung durch den Entwickler der KI Suite.</span>
       </p>
     </div>
     <dl class="relative grid max-w-xl grid-cols-3 gap-6 pt-6 text-sm">
