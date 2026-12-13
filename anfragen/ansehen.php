@@ -12,6 +12,7 @@ if ($a === null) {
     exit('Anfrage nicht gefunden.');
 }
 $org = $ich['org'];
+$hatPostfach = Kommunikation::konten($org, (int)$ich['benutzer_id'], db()) !== [];
 $kiDa = EinkaufAgent::verfuegbar($org);
 
 if (istPost()) {
@@ -36,6 +37,10 @@ if (istPost()) {
             case 'entwurf_speichern':
                 $anfragen->entwurfSpeichern($gid, (string)($_POST['betreff'] ?? ''), (string)($_POST['text'] ?? ''));
                 flash('Entwurf gespeichert.');
+                break;
+            case 'senden':
+                $anfragen->entwurfSpeichern($gid, (string)($_POST['betreff'] ?? ''), (string)($_POST['text'] ?? ''));
+                umleiten('kommunikation/schreiben.php', ['anfrage' => $gid]);
                 break;
             case 'angefragt':
             case 'abgesagt':
@@ -141,10 +146,12 @@ require __DIR__ . '/../includes/kopf.php';
           <div class="flex flex-wrap gap-2">
             <button class="btn btn-rand" name="aktion" value="entwurf"><?= $kiDa ? 'Mit KI entwerfen' : 'Aus Vorlage entwerfen' ?></button>
             <button class="btn btn-rand" name="aktion" value="entwurf_speichern">Entwurf speichern</button>
-            <?php if ($g['status'] === 'entwurf'): ?><button class="btn btn-primaer" name="aktion" value="angefragt" title="Nach dem Versand der Mail aus deinem Mailprogramm">Als angefragt markieren</button><?php endif; ?>
-            <?php if ($g['email'] !== '' && trim((string)$g['entwurf_text']) !== ''): ?><a class="btn btn-rand" href="mailto:<?= e($g['email']) ?>?subject=<?= rawurlencode((string)$g['entwurf_betreff']) ?>&body=<?= rawurlencode((string)$g['entwurf_text']) ?>">In Mailprogramm öffnen</a><?php endif; ?>
+            <?php if ($hatPostfach && $g['email'] !== ''): ?><button class="btn btn-primaer" name="aktion" value="senden" title="Im Design eurer Organisation aus der Suite senden">Vorschau und senden</button><?php endif; ?>
+            <?php if ($g['status'] === 'entwurf'): ?><button class="btn btn-rand" name="aktion" value="angefragt" title="Nach dem Versand der Mail">Als angefragt markieren</button><?php endif; ?>
             <button class="btn btn-rand" name="aktion" value="abgesagt">Hat abgesagt</button>
           </div>
+          <?php if ($g['email'] === ''): ?><p class="hilfe">Zum Senden fehlt beim Lieferanten die E-Mail-Adresse (unter „Kontakte“ ergänzen).</p>
+          <?php elseif (!$hatPostfach): ?><p class="hilfe">Zum Senden braucht es ein Postfach: <a href="<?= e(url('einstellungen/index.php')) ?>">Postfach einrichten</a></p><?php endif; ?>
         </form>
       <?php endif; ?>
       <?php if ($g['status'] !== 'abgesagt'): ?>

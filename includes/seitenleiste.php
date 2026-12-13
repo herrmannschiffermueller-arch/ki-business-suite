@@ -24,6 +24,8 @@ function seitenleisteZaehler(array $ich): array
         $z = (new Wissen(db(), $ich['org_id'], $ich['benutzer_id']))->zaehler();
         $zaehler['wissen/pruefen.php'] = [$z['freigabe'] + $z['pruefen'], 'warn'];
     }
+    // Fällige Erinnerungen aus dem eigenen Notizblock
+    $zaehler['notizen/index.php'] = [(new Notizen(db(), $ich['org_id'], $ich['benutzer_id']))->faelligAnzahl(), 'warn'];
     return $zaehler;
 }
 
@@ -57,6 +59,8 @@ function seitenleisteSymbol(string $app): string
         'vertriebscontrolling' => 'M4 5h16l-6 7v7l-4-2v-5z',
         'projektcontrolling' => 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5V9h5.5',
         'wissen' => 'M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5A1.5 1.5 0 0 1 4 17.5zM20 5.5c0-.8-.7-1.5-1.5-1.5H13v15h5.5a1.5 1.5 0 0 0 1.5-1.5zM7 8h2M7 11h2M15 8h2M15 11h2',
+        'notizen' => 'M6 3h9l3 3v15H6zM9 10h6M9 14h6M9 18h3',
+        'taschenrechner' => 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
         'workflows' => 'M5 4h5v5H5zM14 15h5v5h-5zM7.5 9v8.5H14',
         'einstellungen' => 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',
         'support' => 'M5 13v-1a7 7 0 0 1 14 0v1M5 13h3v5H5zM16 13h3v5h-3zM17 18c0 2-2 3-5 3',

@@ -48,7 +48,7 @@ $karte = 'app-karte flex cursor-pointer items-start gap-3 rounded-xl border bord
     <?php endforeach; ?>
   <?php endforeach; ?>
 </div>
-<p class="mt-3 text-xs text-leise">Immer enthalten: Übersicht, Kommunikation (E-Mail), Einstellungen und der KI-Assistent.</p>
+<p class="mt-3 text-xs text-leise">Immer enthalten: Übersicht, Kommunikation (E-Mail), Einstellungen, der KI-Assistent, der Taschenrechner und der Notizblock.</p>
 <div class="mt-5" role="radiogroup" aria-labelledby="zw-titel">
   <p class="label" id="zw-titel">Zahlungsweise</p>
   <div class="grid gap-3 sm:grid-cols-2">

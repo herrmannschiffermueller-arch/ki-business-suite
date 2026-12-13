@@ -22,6 +22,18 @@ if ($art !== 'neu') {
     }
     $w = Kommunikation::vorbelegung($art, $original, $konto['adresse']);
 }
+// Aus einer Anfrage (Einkauf): Empfänger, Betreff und gespeicherten Entwurf übernehmen
+$text = '';
+$sofort = false; // Vorschau gleich öffnen
+if ($art === 'neu' && ($anfrageId = (int)($_GET['anfrage'] ?? 0)) > 0 && appAn('anfragen')) {
+    $g = (new Anfragen(db(), $ich['org_id']))->angebot($anfrageId);
+    if ($g !== null) {
+        $lieferant = (new Lieferanten(db(), $ich['org_id']))->lieferant((int)$g['kontakt_id']);
+        $w = ['an' => (string)($lieferant['email'] ?? ''), 'cc' => '', 'betreff' => (string)$g['entwurf_betreff']];
+        $text = Anfragen::ohneGruss((string)$g['entwurf_text']);
+        $sofort = $w['an'] !== '' && $w['betreff'] !== '' && $text !== '';
+    }
+}
 $kiAn = Kommunikation::kiVerfuegbar($ich['org']);
 $mitKontakten = appAn('kontakte');
 
@@ -31,7 +43,7 @@ require __DIR__ . '/../includes/kopf.php';
 ?>
 <p class="mb-4 text-sm"><a class="text-akzent-lesbar underline" href="<?= e($original !== null ? url('kommunikation/ansehen.php', ['konto' => $kontoWahl, 'ordner' => $ordner, 'uid' => $uid]) : url('kommunikation/index.php', ['konto' => $kontoWahl])) ?>">← Zurück</a></p>
 <noscript><div class="hinweis hinweis-fehler mb-5 max-w-3xl">Zum Schreiben und Senden muss JavaScript eingeschaltet sein.</div></noscript>
-<form id="schreiben" class="max-w-3xl space-y-5" method="post" action="<?= e(url('kommunikation/api.php')) ?>" enctype="multipart/form-data">
+<form id="schreiben" class="max-w-3xl space-y-5" method="post" action="<?= e(url('kommunikation/api.php')) ?>" enctype="multipart/form-data"<?= $sofort ? ' data-vorschau-sofort' : '' ?>>
   <?= csrfFeld() ?>
   <input type="hidden" name="art" value="<?= e($art) ?>"><input type="hidden" name="ordner" value="<?= e($ordner) ?>"><input type="hidden" name="uid" value="<?= $uid ?>">
   <section class="karte">
@@ -77,7 +89,7 @@ require __DIR__ . '/../includes/kopf.php';
     <div class="karte-inhalt grid gap-4">
       <div>
         <label class="label" for="k-text">Text</label>
-        <textarea class="textarea min-h-64" id="k-text" name="text" maxlength="20000"<?= $art !== 'weiter' ? ' required' : '' ?>></textarea>
+        <textarea class="textarea min-h-64" id="k-text" name="text" maxlength="20000"<?= $art !== 'weiter' ? ' required' : '' ?>><?= e($text) ?></textarea>
         <p class="hilfe">Grußformel und Signatur hängt die Suite automatisch an<?= $original !== null ? ', darunter steht die ursprüngliche E-Mail' : '' ?>.</p>
       </div>
       <div>

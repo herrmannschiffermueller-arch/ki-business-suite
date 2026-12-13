@@ -269,29 +269,99 @@ final class Eingangsrechnungen
     }
 
     /**
-     * Zahlung erfassen (nur freigegebene Rechnungen). Gezahlt wird der Rechnungsbetrag abzüglich Skonto, wenn die Skontofrist
-     * eingehalten ist. Mit EÜR und angegebenem Konto und Kategorie wird die Ausgabe in die FIBU gebucht.
+     * Zahlung erfassen. Gezahlt wird der Rechnungsbetrag abzüglich Skonto, wenn die Skontofrist eingehalten ist.
+     * Normalerweise nur für freigegebene Rechnungen; $direkt (Knopf „Rechnung bezahlt“) gilt selbst als Freigabe,
+     * eine Dublette bleibt aber gesperrt. In die FIBU gebucht wird mit EÜR ($euer mit Konto und Kategorie) oder mit
+     * doppelter Buchführung ($doppik = ['aufwand' => Kontonummer, 'geld' => Kontonummer]: Aufwand an Bank oder Kasse).
      * @return int Gezahlter Betrag in Cent
      */
-    public function bezahlen(int $id, string $datum, ?int $kontoId = null, ?int $kategorieId = null, bool $euer = false): int
+    public function bezahlen(int $id, string $datum, ?int $kontoId = null, ?int $kategorieId = null, bool $euer = false, bool $direkt = false, ?array $doppik = null): int
     {
         $r = $this->nachId($id) ?? throw new EingabeFehler('Rechnung nicht gefunden.');
+        if ($r['status'] === 'bezahlt') {
+            throw new EingabeFehler('Die Rechnung ist schon bezahlt.');
+        }
         if ($r['status'] !== 'freigegeben') {
-            throw new EingabeFehler('Bezahlt werden kann nur eine freigegebene Rechnung.');
+            if (!$direkt) {
+                throw new EingabeFehler('Bezahlt werden kann nur eine freigegebene Rechnung.');
+            }
+            foreach ($this->pruefung($id) as $b) {
+                if ($b['stufe'] === 'fehler') {
+                    throw new EingabeFehler('Nicht möglich: ' . $b['text']);
+                }
+            }
         }
         $dt = DateTime::createFromFormat('Y-m-d', $datum);
         if ($dt === false || $dt->format('Y-m-d') !== $datum) {
             throw new EingabeFehler('Bitte ein gültiges Zahlungsdatum angeben.');
         }
         $betrag = (int)$r['brutto_cent'] - self::skonto($r, $datum);
-        $buchung = null;
-        if ($euer && $kontoId !== null && $kategorieId !== null) {
-            $buchung = (new Euer($this->pdo, $this->orgId))->buchen(['datum' => $datum, 'typ' => 'ausgabe', 'konto_id' => $kontoId, 'kategorie_id' => $kategorieId,
-                'text' => mb_substr('Eingangsrechnung ' . $r['rechnungsnummer'] . ' ' . $r['firmenname'], 0, 255), 'brutto' => $betrag, 'ust_satz' => (int)$r['ust_satz']]);
+        $text = mb_substr('Eingangsrechnung ' . $r['rechnungsnummer'] . ' ' . $r['firmenname'], 0, 255);
+        $ku = $this->pdo->prepare('SELECT kleinunternehmer FROM kbs_organisationen WHERE id = ?');
+        $ku->execute([$this->orgId]);
+        $kleinunternehmer = (int)$ku->fetchColumn() === 1;
+
+        $eigene = !$this->pdo->inTransaction();
+        if ($eigene) {
+            $this->pdo->beginTransaction();
         }
-        $this->pdo->prepare("UPDATE kbs_einkauf_eingangsrechnungen SET status = 'bezahlt', bezahlt_am = ?, bezahlt_cent = ?, euer_buchung_id = ? WHERE id = ? AND org_id = ?")
-            ->execute([$datum, $betrag, $buchung, $id, $this->orgId]);
+        try {
+            // Zeile sperren: Ein doppelt abgeschicktes Formular darf nicht zweimal buchen
+            $stand = $this->pdo->prepare('SELECT status FROM kbs_einkauf_eingangsrechnungen WHERE id = ? AND org_id = ? FOR UPDATE');
+            $stand->execute([$id, $this->orgId]);
+            if ($stand->fetchColumn() === 'bezahlt') {
+                throw new EingabeFehler('Die Rechnung ist schon bezahlt.');
+            }
+            $buchung = $dpBuchung = null;
+            if ($euer && $kontoId !== null && $kategorieId !== null) {
+                $buchung = (new Euer($this->pdo, $this->orgId))->buchen(['datum' => $datum, 'typ' => 'ausgabe', 'konto_id' => $kontoId, 'kategorie_id' => $kategorieId,
+                    'text' => $text, 'brutto' => $betrag, 'ust_satz' => (int)$r['ust_satz']], $kleinunternehmer);
+            } elseif ($doppik !== null) {
+                $dpBuchung = $this->doppikBuchen($datum, $text, $betrag, $kleinunternehmer ? 0 : (int)$r['ust_satz'], (string)($doppik['aufwand'] ?? ''), (string)($doppik['geld'] ?? ''));
+            }
+            $this->pdo->prepare("UPDATE kbs_einkauf_eingangsrechnungen SET status = 'bezahlt', bezahlt_am = ?, bezahlt_cent = ?, euer_buchung_id = ?, dp_buchung_id = ? WHERE id = ? AND org_id = ?")
+                ->execute([$datum, $betrag, $buchung, $dpBuchung, $id, $this->orgId]);
+            if ($eigene) {
+                $this->pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if ($eigene && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
         return $betrag;
+    }
+
+    /** Aufwandskonten und Bank-/Kassenkonten für die Zahlungsbuchung in der doppelten Buchführung. @return array{aufwand:list<array>, geld:list<array>} */
+    public function zahlungsKonten(): array
+    {
+        [$von, $bis] = Kontenrahmen::liquide(Kontenrahmen::fuerOrgId($this->pdo, $this->orgId));
+        $aus = ['aufwand' => [], 'geld' => []];
+        foreach ((new DpKonten($this->pdo, $this->orgId))->liste('', true) as $k) {
+            if ($k['ust_schluessel'] !== null) {
+                continue;
+            }
+            if ($k['art'] === 'aufwand') {
+                $aus['aufwand'][] = $k;
+            } elseif ($k['nummer'] >= $von && $k['nummer'] <= $bis) {
+                $aus['geld'][] = $k;
+            }
+        }
+        return $aus;
+    }
+
+    private function doppikBuchen(string $datum, string $text, int $betrag, int $satz, string $aufwand, string $geld): int
+    {
+        $konten = $this->zahlungsKonten();
+        if (!in_array($aufwand, array_column($konten['aufwand'], 'nummer'), true)) {
+            throw new EingabeFehler('Bitte ein Aufwandskonto wählen.');
+        }
+        if (!in_array($geld, array_column($konten['geld'], 'nummer'), true)) {
+            throw new EingabeFehler('Bitte ein Bank- oder Kassenkonto wählen.');
+        }
+        return (new DpBuchungen($this->pdo, $this->orgId))->buchen($datum, $text,
+            [['konto' => $aufwand, 'soll' => $betrag, 'ust' => $satz > 0 ? 'vst' . $satz : null], ['konto' => $geld, 'haben' => $betrag]]);
     }
 
     /** Kennzahlen für die Übersicht: offene Summe, überfällige Anzahl, mögliches Skonto heute. */

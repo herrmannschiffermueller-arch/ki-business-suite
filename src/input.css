@@ -4,6 +4,8 @@
 @source "../**/*.php";
 @source "../assets/js/*.js";
 @source "../assets/js/agil/*.js";
+@source "../assets/js/taschenrechner/*.js";
+@source "../assets/js/notizen.js";
 @source not "../node_modules";
 
 /* Schriften: alle SIL Open Font License, lokal gehostet (Lizenzen in assets/fonts). */
@@ -104,6 +106,14 @@
       focus-visible:border-akzent focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-akzent/30;
   }
   .input, .select { @apply h-10; }
+  /* Upload-Felder: Dateisymbol im Feld, für alle input[type=file] mit .input (Farbe = --kbs-leise). */
+  input[type="file"].input {
+    @apply cursor-pointer py-1.5 pl-11 text-leise file:mr-3 file:h-7 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-linie file:bg-papier file:px-3 file:text-sm file:font-medium file:text-tinte hover:file:bg-flaeche;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23555d70' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z'/%3E%3Cpath d='M14 2v4a2 2 0 0 0 2 2h4'/%3E%3Cpath d='M12 12v6'/%3E%3Cpath d='m15 15-3-3-3 3'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 0.75rem center;
+    background-size: 1.25rem;
+  }
   .textarea { @apply min-h-24 py-2; }
 
   .karte { @apply rounded-xl border border-linie bg-flaeche; }

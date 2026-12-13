@@ -658,7 +658,7 @@ eingangKopf('Plattform-Verwaltung', 'hanse', 'bg-papier', suiteCss());
           <?= csrfFeld() ?><input type="hidden" name="org" value="<?= (int)$o['id'] ?>"><input type="hidden" name="filter" value="<?= e($filter) ?>">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
             <h3 id="apps-<?= (int)$o['id'] ?>" class="text-sm font-semibold text-tinte">Gebuchte Pakete <span class="font-normal text-leise">· <?= $oPakete === [] ? 'keine' : e(Apps::paketNamen($oPakete)) ?> · <?= count($freigeschaltet) ?> Apps · <?= e(Apps::preisText($kosten['netto'])) ?> / Monat netto</span></h3>
-            <p class="text-xs text-leise">Übersicht, Einstellungen und KI-Assistent sind immer verfügbar. Die Vereinsverwaltung ist abschließend. Preis leer = Preisliste.</p>
+            <p class="text-xs text-leise">Übersicht, Einstellungen, KI-Assistent, Taschenrechner und Notizblock sind immer verfügbar. Die Vereinsverwaltung ist abschließend. Preis leer = Preisliste.</p>
           </div>
           <?php if (!empty($o['pakete_ab']) || !empty($o['zahlungsweise_ab'])): ?>
             <p class="mt-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-tinte" role="note">Vorgemerkt:

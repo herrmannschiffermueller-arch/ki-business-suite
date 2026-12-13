@@ -94,6 +94,11 @@ if ($personalOffen !== []) {
     $n = count($personalOffen);
     $wichtig[] = ['bg-warn', $n === 1 ? '1 Antrag ist offen' : "$n Anträge sind offen", 'Urlaub oder Abwesenheit', 'Entscheiden', url('personal/abwesenheiten.php') . '#antraege'];
 }
+$notizFaellig = (new Notizen(db(), $orgId, (int)$ich['benutzer_id']))->faelligAnzahl();
+if ($notizFaellig > 0) {
+    $wichtig[] = ['bg-warn', $notizFaellig === 1 ? '1 Erinnerung aus dem Notizblock' : "$notizFaellig Erinnerungen aus dem Notizblock",
+        'Fällig bis heute, nur für dich sichtbar', 'Ansehen', url('notizen/index.php')];
+}
 if (isset($an['crm'])) {
     $dran = array_values(array_filter($crm->naechsteSchritte(100), fn($c) => $c['naechster_schritt_am'] && $c['naechster_schritt_am'] <= $heute));
     if ($dran !== []) {

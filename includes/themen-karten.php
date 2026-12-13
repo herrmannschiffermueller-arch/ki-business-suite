@@ -17,7 +17,7 @@ $logoUrl = $logoUrl ?? null;
   </div>
   <div class="min-w-0 flex-1">
     <label class="label" for="f-logo"><?= $logoUrl ? 'Neues Logo hochladen' : 'Logo hochladen' ?></label>
-    <input id="f-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" class="block w-full text-sm text-leise file:mr-3 file:h-9 file:cursor-pointer file:rounded-md file:border file:border-linie file:bg-papier file:px-3 file:text-sm file:font-medium file:text-tinte">
+    <input id="f-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" class="input">
     <p class="hilfe">PNG, JPG oder WebP, höchstens 2 MB. Auf Rechnungen erscheinen PNG und JPG.</p>
   </div>
 </div>

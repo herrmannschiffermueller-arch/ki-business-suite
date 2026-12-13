@@ -62,7 +62,7 @@ $feld = function (string $name, string $typ = 'text', string $extra = '') use ($
       <div class="sm:col-span-6"><?= $feld('strasse') ?></div>
       <div class="sm:col-span-2"><?= $feld('plz') ?></div>
       <div class="sm:col-span-4"><?= $feld('ort') ?></div>
-      <div class="sm:col-span-3"><?= $feld('land') ?></div>
+      <div class="sm:col-span-3"><div><label class="label" for="f-land">Land</label><?= Laender::auswahl((string)$w['land']) ?></div></div>
       <div class="sm:col-span-3"><?= $feld('handelsregister') ?></div>
       <div class="sm:col-span-3"><?= $feld('steuernummer') ?></div>
       <div class="sm:col-span-3"><?= $feld('ust_id') ?></div>

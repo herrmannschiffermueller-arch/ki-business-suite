@@ -7,7 +7,8 @@
     "watch": "tailwindcss -i ./src/input.css -o ./assets/css/app.css --watch",
     "schriften": "node bin/schriften-kopieren.js",
     "stimme": "node bin/stimme-bereitstellen.js",
-    "test:agil": "node --test \"tests/agil/*.test.js\""
+    "test:agil": "node --test \"tests/agil/*.test.js\"",
+    "test:rechner": "node --test \"tests/taschenrechner/*.test.js\""
   },
   "devDependencies": {
     "@diffusionstudio/piper-wasm": "1.0.0",

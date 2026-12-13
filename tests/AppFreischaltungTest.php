@@ -61,7 +61,7 @@ $o = $p->organisation($org);
 $mail = Plattform::appsMail($o, $o['admin'], $vorher, $nachher, 'https://example.test/anmelden.php');
 $angaben = array_column($mail['angaben'], 1, 0);
 pruefe(str_contains($mail['betreff'], 'Pakete') && str_contains($mail['anrede'], 'Admin freischalt'), 'Mail mit Betreff und Anrede');
-pruefe($angaben['Verfügbare Apps'] === 'Übersicht, FIBU, Archiv, Rechnungen, Lieferanten, Anfragen, Ausschreibungen, Bestellungen, Eingangsrechnungen, Verträge, Ausgaben, CRM, Kontakte, Marketing, Kommunikation, KI-Assistent, Einstellungen', 'Mail nennt die verfügbaren Apps samt KI-Assistent');
+pruefe($angaben['Verfügbare Apps'] === 'Übersicht, FIBU, Archiv, Rechnungen, Lieferanten, Anfragen, Ausschreibungen, Bestellungen, Eingangsrechnungen, Verträge, Ausgaben, CRM, Kontakte, Marketing, Kommunikation, KI-Assistent, Taschenrechner, Notizblock, Einstellungen', 'Mail nennt die verfügbaren Apps samt KI-Assistent');
 pruefe($angaben['Nicht mehr verfügbar'] === 'Projekte, Agile Projekte, Fahrtenbuch, Personal, Finanzcontrolling, Vertriebscontrolling, Projektcontrolling, Wissensdatenbank' && !isset($angaben['Neu freigeschaltet']), 'Mail nennt die weggefallenen Apps');
 pruefe(str_contains(MailVorlage::text($mail), 'bleiben vollständig'), 'Hinweis: Daten bleiben erhalten');
 $wieder = Plattform::appsMail($o, $o['admin'], $nachher, Apps::appsDerPakete(['finanzen', 'vertrieb', 'arbeit']), 'https://example.test/anmelden.php');

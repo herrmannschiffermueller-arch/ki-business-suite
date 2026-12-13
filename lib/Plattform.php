@@ -351,6 +351,7 @@ final class Plattform
             'KI-Assistent-Anhänge' => fn() => AgentUpload::dateienDerOrganisationLoeschen($orgId),
             'KI-Assistent-Medien' => fn() => AgentMedien::dateienDerOrganisationLoeschen($orgId),
             'Rechnungsanhänge' => fn() => RechnungAnhaenge::dateienDerOrganisationLoeschen($orgId),
+            'Notiz-Anhänge' => fn() => Notizen::dateienDerOrganisationLoeschen($orgId),
             'Eingangsrechnungs-Dateien' => fn() => EingangsrechnungDateien::dateienDerOrganisationLoeschen($orgId),
             'Logo' => fn() => Logo::loeschen($org['logo_datei'] ?: null),
         ];

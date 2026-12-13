@@ -264,7 +264,7 @@ final class AgentLokal
                 }
             }
         }
-        $wissen = $this->wissen($begriffe);
+        $wissen = implode("\n\n", array_filter([$this->wissen($begriffe), $this->notizen($begriffe)]));
         if ($alle === []) {
             return $wissen;
         }
@@ -320,6 +320,26 @@ final class AgentLokal
         }
         return '**Wissensdatenbank**' . "\n\n" . implode("\n", array_map(fn($t) => '- [' . $t['nummer'] . ' ' . $t['titel'] . '](' . $t['url'] . ')'
             . self::dazu([$t['kategorie'], kurz((string)$t['auszug'], 140)]), array_slice(array_values($alle), 0, 5)));
+    }
+
+    /** Treffer aus dem eigenen Notizblock (ohne die vom Benutzer ausgenommenen Notizen). */
+    private function notizen(array $begriffe): string
+    {
+        $alle = [];
+        foreach ($begriffe as $b) {
+            $treffer = $this->werkzeug('notizen_suchen', ['begriff' => $b]);
+            if (isset($treffer['hinweis'])) {
+                continue;
+            }
+            foreach ($treffer as $t) {
+                $alle[$t['url']] ??= $t;
+            }
+        }
+        if ($alle === []) {
+            return '';
+        }
+        return '**Deine Notizen**' . "\n\n" . implode("\n", array_map(fn($t) => '- [' . str_replace(['[', ']'], ['(', ')'], $t['titel']) . '](' . $t['url'] . ')'
+            . self::dazu([kurz((string)$t['text'], 140)]), array_slice(array_values($alle), 0, 5)));
     }
 
     private static function dazu(array $angaben): string

@@ -144,6 +144,7 @@ CREATE TABLE IF NOT EXISTS kbs_kontakte (
   `email` TEXT NOT NULL,
   `telefon` TEXT NOT NULL,
   `mobil` TEXT NOT NULL,
+  `fax` TEXT NULL,
   `strasse` TEXT NOT NULL,
   `plz` TEXT NOT NULL,
   `ort` TEXT NOT NULL,
@@ -152,12 +153,14 @@ CREATE TABLE IF NOT EXISTS kbs_kontakte (
   `ust_id` TEXT NOT NULL,
   kunde TINYINT(1) NOT NULL DEFAULT 0,
   lieferant TINYINT(1) NOT NULL DEFAULT 0,
+  lieferantennummer VARCHAR(20) NULL DEFAULT NULL,
   `notiz` TEXT NULL,
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   geaendert_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_kbs_kontakte_org (org_id, typ),
   KEY idx_kbs_kontakte_firma (firma_id),
+  UNIQUE KEY uq_kbs_kontakte_liefnr (org_id, lieferantennummer),
   CONSTRAINT fk_kbs_kontakte_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
   CONSTRAINT fk_kbs_kontakte_firma FOREIGN KEY (firma_id) REFERENCES kbs_kontakte (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1115,6 +1118,7 @@ CREATE TABLE IF NOT EXISTS kbs_einkauf_eingangsrechnungen (
   bezahlt_am DATE NULL DEFAULT NULL,
   bezahlt_cent BIGINT UNSIGNED NULL DEFAULT NULL,
   euer_buchung_id INT UNSIGNED NULL DEFAULT NULL,
+  dp_buchung_id INT UNSIGNED NULL DEFAULT NULL,
   `rohtext` TEXT NULL,
   `notiz` TEXT NULL,
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -1676,4 +1680,40 @@ CREATE TABLE IF NOT EXISTS kbs_posteingang_treffer (
   KEY idx_kbs_pe_treffer_org (org_id, status),
   CONSTRAINT fk_kbs_pe_treffer_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
   CONSTRAINT fk_kbs_pe_treffer_regel FOREIGN KEY (regel_id) REFERENCES kbs_posteingang_regeln (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Notizblock (Werkzeuge): private Notizen je Benutzer; Titel, Text und Schlagwörter verschlüsselt
+CREATE TABLE IF NOT EXISTS kbs_notizen (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  benutzer_id INT UNSIGNED NOT NULL,
+  titel TEXT NOT NULL,
+  `text` MEDIUMTEXT NOT NULL,
+  schlagwoerter TEXT NOT NULL,
+  angeheftet TINYINT(1) NOT NULL DEFAULT 0,
+  ki_verborgen TINYINT(1) NOT NULL DEFAULT 0,
+  erinnerung_am DATE NULL DEFAULT NULL,
+  version INT UNSIGNED NOT NULL DEFAULT 1,
+  erstellt_am DATETIME NOT NULL,
+  geaendert_am DATETIME NOT NULL,
+  geloescht_am DATETIME NULL DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_notizen_benutzer (org_id, benutzer_id, geloescht_am),
+  CONSTRAINT fk_kbs_notizen_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_notizen_benutzer FOREIGN KEY (benutzer_id) REFERENCES kbs_benutzer (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kbs_notiz_anhaenge (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  benutzer_id INT UNSIGNED NOT NULL,
+  notiz_id INT UNSIGNED NOT NULL,
+  name TEXT NOT NULL,
+  groesse INT UNSIGNED NOT NULL,
+  datei CHAR(36) NOT NULL,
+  erstellt_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_notiz_anhaenge (notiz_id),
+  CONSTRAINT fk_kbs_notiz_anhaenge_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_notiz_anhaenge_notiz FOREIGN KEY (notiz_id) REFERENCES kbs_notizen (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

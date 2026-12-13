@@ -82,7 +82,7 @@ final class Lieferanten
         foreach ($firmen as $f) {
             $w = $werte[(int)$f['id']] ?? null;
             $note = $w !== null ? round((float)$w['note'], 1) : null;
-            $liste[] = ['id' => (int)$f['id'], 'name' => (string)$f['firmenname'], 'ort' => (string)$f['ort'], 'email' => (string)$f['email'],
+            $liste[] = ['id' => (int)$f['id'], 'name' => (string)$f['firmenname'], 'nummer' => (string)$f['lieferantennummer'], 'ort' => (string)$f['ort'], 'email' => (string)$f['email'],
                 'anzahl' => $w !== null ? (int)$w['n'] : 0, 'note' => $note, 'klasse' => self::klasse($note), 'zuletzt' => $w['zuletzt'] ?? null];
         }
         usort($liste, fn($a, $b) => ($a['note'] ?? 99) <=> ($b['note'] ?? 99) ?: strnatcasecmp($a['name'], $b['name']));
@@ -108,6 +108,24 @@ final class Lieferanten
     public function bewerten(int $kontaktId, array $d): int
     {
         $this->lieferant($kontaktId) ?? throw new EingabeFehler('Lieferant nicht gefunden.');
+        $this->pdo->prepare('INSERT INTO kbs_lieferanten_bewertungen (datum, qualitaet, liefertreue, preis, bemerkung, org_id, kontakt_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
+            ->execute([...self::bewertungWerte($d), $this->orgId, $kontaktId]);
+        return (int)$this->pdo->lastInsertId();
+    }
+
+    /** Eine vorhandene Bewertung ändern. */
+    public function bewertungAendern(int $kontaktId, int $id, array $d): void
+    {
+        if (!in_array($id, array_map(static fn(array $b): int => (int)$b['id'], $this->bewertungen($kontaktId)), true)) {
+            throw new EingabeFehler('Bewertung nicht gefunden.');
+        }
+        $this->pdo->prepare('UPDATE kbs_lieferanten_bewertungen SET datum = ?, qualitaet = ?, liefertreue = ?, preis = ?, bemerkung = ? WHERE id = ? AND kontakt_id = ? AND org_id = ?')
+            ->execute([...self::bewertungWerte($d), $id, $kontaktId, $this->orgId]);
+    }
+
+    /** Geprüfte Eingaben in der Reihenfolge datum, qualitaet, liefertreue, preis, bemerkung. */
+    private static function bewertungWerte(array $d): array
+    {
         $noten = [];
         foreach (self::KRITERIEN as $schluessel => [$name]) {
             $n = (int)($d[$schluessel] ?? 0);
@@ -121,15 +139,46 @@ final class Lieferanten
         if ($dt === false || $dt->format('Y-m-d') !== $datum) {
             throw new EingabeFehler('Das Datum ist ungültig.');
         }
-        $bemerkung = mb_substr(trim((string)($d['bemerkung'] ?? '')), 0, 255);
-        $this->pdo->prepare('INSERT INTO kbs_lieferanten_bewertungen (org_id, kontakt_id, datum, qualitaet, liefertreue, preis, bemerkung) VALUES (?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$this->orgId, $kontaktId, $datum, $noten['qualitaet'], $noten['liefertreue'], $noten['preis'], $bemerkung]);
-        return (int)$this->pdo->lastInsertId();
+        return [$datum, $noten['qualitaet'], $noten['liefertreue'], $noten['preis'], mb_substr(trim((string)($d['bemerkung'] ?? '')), 0, 255)];
     }
 
     public function bewertungLoeschen(int $kontaktId, int $id): void
     {
         $this->pdo->prepare('DELETE FROM kbs_lieferanten_bewertungen WHERE id = ? AND kontakt_id = ? AND org_id = ?')->execute([$id, $kontaktId, $this->orgId]);
+    }
+
+    /** Namen vorhandener Lieferanten, die zu Firmenname (ohne Rechtsform) oder USt-IdNr. passen – Hinweis auf eine Dublette. */
+    public function aehnliche(string $name, string $ustId): array
+    {
+        $name = WorkflowRechnungHochladen::normal($name);
+        $id = fn(string $u): string => strtoupper((string)preg_replace('/[^A-Za-z0-9]/', '', $u));
+        $ustId = $id($ustId);
+        $treffer = array_filter((new Kontakte($this->pdo, $this->orgId))->liste('', 'firma', 'lieferant', 5000),
+            fn($f) => ($name !== '' && WorkflowRechnungHochladen::normal((string)$f['firmenname']) === $name) || ($ustId !== '' && $id((string)$f['ust_id']) === $ustId));
+        return array_values(array_map(fn($f) => (string)$f['firmenname'], $treffer));
+    }
+
+    /**
+     * Stammdaten samt Lieferantennummer nachträglich ändern. Angaben, die nicht im Formular stehen
+     * (Kunde, Rolle, Mobil …), bleiben erhalten.
+     */
+    public function bearbeiten(int $id, array $d): void
+    {
+        $alt = $this->lieferant($id) ?? throw new EingabeFehler('Lieferant nicht gefunden.');
+        $kontakte = new Kontakte($this->pdo, $this->orgId);
+        $nummer = isset($d['lieferantennummer']) ? trim((string)$d['lieferantennummer']) : (string)$alt['lieferantennummer'];
+        if ($nummer !== (string)$alt['lieferantennummer']) {
+            if ($nummer === '' || mb_strlen($nummer) > 20) {
+                throw new EingabeFehler('Bitte eine Lieferantennummer mit höchstens 20 Zeichen angeben.');
+            }
+            if ($kontakte->nummerVergeben($nummer, $id)) {
+                throw new EingabeFehler("Die Lieferantennummer „{$nummer}“ ist schon vergeben.");
+            }
+        }
+        $kontakte->speichern($id, array_merge($alt, $d, ['typ' => 'firma', 'lieferant' => 1]));
+        if ($nummer !== '') {
+            $this->pdo->prepare('UPDATE kbs_kontakte SET lieferantennummer = ? WHERE id = ? AND org_id = ?')->execute([$nummer, $id, $this->orgId]);
+        }
     }
 
     /** Legt einen Lieferanten an (Firma mit Rolle Lieferant) und gibt die id zurück. */

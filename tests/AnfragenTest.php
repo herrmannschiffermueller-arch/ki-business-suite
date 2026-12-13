@@ -97,3 +97,13 @@ pruefe($ki->lieferantenEinschaetzung($l->lieferant($lA), $l->bewertungen($lA)) =
 erwarteFehler(fn() => $ki->lieferantenEinschaetzung($l->lieferant($lC), []), 'mindestens eine Bewertung', 'Einschätzung braucht Bewertungen');
 $antworten = [['content' => [['type' => 'tool_use', 'id' => 'e3', 'name' => 'entwurf_speichern', 'input' => ['betreff' => '', 'text' => '']]], 'stop_reason' => 'tool_use']];
 erwarteFehler(fn() => $ki->anfrageEntwurf($a->nachId($id), $l->lieferant($lA)), 'keinen vollständigen Entwurf', 'Leerer KI-Entwurf wird abgelehnt');
+
+// ---------- Versand aus der Suite: Gruß und Signatur kommen aus dem Design der Organisation ----------
+pruefe(Anfragen::ohneGruss("Guten Tag,\n\nbitte ein Angebot.\n\nVielen Dank und freundliche Grüße\nAdmin") === "Guten Tag,\n\nbitte ein Angebot.\n\nVielen Dank.", 'Vorlagen-Schluss entfällt, der Dank bleibt');
+pruefe(Anfragen::ohneGruss("Text.\n\nVielen Dank für Ihre Unterstützung.\n--\n\nViele Grüße.\n\n---\n\nMax Muster\nWeg 1\n---") === "Text.\n\nVielen Dank für Ihre Unterstützung.", 'Gruß samt eigener Signatur darunter entfällt');
+pruefe(Anfragen::ohneGruss("Text.\n\nMit freundlichen Grüßen") === 'Text.', 'Gruß am Ende entfällt');
+$mitte = "Viele Grüße\n" . str_repeat("Zeile\n", 15) . 'Ende';
+pruefe(Anfragen::ohneGruss($mitte) === $mitte && Anfragen::ohneGruss('Ohne Gruß.') === 'Ohne Gruß.', 'Ein Gruß mitten im Text bleibt stehen');
+$a->entwurfSpeichern($gA, 'Betreff Prüfung', 'Text Prüfung');
+pruefe($a->angebot($gA)['entwurf_betreff'] === 'Betreff Prüfung' && $a->angebot($gA)['entwurf_text'] === 'Text Prüfung', 'Gespeicherter Entwurf kommt für „E-Mail schreiben“ als Klartext zurück');
+pruefe($l->lieferant($lA)['email'] === 'vertrieb@stahl.test', 'E-Mail des Lieferanten kommt als Klartext zurück');

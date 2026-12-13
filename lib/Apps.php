@@ -7,7 +7,8 @@ declare(strict_types=1);
  * Gebucht werden nur noch Pakete (kbs_organisationen.paket, durch Komma getrennt, z. B. „finanzen,arbeit“):
  * Finanzen (FIBU, Archiv, Rechnungen), Vertrieb (CRM, Kontakte, Marketing), Arbeit (Projekte mit agilen Projekten,
  * Fahrtenbuch, Personal) – frei kombinierbar – und die Vereinsverwaltung, die abschließend ist (allein gebucht; nur das
- * Archiv ist als Zusatz dazubuchbar). Übersicht, Kommunikation, Einstellungen und der KI-Assistent gehören immer dazu.
+ * Archiv ist als Zusatz dazubuchbar). Übersicht, Kommunikation, Einstellungen, der KI-Assistent und die Werkzeuge
+ * (Taschenrechner, Notizblock) gehören immer dazu.
  *
  * Aus den Paketen ergeben sich die freigeschalteten Apps. Gespeichert werden zusätzlich die ABGESCHALTETEN Apps
  * (kbs_organisationen.apps_aus), abgeleitet aus Paketen und Zusatz (Apps::paketeSpeichern()); daran hängen die
@@ -43,7 +44,9 @@ final class Apps
 
     /** Immer enthalten, nicht schaltbar und nicht berechnet (fester Bestandteil der Suite). */
     public const IMMER = ['kommunikation' => ['Kommunikation', 'E-Mails lesen, schreiben und beantworten im Stil der Organisation – für jeden Benutzer freigeschaltet'],
-        'webagent' => ['KI-Assistent', 'Assistent für die Daten der Organisation – in jeder Organisation freigeschaltet']];
+        'webagent' => ['KI-Assistent', 'Assistent für die Daten der Organisation – in jeder Organisation freigeschaltet'],
+        'taschenrechner' => ['Taschenrechner', 'Werkzeug zum Rechnen mit MwSt, Speicher und Verlauf – für jeden Benutzer freigeschaltet'],
+        'notizen' => ['Notizblock', 'Private Notizen mit Erinnerung und Anhängen – für jeden Benutzer freigeschaltet']];
 
     /** Lizenzpakete: Schlüssel => [Name, kurze Beschreibung, enthaltene Apps]. Preis je Paket (kbs_app_preise „paket_<schlüssel>“). */
     public const PAKETE = [
@@ -320,7 +323,7 @@ final class Apps
     /** Alle verfügbaren Apps einer Organisation als Text für Mails: Übersicht, …, KI-Assistent, Einstellungen. */
     public static function verfuegbarText(array $apps): string
     {
-        return implode(', ', ['Übersicht', ...self::namen($apps), self::IMMER['kommunikation'][0], self::IMMER['webagent'][0], 'Einstellungen']);
+        return implode(', ', ['Übersicht', ...self::namen($apps), self::IMMER['kommunikation'][0], self::IMMER['webagent'][0], self::IMMER['taschenrechner'][0], self::IMMER['notizen'][0], 'Einstellungen']);
     }
 
     // ---------- Kostenloser Testzeitraum (kbs_organisationen.testzeitraum) ----------

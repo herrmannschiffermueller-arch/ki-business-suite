@@ -309,6 +309,7 @@ final class Benutzer
         Profilbild::entfernen($this->pdo, $this->orgId, $id);
         AgentUpload::benutzerLoeschen($this->pdo, $this->orgId, $id);
         AgentMedien::benutzerLoeschen($this->pdo, $this->orgId, $id);
+        Notizen::benutzerLoeschen($this->pdo, $this->orgId, $id);
         $this->pdo->beginTransaction();
         try {
             // Verweise ohne Fremdschlüssel (bzw. in älteren Datenbanken) selbst leeren

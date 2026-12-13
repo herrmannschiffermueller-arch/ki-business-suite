@@ -56,13 +56,17 @@ $feld = function (string $name, string $label, string $typ = 'text', string $ext
     <div class="sm:col-span-3"><?= $feld('email', 'E-Mail', 'email') ?></div>
     <div class="sm:col-span-3"><?= $feld('telefon', 'Telefon', 'tel') ?></div>
     <div class="sm:col-span-3" data-nur="person"><?= $feld('mobil', 'Mobil', 'tel') ?></div>
+    <div class="sm:col-span-3"><?= $feld('fax', 'Faxnummer', 'tel') ?></div>
     <p class="hilfe self-end pb-2 sm:col-span-3" data-firmen-hinweis>Anschrift und Website kommen aus der gewählten Firma.</p>
     <div class="sm:col-span-3" data-adresse><?= $feld('website', 'Website', 'text', 'inputmode="url"') ?></div>
     <div class="sm:col-span-6" data-adresse><?= $feld('strasse', 'Straße und Hausnummer') ?></div>
     <div class="sm:col-span-2" data-adresse><?= $feld('plz', 'PLZ') ?></div>
     <div class="sm:col-span-4" data-adresse><?= $feld('ort', 'Ort') ?></div>
-    <div class="sm:col-span-3" data-adresse><?= $feld('land', 'Land') ?></div>
+    <div class="sm:col-span-3" data-adresse><div><label class="label" for="f-land">Land</label><?= Laender::auswahl((string)$w['land']) ?></div></div>
     <div class="sm:col-span-3" data-nur="firma"><?= $feld('ust_id', 'USt-IdNr.') ?></div>
+    <?php if (($k['lieferantennummer'] ?? '') !== ''): ?>
+      <div class="sm:col-span-3"><label class="label" for="f-liefnr">Lieferantennummer</label><input class="input" id="f-liefnr" type="text" value="<?= e((string)$k['lieferantennummer']) ?>" disabled></div>
+    <?php endif; ?>
     <div class="flex gap-6 sm:col-span-6">
       <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="kunde" value="1" class="size-4" <?= $w['kunde'] ? 'checked' : '' ?>> Kunde</label>
       <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="lieferant" value="1" class="size-4" <?= $w['lieferant'] ? 'checked' : '' ?>> Lieferant</label>

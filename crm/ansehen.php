@@ -107,10 +107,7 @@ $phasen = array_keys(Crm::PHASEN);
       <form method="post" enctype="multipart/form-data" class="grid gap-3 border-b border-linie p-5 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end">
         <?= csrfFeld() ?><input type="hidden" name="aktion" value="unterlage">
         <div><label class="label" for="u-datei">Datei</label>
-          <div class="relative">
-            <svg class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-leise" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/></svg>
-            <input class="input cursor-pointer py-1.5 pl-10 text-leise file:mr-3 file:h-7 file:cursor-pointer file:rounded-md file:border file:border-linie file:bg-papier file:px-3 file:text-sm file:font-medium file:text-tinte hover:file:bg-flaeche" type="file" id="u-datei" name="datei" required accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt,.csv">
-          </div></div>
+          <input class="input" type="file" id="u-datei" name="datei" required accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt,.csv"></div>
         <div><label class="label" for="u-art">Dokumentart</label><select class="select" id="u-art" name="dokumentart"><?php foreach (Crm::UNTERLAGEN_ARTEN as $art): ?><option value="<?= e($art) ?>" <?= $art === 'geschaeftsbrief' ? 'selected' : '' ?>><?= e(Archiv::DOKUMENTARTEN[$art]['name']) ?></option><?php endforeach; ?></select></div>
         <button class="btn btn-primaer">Hochladen</button>
         <p class="hilfe sm:col-span-3">Angebot, Auftragsbestätigung, Vertrag oder Korrespondenz – PDF, Bild, Word, Excel, Text oder CSV bis <?= Archiv::MAX_BYTES / 1048576 ?> MB. Die Datei wird sofort unveränderlich im Archiv abgelegt; eine bereits archivierte Datei wird nicht noch einmal abgelegt.</p>

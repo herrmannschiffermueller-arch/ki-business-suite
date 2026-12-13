@@ -22,10 +22,11 @@ require __DIR__ . '/../includes/kopf.php';
     <div class="p-5"><div class="leer"><?= $suche !== '' ? 'Keine Lieferanten gefunden.' : 'Noch keine Lieferanten. Lege den ersten Lieferanten an und bewerte ihn nach der ersten Lieferung.' ?></div></div>
   <?php else: ?>
     <div class="overflow-x-auto"><table class="tabelle">
-      <thead><tr><th>Lieferant</th><th>Ort</th><th>E-Mail</th><th>Einstufung</th><th class="text-right">Note</th><th class="text-right">Bewertungen</th><th>Zuletzt</th></tr></thead>
+      <thead><tr><th>Nummer</th><th>Lieferant</th><th>Ort</th><th>E-Mail</th><th>Einstufung</th><th class="text-right">Note</th><th class="text-right">Bewertungen</th><th>Zuletzt</th></tr></thead>
       <tbody>
       <?php foreach ($liste as $l): ?>
         <tr data-href="<?= e(url('lieferanten/ansehen.php', ['id' => $l['id']])) ?>" class="cursor-pointer">
+          <td class="whitespace-nowrap tabular-nums text-leise"><?= e($l['nummer'] !== '' ? $l['nummer'] : '–') ?></td>
           <td class="font-medium text-tinte"><a class="no-underline hover:underline" href="<?= e(url('lieferanten/ansehen.php', ['id' => $l['id']])) ?>"><?= e($l['name']) ?></a></td>
           <td class="text-leise"><?= e($l['ort']) ?></td>
           <td><?= $l['email'] !== '' ? '<a href="mailto:' . e($l['email']) . '">' . e($l['email']) . '</a>' : '' ?></td>

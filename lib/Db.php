@@ -59,7 +59,7 @@ final class Db
     }
 
     /** Stand des Schemas; ändert er sich, rüstet die erste Anfrage die Datenbank nach (siehe aktualisieren()). */
-    public const SCHEMA_STAND = '2026-12-12-posteingang-1';
+    public const SCHEMA_STAND = '2026-12-13-notizblock';
 
     public static function get(): PDO
     {
@@ -140,6 +140,21 @@ final class Db
     }
 
     /**
+     * Lieferanten ohne Nummer (Bestand aus der Zeit vor der Lieferantennummer) bekommen eine: je Organisation in der
+     * Reihenfolge des Anlegens, mit dem Jahr des Anlegens. Wiederholbar; vergebene Nummern bleiben.
+     */
+    private static function lieferantennummernNachvergeben(PDO $pdo): void
+    {
+        $offen = $pdo->query('SELECT id, org_id, YEAR(erstellt_am) AS jahr FROM kbs_kontakte
+            WHERE lieferant = 1 AND lieferantennummer IS NULL ORDER BY org_id, erstellt_am, id')->fetchAll();
+        $setze = $pdo->prepare('UPDATE kbs_kontakte SET lieferantennummer = ?, geaendert_am = geaendert_am WHERE id = ? AND lieferantennummer IS NULL');
+        foreach ($offen as $z) {
+            $nummer = Zaehler::naechste($pdo, (int)$z['org_id'], 'lieferant', (int)$z['jahr']);
+            $setze->execute([sprintf('LI-%04d-%d', $nummer, $z['jahr']), $z['id']]);
+        }
+    }
+
+    /**
      * Neue Tabellen (z. B. einer neuen App) und Spalten, die nach dem ersten Anlegen hinzugekommen sind
      * (CREATE TABLE IF NOT EXISTS ergänzt keine Spalten).
      */
@@ -199,7 +214,9 @@ final class Db
         }
         $neu = [
             // Eingangsrechnung gehört zu einer Bestellung (3-Wege-Abgleich); ohne Fremdschlüssel, die Tabelle gab es vor dem Bestellwesen
-            'kbs_einkauf_eingangsrechnungen' => ['bestellung_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER angebot_id'],
+            'kbs_einkauf_eingangsrechnungen' => ['bestellung_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER angebot_id',
+                // Zahlungsbuchung der doppelten Buchführung (EÜR: euer_buchung_id)
+                'dp_buchung_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER euer_buchung_id'],
             'kbs_organisationen' => [
                 'freigabe_status' => "ENUM('wartend','freigegeben','gesperrt','beendet') NOT NULL DEFAULT 'freigegeben' AFTER agent_modell",
                 'freigabe_schluessel' => 'CHAR(64) NULL DEFAULT NULL AFTER freigabe_status',
@@ -236,6 +253,8 @@ final class Db
             ],
             'kbs_kontakte' => [
                 'kontakt_rolle' => "VARCHAR(20) NOT NULL DEFAULT '' AFTER `position`",
+                'fax' => 'TEXT NULL AFTER mobil',
+                'lieferantennummer' => 'VARCHAR(20) NULL DEFAULT NULL AFTER lieferant, ADD UNIQUE KEY uq_kbs_kontakte_liefnr (org_id, lieferantennummer)',
             ],
             'kbs_crm_chancen' => [
                 'unterlagen_erstellt' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER verantwortlich_id',
@@ -319,6 +338,7 @@ final class Db
                 }
             }
         }
+        self::lieferantennummernNachvergeben($pdo);
 
         // Verkaufschancen: Kontakt ist die Firma, dazu ein Ansprechpartner (Person). Beim Nachrüsten wandern bisher
         // direkt zugeordnete Personen in den Ansprechpartner, ihre Firma wird zum Kontakt der Chance.

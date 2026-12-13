@@ -110,6 +110,9 @@
     }).finally(() => andere.forEach((k) => { k.disabled = false; }));
   });
 
+  // Aus einer Anfrage heraus sind alle Angaben da: die Vorschau im Design der Organisation gleich zeigen
+  if (form.hasAttribute('data-vorschau-sofort')) form.requestSubmit(form.querySelector('[type=submit]:not([data-direkt])'));
+
   dialog.querySelectorAll('[data-zurueck]').forEach((k) => k.addEventListener('click', () => dialog.close()));
 
   dialog.querySelector('[data-senden]').addEventListener('click', (e) => {

@@ -27,7 +27,7 @@ final class Tresor
         'kbs_organisationen' => ['name', 'rechtsform', 'branche', 'strasse', 'plz', 'ort', 'land', 'telefon', 'email', 'website', 'ust_id',
             'steuernummer', 'handelsregister', 'geschaeftsfuehrung', 'bank', 'iban', 'bic'],
         'kbs_benutzer' => ['name', 'email', 'mail_adresse', 'funktion', 'telefon'],
-        'kbs_kontakte' => ['anrede', 'vorname', 'nachname', 'firmenname', 'position', 'email', 'telefon', 'mobil', 'strasse', 'plz', 'ort', 'land',
+        'kbs_kontakte' => ['anrede', 'vorname', 'nachname', 'firmenname', 'position', 'email', 'telefon', 'mobil', 'fax', 'strasse', 'plz', 'ort', 'land',
             'website', 'ust_id', 'notiz'],
         'kbs_crm_chancen' => ['titel', 'wert', 'naechster_schritt', 'notiz'],
         'kbs_crm_aktivitaeten' => ['text'],

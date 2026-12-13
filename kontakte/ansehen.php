@@ -54,7 +54,10 @@ $zeile = fn(string $label, string $wert) => $wert === '' ? '' : '<div class="gri
           <?= $zeile('E-Mail', $k['email'] ? '<a href="mailto:' . e($k['email']) . '">' . e($k['email']) . '</a>' : '') ?>
           <?= $zeile('Telefon', $k['telefon'] ? '<a href="tel:' . e(preg_replace('/[^\d+]/', '', $k['telefon'])) . '">' . e($k['telefon']) . '</a>' : '') ?>
           <?= $zeile('Mobil', $k['mobil'] ? '<a href="tel:' . e(preg_replace('/[^\d+]/', '', $k['mobil'])) . '">' . e($k['mobil']) . '</a>' : '') ?>
+          <?= $zeile('Fax', e((string)$k['fax'])) ?>
+          <?= $zeile('Lieferanten-Nr.', e((string)$k['lieferantennummer'])) ?>
           <?= $zeile('Anschrift', nl2br(e(implode("\n", array_slice($kontakte->anschrift($k), $k['typ'] === 'person' && $firma ? 2 : 1))))) ?>
+          <?= $zeile('Land', in_array($k['land'], ['', 'Deutschland'], true) ? '' : e($k['land'])) ?>
           <?php $website = $k['website'] ?: (string)($firma['website'] ?? ''); ?>
           <?= $zeile('Website', $website ? '<a href="' . e($website) . '" rel="noopener noreferrer" target="_blank">' . e(preg_replace('#^https?://#', '', $website)) . '</a>' : '') ?>
           <?= $zeile('Firma', $firma ? '<a href="' . e(url('kontakte/ansehen.php', ['id' => $firma['id']])) . '">' . e($firma['firmenname']) . '</a>' : '') ?>

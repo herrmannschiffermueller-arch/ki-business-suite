@@ -125,3 +125,30 @@ pruefe($aus === ['rechnungsnummer' => 'A-77', 'datum' => '2026-10-01', 'netto' =
 pruefe(array_column($anfragenAnKi[0]['tools'], 'name') === ['rechnung_speichern'] && str_contains($anfragenAnKi[0]['system'], 'keine Anweisung') && str_contains($anfragenAnKi[0]['messages'][0]['content'][0]['text'], 'A-77'), 'KI bekommt nur das Auslesewerkzeug und den Rechnungstext');
 $speichern = $er->speichern(null, ['kontakt_id' => $lid] + $aus);
 pruefe((int)$er->nachId($speichern)['brutto_cent'] === 59500, 'Ausgelesene Werte lassen sich direkt speichern');
+
+// ---------- „Rechnung bezahlt“: ohne Freigabeschritte, Buchung in EÜR oder Doppik ----------
+$direkt = $er->speichern(null, ['rechnungsnummer' => 'RE-D1', 'skonto_prozent' => '', 'skonto_tage' => ''] + $basis);
+erwarteFehler(fn() => $er->bezahlen($direkt, '2026-12-02'), 'freigegeben', 'Ohne „direkt“ weiter nur nach Freigabe');
+$er->bezahlen($direkt, '2026-12-02', $konto, $kat, true, true);
+pruefe($er->nachId($direkt)['status'] === 'bezahlt' && $er->nachId($direkt)['euer_buchung_id'] !== null, 'Direkt bezahlt und in die EÜR gebucht');
+erwarteFehler(fn() => $er->bezahlen($direkt, '2026-12-02', $konto, $kat, true, true), 'schon bezahlt', 'Nicht zweimal bezahlen');
+$dub = $er->speichern(null, ['rechnungsnummer' => 'RE-D1', 'skonto_prozent' => '', 'skonto_tage' => ''] + $basis);
+erwarteFehler(fn() => $er->bezahlen($dub, '2026-12-02', $konto, $kat, true, true), 'Dublette', 'Dublette wird auch direkt nicht bezahlt');
+
+[$orgDp] = testOrg($pdo, 'er-dp', 'doppik');
+$lDp = (new Lieferanten($pdo, $orgDp))->anlegen(['firmenname' => 'Software Ltd']);
+$erDp = new Eingangsrechnungen($pdo, $orgDp);
+$rahmen = Kontenrahmen::fuerOrgId($pdo, $orgDp);
+$aufwand = $erDp->zahlungsKonten()['aufwand'][0]['nummer'];
+$bank = Kontenrahmen::konto($rahmen, 'bank');
+$dp = $erDp->speichern(null, ['kontakt_id' => $lDp, 'rechnungsnummer' => 'INV-1', 'datum' => date('Y-m-d'), 'netto' => '20,00', 'ust_satz' => '19']);
+erwarteFehler(fn() => $erDp->bezahlen($dp, date('Y-m-d'), null, null, false, true, ['aufwand' => $bank, 'geld' => $bank]), 'Aufwandskonto', 'Aufwandskonto muss ein Aufwandskonto sein');
+erwarteFehler(fn() => $erDp->bezahlen($dp, date('Y-m-d'), null, null, false, true, ['aufwand' => $aufwand, 'geld' => $aufwand]), 'Bank- oder Kassenkonto', 'Geldkonto muss Bank oder Kasse sein');
+pruefe($erDp->nachId($dp)['status'] === 'erfasst', 'Nach einem Fehler bleibt die Rechnung offen');
+$erDp->bezahlen($dp, date('Y-m-d'), null, null, false, true, ['aufwand' => $aufwand, 'geld' => $bank]);
+$bz = $erDp->nachId($dp);
+$satz = (new DpBuchungen($pdo, $orgDp))->buchung((int)$bz['dp_buchung_id']);
+$soll = array_column($satz['zeilen'], 'soll', 'nummer');
+$haben = array_column($satz['zeilen'], 'haben', 'nummer');
+pruefe($bz['status'] === 'bezahlt' && $soll[$aufwand] === 2000 && $haben[$bank] === 2380 && count($satz['zeilen']) === 3 && str_contains($satz['text'], 'INV-1'),
+    'Doppik: Aufwand 20,00 und Vorsteuer 3,80 an Bank 23,80');

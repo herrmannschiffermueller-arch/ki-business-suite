@@ -62,13 +62,13 @@ final class OrgExport
         'kbs_fahrt_einstellungen', 'kbs_fahrzeuge', 'kbs_fahrer', 'kbs_fahrten',
         'kbs_personal_einstellungen', 'kbs_mitarbeiter', 'kbs_abwesenheiten', 'kbs_lohnlaeufe', 'kbs_personal_dokumente', 'kbs_personal_erinnert',
         'kbs_archiv', 'kbs_archiv_protokoll', 'kbs_archiv_kette',
-        'kbs_ctl_budgets', 'kbs_ctl_budget_werte', 'kbs_ctl_ziele', 'kbs_ctl_kostensaetze', 'kbs_ctl_einstellungen', 'kbs_ctl_projektplaene'];
+        'kbs_ctl_budgets', 'kbs_ctl_budget_werte', 'kbs_ctl_ziele', 'kbs_ctl_kostensaetze', 'kbs_ctl_einstellungen', 'kbs_ctl_projektplaene', 'kbs_notizen', 'kbs_notiz_anhaenge'];
 
     /** $nurBenutzer für Exporte, die mehrere abholen können (Kündigung): keine privaten Zeilen. */
     public const NIEMAND = 0;
 
-    /** Private Verläufe: Mit $nurBenutzer stehen darin nur dessen eigene Zeilen. */
-    public const PRIVAT = ['kbs_agent_nachrichten', 'kbs_agent_freigaben'];
+    /** Private Verläufe und Notizen: Mit $nurBenutzer stehen darin nur dessen eigene Zeilen. */
+    public const PRIVAT = ['kbs_agent_nachrichten', 'kbs_agent_freigaben', 'kbs_notizen', 'kbs_notiz_anhaenge'];
 
     /** @param ?int $nurBenutzer Selbst-Export: der Benutzer, der herunterlädt; Kündigung: NIEMAND; Betreiber: null = alles */
     public function __construct(private PDO $pdo, private int $orgId, private ?int $nurBenutzer = null)
@@ -359,6 +359,7 @@ final class OrgExport
             }
             yield 'dateien/rechnungen/' . self::sicher($rechnung) . '/' . self::sicher((int)$z['id'] . '_' . $anhang['name']) => $anhang['inhalt'];
         }
+        yield from $this->notizDateien($fehlend);
         $erDateien = new EingangsrechnungDateien($this->pdo, $this->orgId);
         $r = $this->pdo->prepare('SELECT d.id, e.id AS rechnung_id FROM kbs_einkauf_er_dateien d JOIN kbs_einkauf_eingangsrechnungen e ON e.id = d.rechnung_id WHERE d.org_id = ? ORDER BY d.id');
         $r->execute([$this->orgId]);
@@ -381,6 +382,23 @@ final class OrgExport
                 continue;
             }
             yield 'dateien/archiv/' . self::sicher($e['archivnummer'] . '_' . $e['dateiname']) => $inhalt;
+        }
+    }
+
+    /** Anhänge der Notizen, nach derselben Regel wie die Zeilen (PRIVAT). */
+    private function notizDateien(array &$fehlend): Generator
+    {
+        [$wo, $parameter] = $this->auswahl('kbs_notiz_anhaenge');
+        $stmt = $this->pdo->prepare("SELECT id, benutzer_id, notiz_id FROM kbs_notiz_anhaenge WHERE $wo ORDER BY id");
+        $stmt->execute($parameter);
+        foreach ($stmt->fetchAll() as $z) {
+            try {
+                $anhang = (new Notizen($this->pdo, $this->orgId, (int)$z['benutzer_id']))->anhang((int)$z['id']);
+            } catch (EingabeFehler) {
+                $fehlend[] = 'Anhang ' . (int)$z['id'] . ' der Notiz ' . (int)$z['notiz_id'];
+                continue;
+            }
+            yield 'dateien/notizen/' . (int)$z['notiz_id'] . '/' . self::sicher((int)$z['id'] . '_' . $anhang['name']) => $anhang['inhalt'];
         }
     }
 

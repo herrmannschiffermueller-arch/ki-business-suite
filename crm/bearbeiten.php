@@ -149,10 +149,7 @@ if ($w['kontakt_id'] !== '' && $w['kontakt_id'] !== null && !isset($firmen[(int)
       </ul>
       <?php endif; ?>
       <div><label class="label" for="u-datei"><?= $unterlagen !== [] ? 'Weitere Dateien' : 'Dateien' ?></label>
-        <div class="relative">
-          <svg class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-leise" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/></svg>
-          <input class="input cursor-pointer py-1.5 pl-10 text-leise file:mr-3 file:h-7 file:cursor-pointer file:rounded-md file:border file:border-linie file:bg-papier file:px-3 file:text-sm file:font-medium file:text-tinte hover:file:bg-flaeche" type="file" id="u-datei" name="datei[]" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt,.csv" aria-describedby="u-hilfe">
-        </div></div>
+        <input class="input" type="file" id="u-datei" name="datei[]" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt,.csv" aria-describedby="u-hilfe"></div>
       <div><label class="label" for="u-art">Dokumentart</label><select class="select" id="u-art" name="dokumentart"><?php foreach (Crm::UNTERLAGEN_ARTEN as $art): ?><option value="<?= e($art) ?>" <?= $art === ($w['dokumentart'] ?? 'geschaeftsbrief') ? 'selected' : '' ?>><?= e(Archiv::DOKUMENTARTEN[$art]['name']) ?></option><?php endforeach; ?></select></div>
       <p class="hilfe sm:col-span-2" id="u-hilfe">Angebot, Anfrage oder Korrespondenz – PDF, Bild, Word, Excel, Text oder CSV bis <?= Archiv::MAX_BYTES / 1048576 ?> MB. Mehrere Dateien auf einmal möglich. Sie werden beim Speichern unveränderlich im Archiv abgelegt; bereits archivierte Dateien werden nicht noch einmal abgelegt.</p>
     </fieldset>

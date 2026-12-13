@@ -99,6 +99,25 @@ final class Anfragen
             ->execute([$w['entwurf_betreff'], $w['entwurf_text'], $angebotId, $this->orgId]);
     }
 
+    /**
+     * Entwurf ohne Schlussgruß und alles darunter. Beim Versand aus der Suite hängt das Design der Organisation
+     * Gruß und Signatur selbst an – sonst stünden beide doppelt in der Mail.
+     */
+    public static function ohneGruss(string $text): string
+    {
+        $zeilen = explode("\n", str_replace("\r\n", "\n", trim($text)));
+        for ($i = count($zeilen) - 1; $i >= max(0, count($zeilen) - 12); $i--) {
+            if (preg_match('/^\s*(vielen dank und |mit )?(freundlichen?|viele|beste|herzliche) grü(ß|ss)e[n]?\s*[.,!]?\s*$/iu', $zeilen[$i], $m)) {
+                $zeilen = array_slice($zeilen, 0, $i);
+                if (mb_strtolower(trim($m[1] ?? '')) === 'vielen dank und') {
+                    $zeilen[] = 'Vielen Dank.';
+                }
+                break;
+            }
+        }
+        return trim((string)preg_replace('/(\n\s*-{2,}\s*)+$/', '', trim(implode("\n", $zeilen))));
+    }
+
     /** Stand setzen: angefragt (Mail wurde versendet) oder abgesagt. Ein Angebot kommt nur über angebotErfassen(). */
     public function standSetzen(int $angebotId, string $status): void
     {

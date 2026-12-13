@@ -13,6 +13,7 @@ if ($r === null) {
 $modus = (string)($ich['org']['fibu_modus'] ?? '');
 $euerMoeglich = $modus === 'euer' && appAn('fibu');
 $euer = $euerMoeglich ? new Euer(db(), $orgId) : null;
+$doppikMoeglich = $modus === 'doppik' && appAn('fibu');
 
 if (istPost()) {
     csrfPruefen();
@@ -23,8 +24,13 @@ if (istPost()) {
             flash('Rechnung gelöscht.');
             umleiten('eingangsrechnungen/index.php');
         } elseif ($aktion === 'bezahlt') {
-            $betrag = $er->bezahlen($id, (string)($_POST['datum'] ?? ''), (int)($_POST['konto'] ?? 0) ?: null, (int)($_POST['kategorie'] ?? 0) ?: null, $euerMoeglich);
-            flash('Bezahlung erfasst: ' . Geld::format($betrag) . ' €' . ($euerMoeglich && !empty($_POST['konto']) ? ' und in die EÜR gebucht.' : '.'));
+            // Mit FIBU wird immer gebucht: Ohne Konto und Kategorie bleibt die Rechnung offen
+            if ($euerMoeglich && (empty($_POST['konto']) || empty($_POST['kategorie']))) {
+                throw new EingabeFehler('Bitte Konto und Kategorie für die Buchung wählen.');
+            }
+            $betrag = $er->bezahlen($id, (string)($_POST['datum'] ?? ''), (int)($_POST['konto'] ?? 0) ?: null, (int)($_POST['kategorie'] ?? 0) ?: null, $euerMoeglich, true,
+                $doppikMoeglich ? ['aufwand' => (string)($_POST['aufwandskonto'] ?? ''), 'geld' => (string)($_POST['geldkonto'] ?? '')] : null);
+            flash('Bezahlung erfasst: ' . Geld::format($betrag) . ' €' . ($euerMoeglich || $doppikMoeglich ? ' und in die FIBU gebucht.' : '.'));
         } else {
             $er->statusSetzen($id, $aktion);
             flash('Status gespeichert.');
@@ -60,7 +66,7 @@ $stufen = ['fehler' => 'hinweis hinweis-fehler', 'warnung' => 'hinweis hinweis-f
         <?= $zeile('Brutto', '<strong>' . e(Geld::format((int)$r['brutto_cent'])) . ' €</strong>') ?>
         <?php if ($dateien !== []): ?><?= $zeile('Datei', implode('<br>', array_map(fn($d) => '<a href="' . e(url('eingangsrechnungen/datei.php', ['id' => $d['id']])) . '">' . e($d['name']) . '</a> <span class="text-xs text-leise">' . e(Archiv::groesseText($d['groesse'])) . '</span>', $dateien))) ?><?php endif; ?>
         <?= $zeile('Skonto', (float)$r['skonto_prozent'] > 0 ? e(number_format((float)$r['skonto_prozent'], 1, ',', '')) . ' % bis ' . e(date('d.m.Y', strtotime((string)Eingangsrechnungen::skontoBis($r)))) : '–') ?>
-        <?php if ($r['status'] === 'bezahlt'): ?><?= $zeile('Bezahlt', e(date('d.m.Y', strtotime($r['bezahlt_am']))) . ' · ' . e(Geld::format((int)$r['bezahlt_cent'])) . ' €' . ($r['euer_buchung_id'] ? ' · in der EÜR gebucht' : '')) ?><?php endif; ?>
+        <?php if ($r['status'] === 'bezahlt'): ?><?= $zeile('Bezahlt', e(date('d.m.Y', strtotime($r['bezahlt_am']))) . ' · ' . e(Geld::format((int)$r['bezahlt_cent'])) . ' €' . ($r['euer_buchung_id'] || $r['dp_buchung_id'] ? ' · in der FIBU gebucht' : '')) ?><?php endif; ?>
       </dl>
     </div>
   </section>
@@ -80,24 +86,30 @@ $stufen = ['fehler' => 'hinweis hinweis-fehler', 'warnung' => 'hinweis hinweis-f
   </section>
 </div>
 
-<?php if ($r['status'] === 'freigegeben'): ?>
-<section class="karte mt-5 max-w-3xl">
+<?php if ($r['status'] === 'freigegeben' || ($r['status'] !== 'bezahlt' && isset($_GET['zahlen']))): ?>
+<section class="karte mt-5 max-w-3xl" id="zahlung">
   <form method="post" class="karte-inhalt grid gap-4 sm:grid-cols-3">
     <?= csrfFeld() ?><input type="hidden" name="aktion" value="bezahlt">
     <h2 class="text-base font-semibold text-tinte sm:col-span-3">Zahlung erfassen</h2>
     <div><label class="label" for="z-datum">Zahlungsdatum</label><input class="input" id="z-datum" type="date" name="datum" value="<?= e(date('Y-m-d')) ?>" required></div>
     <div class="sm:col-span-2 self-end text-sm text-tinte">Zu zahlen: <strong><?= e(Geld::format((int)$r['brutto_cent'] - $skonto)) ?> €</strong><?= $skonto > 0 ? ' (nach Abzug von ' . e(Geld::format($skonto)) . ' € Skonto bei Zahlung heute)' : '' ?></div>
     <?php if ($euerMoeglich): ?>
-      <div><label class="label" for="z-konto">Bank-/Kassenkonto (für die EÜR-Buchung)</label><select class="select" id="z-konto" name="konto"><option value="">– nicht buchen –</option><?php foreach ($euer->konten(true) as $k): ?><option value="<?= (int)$k['id'] ?>"><?= e($k['name']) ?></option><?php endforeach; ?></select></div>
-      <div class="sm:col-span-2"><label class="label" for="z-kat">Kategorie der Ausgabe</label><select class="select" id="z-kat" name="kategorie"><option value="">– wählen –</option><?php foreach ($euer->kategorien('ausgabe', true) as $k): ?><option value="<?= (int)$k['id'] ?>"><?= e($k['name']) ?></option><?php endforeach; ?></select></div>
+      <div><label class="label" for="z-konto">Bank-/Kassenkonto (für die EÜR-Buchung)</label><select class="select" id="z-konto" name="konto" required><?php foreach ($euer->konten(true) as $k): ?><option value="<?= (int)$k['id'] ?>"><?= e($k['name']) ?></option><?php endforeach; ?></select></div>
+      <div class="sm:col-span-2"><label class="label" for="z-kat">Kategorie der Ausgabe</label><select class="select" id="z-kat" name="kategorie" required><option value="">– wählen –</option><?php foreach ($euer->kategorien('ausgabe', true) as $k): ?><option value="<?= (int)$k['id'] ?>"><?= e($k['name']) ?></option><?php endforeach; ?></select></div>
+    <?php elseif ($doppikMoeglich): $zk = $er->zahlungsKonten(); $bankNr = Kontenrahmen::konto(Kontenrahmen::vonOrg($ich['org']), 'bank'); ?>
+      <div><label class="label" for="z-geld">Bank-/Kassenkonto</label><select class="select" id="z-geld" name="geldkonto" required><?php foreach ($zk['geld'] as $k): ?><option value="<?= e($k['nummer']) ?>"<?= $k['nummer'] === $bankNr ? ' selected' : '' ?>><?= e($k['nummer'] . ' ' . $k['bezeichnung']) ?></option><?php endforeach; ?></select></div>
+      <div class="sm:col-span-2"><label class="label" for="z-aufwand">Aufwandskonto</label><select class="select" id="z-aufwand" name="aufwandskonto" required><option value="">– wählen –</option><?php foreach ($zk['aufwand'] as $k): ?><option value="<?= e($k['nummer']) ?>"><?= e($k['nummer'] . ' ' . $k['bezeichnung']) ?></option><?php endforeach; ?></select></div>
     <?php else: ?>
-      <p class="hilfe sm:col-span-3"><?= $modus === 'doppik' ? 'Mit doppelter Buchführung bitte die Zahlung in der FIBU buchen; hier wird sie nur als bezahlt vermerkt.' : 'Die FIBU ist nicht freigeschaltet; die Zahlung wird nur vermerkt.' ?></p>
+      <p class="hilfe sm:col-span-3">Die FIBU ist nicht freigeschaltet; die Zahlung wird nur vermerkt.</p>
     <?php endif; ?>
-    <div class="sm:col-span-3"><button class="btn btn-primaer">Als bezahlt buchen</button></div>
+    <div class="sm:col-span-3"><button class="btn btn-primaer"><?= $euerMoeglich || $doppikMoeglich ? 'Bezahlt – in FIBU buchen' : 'Als bezahlt vermerken' ?></button></div>
   </form>
 </section>
 <?php endif; ?>
 <?php if ($r['status'] !== 'bezahlt'): ?>
-  <form method="post" class="mt-4" data-bestaetigen="Rechnung endgültig löschen?"><?= csrfFeld() ?><input type="hidden" name="aktion" value="loeschen"><button class="btn btn-rand">Rechnung löschen</button></form>
+  <div class="mt-4 flex flex-wrap gap-2">
+    <a class="btn btn-primaer" href="<?= e(url('eingangsrechnungen/ansehen.php', ['id' => $id, 'zahlen' => 1])) ?>#zahlung">Rechnung bezahlt</a>
+    <form method="post" data-bestaetigen="Rechnung endgültig löschen?"><?= csrfFeld() ?><input type="hidden" name="aktion" value="loeschen"><button class="btn btn-rand">Rechnung löschen</button></form>
+  </div>
 <?php endif; ?>
 <?php require __DIR__ . '/../includes/fuss.php';

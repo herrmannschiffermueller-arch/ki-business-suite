@@ -56,7 +56,7 @@ if ($server !== null) {
       <div class="min-w-0 flex-1 space-y-2">
         <label class="label mb-0" for="profilbild">Profilbild</label>
         <input id="profilbild" name="profilbild" type="file" accept="image/png,image/jpeg,image/webp" required
-          class="block w-full text-sm text-leise file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-linie file:bg-flaeche file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-tinte hover:file:bg-papier">
+          class="input">
         <p class="hilfe mt-0">PNG, JPG oder WebP bis 2 MB. Wird rund angezeigt; Standort- und Kameradaten werden entfernt, das Bild wird verschlüsselt gespeichert.</p>
         <div class="flex flex-wrap gap-2">
           <button name="profilbild_hochladen" value="1" class="btn btn-primaer btn-klein">Hochladen</button>

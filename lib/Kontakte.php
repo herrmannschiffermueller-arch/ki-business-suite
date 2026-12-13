@@ -6,7 +6,7 @@ final class Kontakte
 {
     public const FELDER = [
         'anrede' => 20, 'vorname' => 80, 'nachname' => 80, 'firmenname' => 150, 'position' => 100, 'email' => 190, 'telefon' => 40,
-        'mobil' => 40, 'strasse' => 150, 'plz' => 10, 'ort' => 100, 'land' => 60, 'website' => 190, 'ust_id' => 20,
+        'mobil' => 40, 'fax' => 40, 'strasse' => 150, 'plz' => 10, 'ort' => 100, 'land' => 60, 'website' => 190, 'ust_id' => 20,
     ];
     /** Felder, die eine Person aus ihrer Firma übernimmt. */
     public const VON_FIRMA = ['strasse', 'plz', 'ort', 'land', 'website'];
@@ -56,8 +56,9 @@ final class Kontakte
         if ($ort !== '') {
             $zeilen[] = $ort;
         }
-        if ($k['land'] !== '' && $k['land'] !== 'Deutschland') {
-            $zeilen[] = $k['land'];
+        $land = Laender::land((string)$k['land']);
+        if ($land !== '' && $land !== 'Deutschland') {
+            $zeilen[] = $land;
         }
         return array_values(array_filter($zeilen, fn($z) => trim($z) !== ''));
     }
@@ -78,7 +79,7 @@ final class Kontakte
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($p);
         // Suche und Sortierung in PHP (die Spalten sind verschlüsselt)
-        $treffer = array_filter($stmt->fetchAll(), fn($k) => Tresor::passt($suche, $k['vorname'], $k['nachname'], $k['firmenname'], $k['email'], $k['ort'],
+        $treffer = array_filter($stmt->fetchAll(), fn($k) => Tresor::passt($suche, $k['vorname'], $k['nachname'], $k['firmenname'], $k['email'], $k['ort'], (string)$k['lieferantennummer'],
             $k['firma_name'], trim($k['vorname'] . ' ' . $k['nachname'])));
         $sortiert = Tresor::sortieren(array_values($treffer), fn($k) => ($k['firmenname'] !== '' ? $k['firmenname'] : $k['nachname']) . ' ' . $k['vorname']);
         return array_slice($sortiert, 0, max(1, $grenze));
@@ -177,6 +178,15 @@ final class Kontakte
         $w['lieferant'] = !empty($d['lieferant']) ? 1 : 0;
         $w['notiz'] = mb_substr(trim((string)($d['notiz'] ?? '')), 0, 5000);
         $w = Tresor::werteZu($this->orgId, 'kbs_kontakte', $w);
+        $alt = $id === null ? null : ($this->nachId($id) ?? throw new EingabeFehler('Kontakt nicht gefunden.'));
+        // Lieferantennummer „LI-0001-2026“: einmal beim ersten Mal als Lieferant, je Organisation und Jahr aufsteigend.
+        // Von Hand ändern lässt sie sich nur über Lieferanten::bearbeiten(); solche Nummern überspringt die Automatik.
+        if ($w['lieferant'] === 1 && (int)($alt['lieferant'] ?? 0) === 0 && (string)($alt['lieferantennummer'] ?? '') === '') {
+            $jahr = (int)date('Y');
+            do {
+                $w['lieferantennummer'] = sprintf('LI-%04d-%d', Zaehler::naechste($this->pdo, $this->orgId, 'lieferant', $jahr), $jahr);
+            } while ($this->nummerVergeben($w['lieferantennummer']));
+        }
 
         if ($id === null) {
             $spalten = array_keys($w);
@@ -184,13 +194,20 @@ final class Kontakte
                 ->execute([$this->orgId, ...array_values($w)]);
             return (int)$this->pdo->lastInsertId();
         }
-        $this->nachId($id) ?? throw new EingabeFehler('Kontakt nicht gefunden.');
         if ($firmaId === $id) {
             throw new EingabeFehler('Ein Kontakt kann nicht zu sich selbst gehören.');
         }
         $setze = implode(', ', array_map(fn($s) => "$s = ?", array_keys($w)));
         $this->pdo->prepare("UPDATE kbs_kontakte SET $setze WHERE id = ? AND org_id = ?")->execute([...array_values($w), $id, $this->orgId]);
         return $id;
+    }
+
+    /** Trägt schon ein anderer Kontakt der Organisation diese Lieferantennummer? */
+    public function nummerVergeben(string $nummer, int $ausser = 0): bool
+    {
+        $stmt = $this->pdo->prepare('SELECT 1 FROM kbs_kontakte WHERE org_id = ? AND lieferantennummer = ? AND id <> ?');
+        $stmt->execute([$this->orgId, $nummer, $ausser]);
+        return (bool)$stmt->fetchColumn();
     }
 
     public function loeschen(int $id): void

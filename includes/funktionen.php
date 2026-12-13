@@ -309,6 +309,8 @@ function menueGruppen(array $org): array
     $gruppen[] = ['wissen', 'Wissen', null, [$app('wissen', 'Wissensdatenbank'), ['Zu prüfen', 'wissen/pruefen.php', 'wissen', 'wissen/pruefen.php']]];
     // Controlling ist eine eigene Kategorie (Paket Controlling bzw. Zusatz zur Vereinsverwaltung)
     $gruppen[] = ['controlling', 'Controlling', null, array_map(fn($a) => $app($a, Apps::SCHALTBAR[$a][0]), Apps::NUR_FREIGABE)];
+    // Werkzeuge: kleine Hilfsmittel, die in jeder Organisation enthalten sind (Apps::IMMER)
+    $gruppen[] = ['werkzeuge', 'Werkzeuge', null, [['Taschenrechner', 'werkzeuge/taschenrechner.php', 'taschenrechner', 'werkzeuge/taschenrechner.php'], ['Notizblock', 'notizen/index.php', 'notizen', 'notizen/index.php']]];
     if (!Apps::hatPaket($org['paket'] ?? null, 'verein')) {
         $gruppen[] = ['workflows', 'Workflows', 'workflows/index.php', []];
     }

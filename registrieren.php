@@ -174,7 +174,7 @@ eingangKopf('Organisation registrieren', array_key_exists($w['thema'], Themen::T
         <div class="sm:col-span-6"><?= feld($w, 'strasse', 'Straße und Hausnummer', 'text', 'autocomplete="street-address" maxlength="150"') ?></div>
         <div class="sm:col-span-2"><?= feld($w, 'plz', 'PLZ', 'text', 'autocomplete="postal-code" inputmode="numeric" maxlength="10"') ?></div>
         <div class="sm:col-span-4"><?= feld($w, 'ort', 'Ort', 'text', 'autocomplete="address-level2" maxlength="100"') ?></div>
-        <div class="sm:col-span-3"><?= feld($w, 'land', 'Land', 'text', 'autocomplete="country-name" maxlength="60"') ?></div>
+        <div class="sm:col-span-3"><div><label class="label" for="f-land">Land</label><?= Laender::auswahl((string)$w['land']) ?></div></div>
         <div class="sm:col-span-3"><?= feld($w, 'handelsregister', 'Handelsregister', 'text', 'maxlength="100" placeholder="z. B. HRB 1234, AG Ansbach"') ?></div>
         <div class="sm:col-span-3"><?= feld($w, 'steuernummer', 'Steuernummer', 'text', 'maxlength="30"') ?></div>
         <div class="sm:col-span-3"><?= feld($w, 'ust_id', 'USt-IdNr.', 'text', 'maxlength="20" placeholder="DE123456789"') ?></div>

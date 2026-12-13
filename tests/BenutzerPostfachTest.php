@@ -136,7 +136,7 @@ $angaben = fn(array $neu = []): array => $neu + ['name' => 'Jürgen Neu', 'email
 $apps = Apps::freigeschaltet((new Organisationen($pdo))->nachId($org));
 $da();
 $benutzer->aendern($a, $angaben(['name' => 'Jürgen Anders', 'apps' => $apps]), $apps);
-$benutzer->aendern($a, $angaben(['email' => 'BP-Juergen@privat.test']), $apps);
+$benutzer->aendern($a, $angaben(['email' => 'BP-Jürgen@privat.test']), $apps);
 $benutzer->setzeRolleUndStatus($a, 'admin', true);
 $benutzer->setzeRolleUndStatus($a, 'mitglied', true);
 $p->adresseSetzen($a, 'juergen.schaefermueller@firma.test');

@@ -67,10 +67,7 @@ require __DIR__ . '/../includes/kopf.php';
     <p class="text-sm text-leise sm:col-span-2" id="aufteilung" aria-live="polite"></p>
     <?php if ($fibuArchiv !== null): ?>
       <div class="sm:col-span-2"><label class="label" for="beleg">Beleg (optional)</label>
-        <div class="relative">
-          <svg class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-leise" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/></svg>
-          <input class="input cursor-pointer py-1.5 pl-10 text-leise file:mr-3 file:h-7 file:cursor-pointer file:rounded-md file:border file:border-linie file:bg-papier file:px-3 file:text-sm file:font-medium file:text-tinte hover:file:bg-flaeche" type="file" id="beleg" name="beleg" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt,.csv">
-        </div>
+        <input class="input" type="file" id="beleg" name="beleg" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt,.csv">
         <p class="hilfe">PDF oder Bild der Rechnung bzw. Quittung, höchstens <?= Archiv::MAX_BYTES / 1048576 ?> MB. Wird unveränderlich im Archiv abgelegt (8 Jahre).</p></div>
     <?php endif; ?>
   </div>
