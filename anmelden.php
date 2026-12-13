@@ -71,6 +71,10 @@ eingangKopf('Anmelden', 'hanse', '', suiteCss());
         <svg class="mt-0.5 size-[18px] shrink-0 text-[#5ab0ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg>
         <span>Eigene Workflows für alle Arten von Automatisierungen: häufig anfallende Aufgaben einmal anlegen und so Zeit für Wichtigeres gewinnen.</span>
       </p>
+      <p class="mt-3 flex max-w-md items-start gap-2.5 text-[14px] leading-relaxed text-white/80">
+        <svg class="mt-0.5 size-[18px] shrink-0 text-[#5ab0ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/></svg>
+        <span>Open Source Software und Code und Dokumentation auf GitHub unter <a href="https://github.com/herrmannschiffermueller-arch/ki-business-suite" target="_blank" rel="noopener noreferrer" class="text-[#8fc8ee]" style="text-decoration:underline;overflow-wrap:anywhere">https://github.com/herrmannschiffermueller-arch/ki-business-suite</a> verfügbar. Support und Weiterentwicklung durch den Entwickler der KI Suite.</span>
+      </p>
     </div>
     <dl class="relative grid max-w-xl grid-cols-3 gap-6 pt-6 text-sm">
       <div class="absolute inset-x-0 top-0 h-px" style="background:linear-gradient(90deg,#19c6e8,#2563eb 45%,#8b5cf6)"></div>
