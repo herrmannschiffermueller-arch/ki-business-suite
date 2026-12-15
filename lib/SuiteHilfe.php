@@ -159,6 +159,10 @@ final class SuiteHilfe
     public static function suchen(string $frage, array $ohne = []): array
     {
         $woerter = array_filter(preg_split('/[^\p{L}\p{N}§-]+/u', mb_strtolower($frage)) ?: [], fn($w) => mb_strlen($w) >= 3);
+        // Frage- und Füllwörter kommen in fast jedem Text vor und würden lange Themen nach oben schieben.
+        $ohneFuellwoerter = array_diff($woerter, ['wie', 'was', 'wer', 'ich', 'man', 'der', 'die', 'das', 'den', 'dem', 'ein', 'eine', 'einen', 'einem', 'einer',
+            'und', 'oder', 'ist', 'sind', 'kann', 'für', 'mit', 'von', 'bei', 'mein', 'meine']);
+        $woerter = $ohneFuellwoerter ?: $woerter;
         $wertung = [];
         foreach (self::THEMEN as $thema => [$stichwoerter, $text]) {
             if (in_array($thema, $ohne, true)) {
