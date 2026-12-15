@@ -15,7 +15,7 @@ MarketingMail::$abfangen = function (array $mail) use (&$gesendet): void {
 
 // App-Schalter: Marketing nur mit Kontakte
 pruefe(isset(Apps::SCHALTBAR['marketing']) && Apps::ausPfad('marketing/index.php') === 'marketing', 'App Marketing ist schaltbar');
-pruefe(Apps::PAKETE['vertrieb'][2] === ['crm', 'kontakte', 'marketing'], 'Marketing gehört mit Kontakte zum Paket Vertrieb');
+pruefe(array_intersect(['crm', 'kontakte', 'marketing'], Apps::PAKETE['komplett'][2]) === ['crm', 'kontakte', 'marketing'] && !in_array('marketing', Apps::PAKETE['verein'][2], true), 'Marketing gehört zum Kompletten Paket');
 pruefe(!Apps::an(['apps_aus' => 'kontakte'], 'marketing'), 'Ohne Kontakte ist Marketing aus');
 
 // Kampagne anlegen

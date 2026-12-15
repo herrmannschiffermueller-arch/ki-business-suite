@@ -70,7 +70,7 @@ foreach (['finanz', 'vertrieb', 'projekt'] as $bereich) {
 // ---------- KI-Assistent ----------
 $namenW = array_column(Agent::werkzeugeFuer($o), 'name');
 pruefe(in_array('controlling_auskunft', $namenW, true), 'KI-Assistent-Werkzeug vorhanden');
-pruefe(!in_array('controlling_auskunft', array_column(Agent::werkzeugeFuer(['paket' => 'finanzen', 'apps_aus' => 'finanzcontrolling,vertriebscontrolling,projektcontrolling'] + $o), 'name'), true), 'Ohne Controlling kein Werkzeug');
+pruefe(!in_array('controlling_auskunft', array_column(Agent::werkzeugeFuer(['paket' => null, 'apps_aus' => 'finanzcontrolling,vertriebscontrolling,projektcontrolling'] + $o), 'name'), true), 'Ohne Controlling kein Werkzeug');
 $agent = new Agent($pdo, $org, $admin);
 $aus = $agent->ausfuehren('controlling_auskunft', ['bereich' => 'finanz', 'jahr' => 2026]);
 pruefe(str_contains(is_string($aus) ? $aus : json_encode($aus, JSON_UNESCAPED_UNICODE), 'Miete CTL'), 'KI-Assistent liefert die Budgetabweichung');

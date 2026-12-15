@@ -4,7 +4,7 @@ $pdo = Db::get();
 
 // ---------- App und Paket ----------
 pruefe(isset(Apps::SCHALTBAR['fahrtenbuch']) && Apps::ausPfad('fahrtenbuch/fahrt.php') === 'fahrtenbuch', 'Fahrtenbuch ist eine schaltbare App');
-pruefe(!in_array('fahrtenbuch', Apps::PAKETE['verein'][2], true) && in_array('fahrtenbuch', Apps::PAKETE['arbeit'][2], true), 'Im Paket Arbeit, nicht in der Vereinsverwaltung');
+pruefe(!in_array('fahrtenbuch', Apps::PAKETE['verein'][2], true) && in_array('fahrtenbuch', Apps::PAKETE['komplett'][2], true), 'Im Paket Arbeit, nicht in der Vereinsverwaltung');
 $testVerein = ['apps_aus' => '', 'testzeitraum' => 1, 'freigegeben_am' => date('Y-m-d H:i:s'), 'paket' => 'verein'];
 pruefe(!Apps::an($testVerein, 'fahrtenbuch') && Apps::an(['apps_aus' => '', 'testzeitraum' => 1, 'freigegeben_am' => date('Y-m-d H:i:s'), 'paket' => null], 'fahrtenbuch'),
     'Im Testzeitraum mit Vereinsverwaltung gesperrt, ohne Paket frei');
@@ -143,15 +143,15 @@ pruefe($fb->fahrer($fritz) !== null && $fb->fahrer($fritz)['benutzer_id'] === nu
 $kundeVerein = ['apps_aus' => '', 'testzeitraum' => 0, 'paket' => 'verein'];
 pruefe(!Apps::an($kundeVerein, 'fahrtenbuch') && !in_array('fahrtenbuch', Apps::freigeschaltet($kundeVerein), true) && Apps::an($kundeVerein, 'mitglieder'),
     'Kunde mit Vereinsverwaltung: Fahrtenbuch gesperrt, auch wenn nicht abgeschaltet');
-pruefe(!in_array('fahrtenbuch', Apps::appsDerPakete(Apps::pakete(['verein', 'arbeit'])), true) && in_array('fahrtenbuch', Apps::appsDerPakete(['arbeit']), true),
-    'Auswahl mit Paket Vereinsverwaltung verwirft das Paket Arbeit samt Fahrtenbuch');
-$kv = Apps::kosten(Apps::preise($pdo), ['verein', 'arbeit']);
+pruefe(!in_array('fahrtenbuch', Apps::appsDerPakete(['verein']), true) && in_array('fahrtenbuch', Apps::appsDerPakete(['komplett']), true),
+    'Fahrtenbuch nur im Kompletten Paket');
+$kv = Apps::kosten(Apps::preise($pdo), ['verein']);
 pruefe(!str_contains(json_encode($kv, JSON_UNESCAPED_UNICODE), 'Fahrtenbuch'), 'Kosten mit Vereinsverwaltung enthalten kein Fahrtenbuch');
-[$orgV] = testOrg($pdo, 'fahrt-verein', 'euer');
-Apps::testStarten($pdo, $orgV);
+[$orgV] = testOrg($pdo, 'fahrt-verein', 'euer', ['rechtsform' => 'e. V.']);
+Apps::testStarten($pdo, $orgV, ['verein']);
 Mail::$abfangen = fn() => null;
-KundeWerden::abschliessen($pdo, $orgV, ['verein'], ['fahrtenbuch', 'crm'], 'monatlich');
+KundeWerden::abschliessen($pdo, $orgV, 'monatlich');
 Mail::$abfangen = null;
 $ov = (new Organisationen($pdo))->nachId($orgV);
 pruefe($ov['paket'] === 'verein' && !Apps::an($ov, 'fahrtenbuch') && !Apps::an($ov, 'crm') && in_array('fahrtenbuch', Apps::aus($ov['apps_aus']), true),
-    'Kunde werden mit Vereinsverwaltung, Fahrtenbuch als Zusatz verlangt: Fahrtenbuch und CRM bleiben aus');
+    'Kunde werden als Verein: Fahrtenbuch und CRM bleiben aus');

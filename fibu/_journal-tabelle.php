@@ -2,6 +2,7 @@
 /** Tabelle der Buchungssätze ($journal), optional mit Storno-Knopf ($mitStorno). */
 $mitStorno = $mitStorno ?? false;
 $belegAnzahl = $fibuArchiv?->anzahlJeBezug('dp_buchung') ?? [];
+$dauerMarken = Dauerbuchungen::marken(db(), $orgId, 'dp', array_column($journal, 'id'));
 ?>
 <div class="overflow-x-auto"><table class="tabelle">
   <thead><tr><th>Datum</th><th>Beleg</th><th>Text</th><th>Konto</th><th class="zahl">Soll</th><th class="zahl">Haben</th><?= $mitStorno ? '<th></th>' : '' ?></tr></thead>
@@ -11,7 +12,7 @@ $belegAnzahl = $fibuArchiv?->anzahlJeBezug('dp_buchung') ?? [];
       <tr>
         <?php if ($i === 0): ?>
           <td rowspan="<?= $n ?>" class="whitespace-nowrap"><?= datumDe($b['datum']) ?></td>
-          <td rowspan="<?= $n ?>" class="whitespace-nowrap"><?= e($b['belegnummer']) ?><?= fibuBelegLink($fibuArchiv, $belegAnzahl, 'dp_buchung', (int)$b['id']) ?><?= $b['storniert'] ? ' <span class="badge badge-minus">storniert</span>' : '' ?></td>
+          <td rowspan="<?= $n ?>" class="whitespace-nowrap"><?= e($b['belegnummer']) ?><?= isset($dauerMarken[(int)$b['id']]) ? ' <a class="badge no-underline" href="' . e(url('fibu/dauerbuchung.php', ['id' => $dauerMarken[(int)$b['id']]])) . '" title="Aus einer Dauerbuchung">Dauerbuchung</a>' : '' ?><?= fibuBelegLink($fibuArchiv, $belegAnzahl, 'dp_buchung', (int)$b['id']) ?><?= $b['storniert'] ? ' <span class="badge badge-minus">storniert</span>' : '' ?></td>
           <td rowspan="<?= $n ?>"><?= e($b['text']) ?></td>
         <?php endif; ?>
         <td class="whitespace-nowrap"><span class="font-medium"><?= e($z['nummer']) ?></span> <span class="text-leise"><?= e(kurz($z['bezeichnung'], 34)) ?></span><?= $z['automatisch'] ? ' <span class="text-xs text-leise">(Steuer)</span>' : '' ?></td>

@@ -2,9 +2,9 @@
 // App „Anfragen“ (Einkauf): Anfrage, Lieferanten, Angebote, Nutzwertvergleich, KI-Assistent (Attrappe), Mandantentrennung
 $pdo = Db::get();
 
-pruefe(isset(Apps::SCHALTBAR['anfragen']) && Apps::ausPfad('anfragen/ansehen.php') === 'anfragen' && in_array('anfragen', Apps::PAKETE['finanzen'][2], true), 'Anfragen ist eine App im Paket Finanzen');
-$einkaufMenue = array_column(menueGruppen(['paket' => 'finanzen', 'fibu_modus' => 'euer']), 3, 0);
-pruefe(array_column(array_slice($einkaufMenue['finanzen'], 4), 0) === ['Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Verträge', 'Ausgaben'], 'Menügruppe Einkauf: Lieferanten, Anfragen');
+pruefe(isset(Apps::SCHALTBAR['anfragen']) && Apps::ausPfad('anfragen/ansehen.php') === 'anfragen' && in_array('anfragen', Apps::PAKETE['komplett'][2], true), 'Anfragen ist eine App im Komplettes Paket');
+$einkaufMenue = array_column(menueGruppen(['paket' => 'komplett', 'fibu_modus' => 'euer']), 3, 0);
+pruefe(array_column(array_slice($einkaufMenue['finanzen'], 3), 0) === ['Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Verträge', 'Ausgaben'], 'Menügruppe Einkauf: Lieferanten, Anfragen');
 
 [$org, $user] = testOrg($pdo, 'anf-a', 'euer');
 [$fremd] = testOrg($pdo, 'anf-b', 'euer');

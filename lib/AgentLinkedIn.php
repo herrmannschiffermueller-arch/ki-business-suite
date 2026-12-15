@@ -33,7 +33,7 @@ final class AgentLinkedIn
     /** Bildablage des Benutzers (nur wo Bild und Video verfügbar sind), sonst null. */
     private function medien(): ?AgentMedien
     {
-        return AgentBausteine::eigeneOrg($this->org) ? new AgentMedien($this->pdo, $this->org, $this->benutzerId, new VeniceMedien('')) : null;
+        return isset(KiModelle::zugaenge((int)$this->org['id'], $this->pdo)['venice']) ? new AgentMedien($this->pdo, $this->org, $this->benutzerId, new VeniceMedien('')) : null;
     }
 
     public function definitionen(): array

@@ -7,19 +7,10 @@ $ben = new Benutzer($pdo, $org);
 $drei = ['finanzcontrolling', 'vertriebscontrolling', 'projektcontrolling'];
 
 // ---------- Paket ----------
-pruefe(Apps::PAKETE['controlling'][2] === $drei && array_keys(Apps::PAKETE) === ['finanzen', 'vertrieb', 'arbeit', 'controlling', 'wissen', 'verein'], 'Paket Controlling mit drei Bereichen');
-erwarteFehler(fn() => Apps::auswahlPruefen(['controlling']), 'Finanzen', 'Controlling nur zusammen mit Finanzen');
-erwarteFehler(fn() => Apps::auswahlPruefen(['vertrieb', 'controlling']), 'Finanzen', 'Auch nicht nur mit Vertrieb');
-pruefe(Apps::auswahlPruefen(['controlling', 'finanzen'])[0] === ['finanzen', 'controlling'], 'Mit Finanzen buchbar');
-pruefe(Apps::auswahlPruefen(['verein'], ['finanzcontrolling', 'projektcontrolling', 'vertriebscontrolling'])[1] === ['finanzcontrolling', 'projektcontrolling'], 'Vereine: Finanz- und Projektcontrolling als Zusatz');
-pruefe(isset(Apps::preisPositionen()['paket_controlling'], Apps::preisPositionen()['finanzcontrolling'], Apps::preisPositionen()['projektcontrolling']), 'Preise für Paket und Zusätze');
-
-$an = fn(array $pakete, array $zusatz = []) => array_values(array_intersect($drei, Apps::freigeschaltet(['paket' => implode(',', $pakete), 'apps_aus' => Apps::wertAusAngehakt(Apps::appsDerPakete($pakete, $zusatz))])));
-pruefe($an(['finanzen', 'controlling']) === ['finanzcontrolling'], 'Nur Finanzen + Controlling: nur Finanzcontrolling');
-pruefe($an(['finanzen', 'vertrieb', 'controlling']) === ['finanzcontrolling', 'vertriebscontrolling'], 'Mit Vertrieb zusätzlich Vertriebscontrolling');
-pruefe($an(['finanzen', 'vertrieb', 'arbeit', 'controlling']) === $drei, 'Alle drei mit allen Paketen');
-pruefe($an(['finanzen', 'vertrieb', 'arbeit']) === [], 'Ohne Paket Controlling keiner');
-pruefe($an(['verein']) === [] && $an(['verein'], ['finanzcontrolling', 'projektcontrolling']) === ['finanzcontrolling', 'projektcontrolling'], 'Verein nur mit Zusatz');
+pruefe(array_intersect($drei, Apps::PAKETE['komplett'][2]) === $drei, 'Komplettes Paket mit drei Controlling-Bereichen');
+$an = fn(string $paket) => array_values(array_intersect($drei, Apps::freigeschaltet(['paket' => $paket, 'apps_aus' => Apps::wertAusAngehakt(Apps::appsDerPakete([$paket]))])));
+pruefe($an('komplett') === $drei, 'Komplettes Paket: alle drei');
+pruefe($an('verein') === ['finanzcontrolling', 'projektcontrolling'], 'Vereinsverwaltung: Finanz- und Projektcontrolling');
 $test = ['paket' => null, 'apps_aus' => '', 'testzeitraum' => 1, 'freigegeben_am' => date('Y-m-d H:i:s')];
 pruefe(array_values(array_intersect($drei, Apps::freigeschaltet($test))) === $drei, 'Im Testzeitraum alle drei');
 
@@ -91,4 +82,4 @@ pruefe(!Apps::an($ohneFreigabe, 'vertriebscontrolling'), 'Mitglied ohne Freigabe
 pruefe(Apps::an(Apps::mitBenutzer($orgs->nachId($org), $ben->nachId($admin)), 'vertriebscontrolling'), 'Administrator: Simulation erreichbar');
 $ben->aendern($mid, $angaben(['crm', 'rechnungen', 'vertriebscontrolling']), $orgApps);
 pruefe(Apps::an(Apps::mitBenutzer($orgs->nachId($org), $ben->nachId($mid)), 'vertriebscontrolling'), 'Freigegebenes Mitglied: Simulation erreichbar');
-pruefe(!in_array('vertriebscontrolling', Apps::freigeschaltet(['paket' => 'finanzen', 'apps_aus' => 'crm,vertriebscontrolling'] + $orgs->nachId($org)), true), 'Organisation ohne CRM: Simulation nicht erreichbar');
+pruefe(!in_array('vertriebscontrolling', Apps::freigeschaltet(['paket' => null, 'apps_aus' => 'crm,vertriebscontrolling'] + $orgs->nachId($org)), true), 'Organisation ohne CRM: Simulation nicht erreichbar');

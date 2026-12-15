@@ -20,7 +20,7 @@ $p = new BenutzerPostfach($pdo, $org);
 $server = ['domain' => 'Firma.test', 'imap_host' => '93.184.215.14', 'smtp_host' => '93.184.215.14', 'smtp_port' => '587', 'sicherheit' => 'tls'];
 
 pruefe($p->server() === null && $p->konto($a) === null && $p->adresse($a) === '', 'Ohne Servereinstellungen nichts');
-AgentBausteine::setzen($pdo, $org, ['mail']);
+testSchalter($pdo, $org, ['mail']);
 foreach ([['imap_host' => '127.0.0.1'], ['smtp_host' => '10.0.0.5']] as $falsch) {
     erwarteFehler(fn() => $p->serverSpeichern($falsch + $server), 'Interne', 'Interne Adresse: ' . implode(' ', $falsch));
 }
@@ -107,9 +107,9 @@ pruefe($k['adresse'] === 'juergen.schaefermueller@firma.test' && $k['benutzer'] 
 $pdo->prepare('UPDATE kbs_benutzer SET name = ? WHERE id = ?')->execute([Tresor::zu($org, 'Jürgen Neu'), $a]);
 pruefe($p->adresse($a) === 'juergen.schaefermueller@firma.test', 'Adresse bleibt nach Namensänderung');
 pruefe($p->konto($b) === null, 'Mitglied ohne Passwort hat kein Konto');
-AgentBausteine::setzen($pdo, $org, []);
+testSchalter($pdo, $org, []);
 pruefe($p->konto($a) !== null && AgentBausteine::postfaecher((new Organisationen($pdo))->nachId($org), $a, $pdo) === [], 'Ohne Baustein für „Kommunikation“ nutzbar, nicht für den Assistenten');
-AgentBausteine::setzen($pdo, $org, ['mail']);
+testSchalter($pdo, $org, ['mail']);
 
 $sql = (new OrgExport($pdo, $org))->sql('kbs_mail_zugaenge')['inhalt'];
 pruefe(!str_contains($sql, 'Post-Geheim-77') && !str_contains($sql, $roh), 'Kein Passwort im Export');
@@ -136,7 +136,7 @@ $angaben = fn(array $neu = []): array => $neu + ['name' => 'Jürgen Neu', 'email
 $apps = Apps::freigeschaltet((new Organisationen($pdo))->nachId($org));
 $da();
 $benutzer->aendern($a, $angaben(['name' => 'Jürgen Anders', 'apps' => $apps]), $apps);
-$benutzer->aendern($a, $angaben(['email' => 'BP-Jürgen@privat.test']), $apps);
+$benutzer->aendern($a, $angaben(['email' => 'BP-Juergen@privat.test']), $apps);
 $benutzer->setzeRolleUndStatus($a, 'admin', true);
 $benutzer->setzeRolleUndStatus($a, 'mitglied', true);
 $p->adresseSetzen($a, 'juergen.schaefermueller@firma.test');

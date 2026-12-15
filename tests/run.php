@@ -50,6 +50,12 @@ function erwarteFehler(callable $f, string $teiltext, string $text): void
     }
 }
 
+/** Schalter der Organisation (websuche, mail) für Tests direkt setzen. */
+function testSchalter(PDO $pdo, int $orgId, array $an): void
+{
+    $pdo->prepare('UPDATE kbs_organisationen SET agent_bausteine = ? WHERE id = ?')->execute([implode(',', $an), $orgId]);
+}
+
 /** Organisations-ID der Organisation eines Benutzers (für Anmeldungen in Tests). */
 function kennungVon(string $benutzername): string
 {

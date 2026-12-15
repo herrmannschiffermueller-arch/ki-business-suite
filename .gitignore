@@ -8,6 +8,7 @@ daten/fehler.log
 daten/schema-stand-*.txt
 daten/test-zugang.txt
 daten/profilbilder/
+daten/kontaktfotos/
 # Piper-Stimme für den KI-Assistenten (rund 93 MB, npm run stimme legt sie an; wird mit hochgeladen)
 assets/stimme/*
 !assets/stimme/LIZENZEN.txt

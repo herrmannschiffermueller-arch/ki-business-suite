@@ -57,6 +57,7 @@ final class Archiv
     public const BEZUG_TYPEN = [
         'euer_buchung' => 'Buchung (EÜR)',
         'dp_buchung' => 'Buchung (Doppik)',
+        'dauerbuchung' => 'Dauerbuchung',
         'rechnung' => 'Rechnung',
         'eingangsrechnung' => 'Eingangsrechnung',
         'chance' => 'Verkaufschance',
@@ -447,6 +448,7 @@ final class Archiv
         $tabelle = match ($bezugTyp) {
             'euer_buchung' => 'kbs_euer_buchungen',
             'dp_buchung' => 'kbs_dp_buchungen',
+            'dauerbuchung' => 'kbs_dauerbuchungen',
             'rechnung' => 'kbs_rechnungen',
             'eingangsrechnung' => 'kbs_einkauf_eingangsrechnungen',
             'chance' => 'kbs_crm_chancen',

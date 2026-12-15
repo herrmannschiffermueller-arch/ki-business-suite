@@ -4,7 +4,9 @@ declare(strict_types=1);
 /**
  * Zusätzliche Fähigkeiten des KI-Assistenten („Bausteine“) und die persönlichen Zugänge dazu.
  *
- * - Der Plattform-Administrator schaltet Bausteine je Organisation frei (kbs_organisationen.agent_bausteine).
+ * - Alle Bausteine stehen jeder Organisation zur Verfügung; nutzbar werden sie, sobald ein Administrator der Organisation
+ *   sie einmal einrichtet: Zugänge bzw. App hinterlegen oder – bei Websuche und Firmenpostfächern – einschalten (SCHALTER,
+ *   gespeichert in kbs_organisationen.agent_bausteine).
  * - Persönliche Zugänge (Postfächer, Google, ElevenLabs) gehören genau einem Administrator der Organisation (kbs_agent_persoenlich):
  *   Nur er nutzt und sieht sie. Wer sie zuerst speichert, wird Besitzer. Übernimmt ein anderer Administrator,
  *   werden die gespeicherten Zugänge gelöscht; mit dem Besitzer verschwinden sie ebenfalls.
@@ -23,7 +25,6 @@ final class AgentBausteine
         'zoom' => ['Zoom', 'Meetings, Aufzeichnungen und Transkripte lesen; Meetings anlegen, ändern und absagen nur nach Freigabe. Mit eigener Zoom-App der Organisation, jeder Benutzer verbindet sein Konto.'],
         'microsoft' => ['Microsoft 365', 'Teams, Outlook-Mail, Outlook-Kalender und OneDrive lesen; senden, anlegen, ändern und löschen nur nach Freigabe. Mit eigener Entra-App der Organisation, jeder Benutzer verbindet sein Konto.'],
         'linkedin' => ['LinkedIn', 'Beiträge im eigenen LinkedIn-Profil veröffentlichen (Text, optional ein Bild), nur nach Freigabe. Mit eigener LinkedIn-App der Organisation, jeder Benutzer verbindet sein Konto.'],
-        'facebook' => ['Facebook', 'Beiträge und Kommentare der eigenen Facebook-Seiten lesen; als Seite posten und antworten nur nach Freigabe. Mit eigener Meta-App der Organisation, jeder Benutzer verbindet sein Konto.'],
     ];
 
     /**
@@ -31,6 +32,18 @@ final class AgentBausteine
      * Konnektoren mit eigener Verbindung (Konnektor::DIENSTE) verbindet jeder Benutzer sein Konto.
      */
     public const PERSOENLICH = ['mail', 'google', 'elevenlabs'];
+
+    /**
+     * Was ein Administrator der Organisation nur einschaltet, weil es nichts zu hinterlegen gibt. Kennung => [Name, was
+     * dabei an wen geht]. „mail“ betrifft die Firmenpostfächer der Benutzer; die persönlichen Zugänge des Besitzers (Gmail,
+     * Postfach der Organisation) sind mit dem Hinterlegen eingerichtet.
+     *
+     * @var array<string, array{0:string,1:string}>
+     */
+    public const SCHALTER = [
+        'websuche' => ['Websuche', 'Alle Benutzer können im KI-Assistenten im Internet suchen und öffentliche Webseiten lesen lassen. Suchbegriffe gehen an DuckDuckGo, aufgerufene Seiten sehen die Adresse dieses Servers.'],
+        'mail' => ['Firmenpostfächer im KI-Assistenten', 'Der Assistent darf für jeden Benutzer in dessen eigenem Firmenpostfach suchen und lesen; senden und in den Papierkorb legen nur nach Freigabe. Gelesene Mails gehen an das KI-Modell eurer Organisation. Die App „E-Mail“ funktioniert auch ohne diesen Schalter.'],
+    ];
 
     public const IMAP_PORT = 993;
 
@@ -40,23 +53,24 @@ final class AgentBausteine
         return (string)($org['kennung'] ?? '') === KBS_EIGENE_ORG;
     }
 
-    /** @return list<string> freigeschaltete Bausteine der Organisation */
-    public static function aktiv(array $org): array
+    /** Hat ein Administrator der Organisation diesen Schalter eingeschaltet? */
+    public static function eingeschaltet(array $org, string $schalter): bool
     {
-        $an = explode(',', (string)($org['agent_bausteine'] ?? ''));
-        return array_values(array_filter(array_keys(self::LISTE), static fn(string $b): bool => in_array($b, $an, true)));
+        return in_array($schalter, explode(',', (string)($org['agent_bausteine'] ?? '')), true);
     }
 
-    /** Freischaltung durch den Plattform-Administrator. */
-    public static function setzen(PDO $pdo, int $orgId, array $bausteine): void
+    /** Setzt die Schalter der Organisation: eingeschaltet sind genau die genannten (nur ein Administrator). */
+    public static function schalten(PDO $pdo, int $orgId, int $benutzerId, array $an): void
     {
-        $bausteine = array_values(array_unique(array_map('strval', $bausteine)));
-        foreach ($bausteine as $b) {
-            if (!isset(self::LISTE[$b])) {
-                throw new EingabeFehler('Unbekannter Baustein „' . $b . '“.');
+        self::adminPflicht($pdo, $orgId, $benutzerId, 'Nur ein Administrator der Organisation kann das ein- und ausschalten.');
+        $an = array_map('strval', $an);
+        foreach ($an as $s) {
+            if (!isset(self::SCHALTER[$s])) {
+                throw new EingabeFehler('Unbekannter Schalter „' . $s . '“.');
             }
         }
-        $pdo->prepare('UPDATE kbs_organisationen SET agent_bausteine = ? WHERE id = ?')->execute([implode(',', $bausteine), $orgId]);
+        $pdo->prepare('UPDATE kbs_organisationen SET agent_bausteine = ? WHERE id = ?')
+            ->execute([implode(',', array_intersect(array_keys(self::SCHALTER), $an)), $orgId]);
     }
 
     private static function zeile(PDO $pdo, int $orgId): ?array
@@ -73,28 +87,23 @@ final class AgentBausteine
         return $z === null ? null : (int)$z['benutzer_id'];
     }
 
-    /** Darf dieser Benutzer den Baustein nutzen? Freigeschaltet und Besitzer der Zugänge; Postfächer auch mit eigenem Firmenpostfach. */
+    /** Darf dieser Benutzer den Baustein nutzen? Als Besitzer der Zugänge; Postfächer auch mit eigenem Firmenpostfach, wenn eingeschaltet. */
     public static function darf(array $org, int $benutzerId, string $baustein, ?PDO $pdo = null): bool
     {
-        if (!in_array($baustein, self::aktiv($org), true)) {
-            return false;
-        }
         return self::besitzer($org, $pdo) === $benutzerId
-            || ($baustein === 'mail' && (new BenutzerPostfach($pdo ?? Db::get(), (int)$org['id']))->konto($benutzerId) !== null);
+            || ($baustein === 'mail' && self::eingeschaltet($org, 'mail')
+                && (new BenutzerPostfach($pdo ?? Db::get(), (int)$org['id']))->konto($benutzerId) !== null);
     }
 
     /**
-     * Die Postfächer, die dieser Benutzer nutzen darf: 'eigen' (sein Firmenpostfach, zuerst) und – nur für den Besitzer
+     * Die Postfächer, die dieser Benutzer nutzen darf: 'eigen' (sein Firmenpostfach, zuerst; nur wenn eingeschaltet) und – nur für den Besitzer
      * der persönlichen Zugänge – die aus konten().
      *
      * @return array<string, array{adresse:string, benutzer:string, passwort:string, name:string, imapHost:string, imapPort:int, smtpHost:string, smtpPort:int, sicherheit:string}>
      */
     public static function postfaecher(array $org, int $benutzerId, ?PDO $pdo = null): array
     {
-        if (!in_array('mail', self::aktiv($org), true)) {
-            return [];
-        }
-        $eigen = (new BenutzerPostfach($pdo ?? Db::get(), (int)$org['id']))->konto($benutzerId);
+        $eigen = self::eingeschaltet($org, 'mail') ? (new BenutzerPostfach($pdo ?? Db::get(), (int)$org['id']))->konto($benutzerId) : null;
         return ($eigen !== null ? ['eigen' => $eigen] : []) + (self::besitzer($org, $pdo) === $benutzerId ? self::konten($org, $pdo) : []);
     }
 
@@ -106,11 +115,11 @@ final class AgentBausteine
         return is_array($daten) ? $daten : [];
     }
 
-    private static function adminPflicht(PDO $pdo, int $orgId, int $benutzerId): void
+    private static function adminPflicht(PDO $pdo, int $orgId, int $benutzerId, string $meldung = 'Nur ein Administrator der Organisation kann persönliche Zugänge einrichten.'): void
     {
         $b = (new Benutzer($pdo, $orgId))->nachId($benutzerId);
         if (($b['rolle'] ?? '') !== 'admin') {
-            throw new EingabeFehler('Nur ein Administrator der Organisation kann persönliche Zugänge einrichten.');
+            throw new EingabeFehler($meldung);
         }
     }
 
@@ -146,7 +155,7 @@ final class AgentBausteine
      */
     public static function mailSpeichern(PDO $pdo, int $orgId, int $benutzerId, array $d): void
     {
-        $daten = self::schreibrecht($pdo, $orgId, $benutzerId, 'mail');
+        $daten = self::schreibrecht($pdo, $orgId, $benutzerId);
 
         if (array_key_exists('gmail_adresse', $d)) {
             $adresse = mb_strtolower(trim((string)$d['gmail_adresse']));
@@ -201,7 +210,7 @@ final class AgentBausteine
      */
     public static function googleSpeichern(PDO $pdo, int $orgId, int $benutzerId, array $d): void
     {
-        $daten = self::schreibrecht($pdo, $orgId, $benutzerId, 'google');
+        $daten = self::schreibrecht($pdo, $orgId, $benutzerId);
         $alt = $daten['google'] ?? [];
         $id = trim((string)($d['google_client_id'] ?? ''));
         if (!preg_match('/^[A-Za-z0-9._-]{3,150}\.apps\.googleusercontent\.com$/', $id)) {
@@ -221,7 +230,7 @@ final class AgentBausteine
     /** Speichert den Erneuerungs-Token nach der Anmeldung bei Google. */
     public static function googleVerbinden(PDO $pdo, int $orgId, int $benutzerId, string $refreshToken): void
     {
-        $daten = self::schreibrecht($pdo, $orgId, $benutzerId, 'google');
+        $daten = self::schreibrecht($pdo, $orgId, $benutzerId);
         if (!isset($daten['google'])) {
             throw new EingabeFehler('Bitte zuerst Client-ID und Clientschlüssel speichern.');
         }
@@ -244,7 +253,7 @@ final class AgentBausteine
     /** Gibt genau eine Google-App frei oder sperrt sie; die übrigen bleiben, wie sie sind (nur der Besitzer). */
     public static function googleFreigeben(PDO $pdo, int $orgId, int $benutzerId, string $app, bool $an): void
     {
-        $daten = self::schreibrecht($pdo, $orgId, $benutzerId, 'google');
+        $daten = self::schreibrecht($pdo, $orgId, $benutzerId);
         if (!isset(GoogleApi::FREIGABEN[$app]) || !isset($daten['google'])) {
             throw new EingabeFehler('Bitte zuerst den Google-Zugang speichern.');
         }
@@ -262,7 +271,7 @@ final class AgentBausteine
     /** Speichert den ElevenLabs-Zugang: elevenlabs_schluessel (leer = den gespeicherten behalten). */
     public static function stimmeSpeichern(PDO $pdo, int $orgId, int $benutzerId, array $d): void
     {
-        $daten = self::schreibrecht($pdo, $orgId, $benutzerId, 'elevenlabs');
+        $daten = self::schreibrecht($pdo, $orgId, $benutzerId);
         $schluessel = trim((string)($d['elevenlabs_schluessel'] ?? ''));
         $schluessel = $schluessel !== '' ? $schluessel : (string)($daten['elevenlabs']['schluessel'] ?? '');
         // Nur druckbare Zeichen ohne Leerraum: Der Schlüssel steht später in einem HTTP-Kopf.
@@ -316,13 +325,10 @@ final class AgentBausteine
         }
     }
 
-    /** Prüft Freischaltung, Rolle und Besitz und liefert die gespeicherten Angaben. */
-    private static function schreibrecht(PDO $pdo, int $orgId, int $benutzerId, string $baustein): array
+    /** Prüft Rolle und Besitz und liefert die gespeicherten Angaben. */
+    private static function schreibrecht(PDO $pdo, int $orgId, int $benutzerId): array
     {
         $org = self::organisation($pdo, $orgId);
-        if (!in_array($baustein, self::aktiv($org), true)) {
-            throw new EingabeFehler('Der Baustein „' . self::LISTE[$baustein][0] . '“ ist für eure Organisation nicht freigeschaltet.');
-        }
         self::adminPflicht($pdo, $orgId, $benutzerId);
         $besitzer = self::besitzer($org, $pdo);
         if ($besitzer !== null && $besitzer !== $benutzerId) {

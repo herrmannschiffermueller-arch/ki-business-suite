@@ -37,14 +37,35 @@ $p4 = implode(' ', $agbP['§ 4 Kostenloser Testzeitraum']);
 pruefe(str_contains($p4, 'ohne weitere Frist löschen') && str_contains($p4, 'über die Exportfunktion'), 'AGB § 4: Export selbst, Löschung ohne Frist');
 pruefe(str_contains(implode(' ', $agbP['§ 12 Daten des Kunden, Export und Löschung']), '§ 4 Abs. 2'), 'AGB § 12 verweist auf die Ausnahme');
 pruefe(str_contains(implode(' ', Avv::abschnitte()['§ 10 Rückgabe und Löschung']), 'ohne weitere Frist löschen'), 'AVV § 10 nennt die Ausnahme');
-pruefe(Agb::STAND === '12. Dezember 2026' && Avv::STAND === 'Dezember 2026', 'Stand der Vertragstexte angehoben');
+pruefe(Agb::STAND === '14. Dezember 2026' && Avv::STAND === '14. Dezember 2026', 'Stand der Vertragstexte angehoben');
+
+// Verbundene Dienste und Websuche: eigener Zugang des Kunden bzw. Übermittlung auf Weisung, keine Unterauftragsverarbeiter
+$p5 = implode(' ', Avv::abschnitte()['§ 5 Unterauftragsverarbeiter']);
+foreach (['Google', 'Microsoft 365', 'Slack', 'Zoom', 'LinkedIn', 'ElevenLabs', 'DuckDuckGo'] as $dienst) {
+    pruefe(str_contains($p5, $dienst) && str_contains(implode(' ', $agbP['§ 7 KI-Funktionen und Fachinhalte']), $dienst), "AVV § 5 und AGB § 7 nennen $dienst");
+}
+pruefe(!str_contains($anlage3, 'DuckDuckGo') && !str_contains($anlage3, 'Slack'), 'Verbundene Dienste stehen nicht als Unterauftragsverarbeiter in Anlage 3');
+pruefe(str_contains(implode(' ', Avv::abschnitte()['§ 6 Ort der Verarbeitung und Drittländer']), '§ 5 Abs. 5 bis 7'), 'AVV § 6 nimmt die Übermittlungen an diese Dienste und eigene KI-Zugänge aus');
+
+// Übrige Apps: AVV Anlage 1, besondere Kategorien eng zugelassen, KI-Funktionen außerhalb des Assistenten, Pakete in AGB § 2
+$anlage1 = implode(' ', Avv::abschnitte()['Anlage 1 – Gegenstand, Zweck, Daten und Betroffene']);
+foreach (['Personaldaten', 'Mitgliederdaten', 'Fahrtenbuchdaten', 'Marketingdaten', 'Einkaufsdaten', 'Wissensdatenbank'] as $art) {
+    pruefe(str_contains($anlage1, $art), "AVV Anlage 1 nennt $art");
+}
+$p8avv = implode(' ', Avv::abschnitte()['§ 8 Pflichten des Verantwortlichen']);
+pruefe(str_contains($p8avv, 'ohne Angabe einer Diagnose') && str_contains($p8avv, 'Art. 10') && str_contains($p8avv, 'KI-Modell'), 'AVV § 8: Art. 9 nur eng in Personal, nicht an KI');
+pruefe(str_contains(implode(' ', Avv::abschnitte()['§ 2 Verantwortlichkeit und Weisungen']), 'Eingangsrechnungen'), 'AVV § 2: Weisung für alle KI-Funktionen');
+$p2 = implode(' ', $agbP['§ 2 Vertragsgegenstand']);
+foreach (Apps::PAKETE as [$paket]) {
+    pruefe(str_contains($p2, $paket), "AGB § 2 nennt das Paket $paket");
+}
 
 // Plattform-Abrechnung: erste Rechnung, Jahresrabatt, Nachberechnung, Wechsel und Gutschrift
 $p8 = implode(' ', $agbP['§ 8 Preise und Zahlung']);
 pruefe(str_contains($p8, AbrechnungPlan::RABATT_PROZENT . ' %') && str_contains($p8, 'am 1.') && !str_contains($p8, 'Registrierungsmail'),
     'AGB § 8: Jahresrabatt, Rechnung am 1., nicht mehr mit der Registrierungsmail');
-pruefe(str_contains($p8, 'vollen Monate') && str_contains($p8, 'Vereinsverwaltung') && str_contains($p8, 'Laufzeit von zwölf Monaten'),
-    'AGB § 8: anteilige Nachberechnung, Wechsel zur Vereinsverwaltung und der Zahlungsweise');
+pruefe(str_contains($p8, 'Vereinsverwaltung') === false && str_contains($p8, 'Laufzeit von zwölf Monaten') && !str_contains($p8, 'Zusatzrechnung'),
+    'AGB § 8: Wechsel der Zahlungsweise, keine Nachbuchungen');
 $p10 = implode(' ', $agbP['§ 10 Laufzeit und Kündigung']);
 pruefe(str_contains($p10, 'Beginn der jährlichen Zahlung') && str_contains($p10, 'Gutschrift'), 'AGB § 10: Laufzeit ab Beginn der jährlichen Zahlung, Gutschrift');
 pruefe(str_contains(SuiteHilfe::THEMEN['Abrechnung'][1] ?? '', AbrechnungPlan::RABATT_PROZENT . ' %')

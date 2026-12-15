@@ -31,7 +31,7 @@ final class AgentAnhaenge
     public static function fuer(array $org, int $benutzerId, PDO $pdo): self
     {
         if (Agent::lokal($org) || !AgentBausteine::darf($org, $benutzerId, 'mail', $pdo)) {
-            throw new EingabeFehler('Die Postfächer sind für diesen Benutzer nicht freigeschaltet.');
+            throw new EingabeFehler('Die Postfächer sind für diesen Benutzer nicht eingerichtet.');
         }
         return new self($org, $benutzerId, $pdo, AgentBausteine::postfaecher($org, $benutzerId, $pdo));
     }

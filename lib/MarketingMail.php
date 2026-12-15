@@ -106,16 +106,18 @@ final class MarketingMail
 
     /**
      * Sendet eine Marketing-Mail an $empfaenger (Zeile aus kbs_mkt_empfaenger: email, name, token).
-     * $text ist reiner Text (Absätze durch Leerzeile); Gruß, Signatur und Abmeldehinweis hängt die Mail selbst an.
+     * $text ist reiner Text (Absätze durch Leerzeile); Gruß, Signatur ($benutzerId: wessen) und Abmeldehinweis hängt
+     * die Mail selbst an (GeschaeftsMail).
      */
-    public static function senden(array $konfig, array $org, string $absenderName, array $empfaenger, string $betreff, string $text, bool $tracking): void
+    public static function senden(array $konfig, array $org, string $absenderName, array $empfaenger, string $betreff, string $text, bool $tracking, int $benutzerId = 0): void
     {
         $abmelden = absoluteUrl('mkt-abmelden.php', ['t' => $empfaenger['token']]);
         $pixel = $tracking ? absoluteUrl('mkt-pixel.php', ['t' => $empfaenger['token']]) : null;
+        $eigen = self::eigenesKonto($org, $benutzerId);
+        $design = GeschaeftsMail::bauen($org, $benutzerId, $absenderName, $betreff, $text, Db::get(), $eigen['adresse'] ?? '', $abmelden, $pixel);
         $mail = [
             'an' => (string)$empfaenger['email'], 'an_name' => (string)$empfaenger['name'], 'betreff' => $betreff,
-            'text' => self::text($org, $absenderName, $text, $abmelden),
-            'html' => self::html($org, $absenderName, $betreff, $text, $abmelden, $pixel),
+            'text' => $design['text'], 'html' => $design['html'], 'bilder' => $design['bilder'],
             'kopf' => ['List-Unsubscribe' => '<' . $abmelden . '>', 'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click'],
         ];
         self::postfachSenden($konfig, $org, $mail);
@@ -242,46 +244,10 @@ final class MarketingMail
     }
 
     /** Testmail an eine Adresse (z. B. die eigene), um das Postfach zu prüfen. */
-    public static function testSenden(array $org, string $an, string $absenderName): void
+    public static function testSenden(array $org, string $an, string $absenderName, int $benutzerId = 0): void
     {
         self::senden(self::konfig($org), $org, $absenderName, ['email' => $an, 'name' => $absenderName, 'token' => str_repeat('0', 32)],
-            'Testnachricht aus der KI Business Suite (Marketing)', "Hallo,\n\ndiese Testnachricht zeigt, dass das Postfach für Marketing-Mails funktioniert.", false);
-    }
-
-    private static function signatur(array $org, string $absenderName): array
-    {
-        return array_values(array_filter([
-            $absenderName, (string)$org['name'],
-            trim($org['strasse'] . ', ' . trim($org['plz'] . ' ' . $org['ort']), ', '),
-            trim(implode(' · ', array_filter([$org['telefon'] ? 'Tel. ' . $org['telefon'] : '', $org['website']]))),
-        ], fn($z) => trim((string)$z) !== ''));
-    }
-
-    /** Textfassung; ohne $abmelden (Geschäftsschreiben wie Rechnungen) fehlt der Abmeldehinweis. */
-    public static function text(array $org, string $absenderName, string $text, ?string $abmelden): string
-    {
-        return trim($text) . "\n\nMit freundlichen Grüßen\n" . implode("\n", self::signatur($org, $absenderName))
-            . ($abmelden !== null ? "\n\n--\nSie erhalten diese E-Mail von " . $org['name'] . ". Keine weiteren E-Mails erhalten: " . $abmelden : '');
-    }
-
-    public static function html(array $org, string $absenderName, string $betreff, string $text, ?string $abmelden, ?string $pixel): string
-    {
-        $farbe = Themen::werte((string)($org['thema'] ?? 'hanse'), $org['thema_primaer'] ?? null, $org['thema_akzent'] ?? null)['primaer'];
-        $absaetze = '';
-        foreach (preg_split('/\n{2,}/', trim($text)) as $a) {
-            $absaetze .= '<p style="margin:0 0 14px">' . nl2br(htmlspecialchars($a, ENT_QUOTES)) . '</p>';
-        }
-        $sig = self::signatur($org, $absenderName);
-        $sigHtml = implode('<br>', array_map(fn($z, $i) => $i < 2 ? '<strong>' . htmlspecialchars($z) . '</strong>' : htmlspecialchars($z), $sig, array_keys($sig)));
-        return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' . htmlspecialchars($betreff) . '</title></head>'
-            . '<body style="margin:0;padding:0;background:#f4f5f7"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f4f5f7"><tr><td align="center" style="padding:24px 12px">'
-            . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:8px;border-top:4px solid ' . $farbe . '">'
-            . '<tr><td style="padding:28px 32px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2430">' . $absaetze
-            . '<p style="margin:22px 0 4px">Mit freundlichen Grüßen</p><p style="margin:0;color:#1f2430">' . $sigHtml . '</p></td></tr></table>'
-            . ($abmelden !== null ? '<p style="max-width:600px;margin:14px auto 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.5;color:#7a808c">Sie erhalten diese E-Mail von '
-            . htmlspecialchars((string)$org['name']) . '. <a href="' . htmlspecialchars($abmelden) . '" style="color:#7a808c">Keine weiteren E-Mails erhalten (abmelden)</a></p>' : '')
-            . ($pixel !== null ? '<img src="' . htmlspecialchars($pixel) . '" width="1" height="1" alt="" style="display:block;border:0">' : '')
-            . '</td></tr></table></body></html>';
+            'Testnachricht aus der KI Business Suite (Marketing)', "Hallo,\n\ndiese Testnachricht zeigt, dass das Postfach für Marketing-Mails funktioniert.", false, $benutzerId);
     }
 
     private static function phpMailerLaden(): void

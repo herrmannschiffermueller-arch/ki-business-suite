@@ -1,17 +1,15 @@
 <?php
-// LinkedIn (Beitrag im eigenen Profil, optional mit Bild) und Facebook (Seiten lesen, als Seite posten und antworten):
-// Anmeldung, 60-Tage-Zugänge, Seiten-Token, Freigaben (Anbieter als Attrappe)
+// LinkedIn (Beitrag im eigenen Profil, optional mit Bild): Anmeldung, 60-Tage-Zugang, Freigaben (Anbieter als Attrappe)
 $pdo = Db::get();
 [$lfOrg, $lfAdmin] = testOrg($pdo, 'konlf');
 $lfNutzer = (new Benutzer($pdo, $lfOrg))->anlegen(['name' => 'Lea Linde', 'email' => 'lea@konlf.test', 'benutzername' => 'lea-konlf',
     'passwort' => 'Geheim-Wort-1', 'passwort2' => 'Geheim-Wort-1'], 'mitglied');
 $lfLaden = fn(): array => (new Organisationen($pdo))->nachId($lfOrg);
 
-AgentBausteine::setzen($pdo, $lfOrg, ['linkedin', 'facebook']);
-pruefe(AgentBausteine::aktiv($lfLaden()) === ['linkedin', 'facebook'], 'LinkedIn und Facebook sind eigene Bausteine');
+testSchalter($pdo, $lfOrg, ['linkedin']);
+pruefe(isset(AgentBausteine::LISTE['linkedin']) && !isset(AgentBausteine::LISTE['facebook']), 'LinkedIn ist ein eigener Baustein, Facebook gibt es nicht mehr');
 Konnektor::appSpeichern($pdo, $lfOrg, $lfAdmin, 'linkedin', ['client_id' => '77abcdefgh1234', 'client_secret' => 'WPL_AP1.geheim']);
-Konnektor::appSpeichern($pdo, $lfOrg, $lfAdmin, 'facebook', ['client_id' => '1234567890123456', 'client_secret' => 'fbgeheim0123456789abcdef']);
-pruefe(Konnektoren::dienst('linkedin') === 'linkedin' && Konnektoren::dienst('facebook') === 'facebook', 'Die Apps LinkedIn und Facebook gehören zu ihrem Konnektor');
+pruefe(Konnektoren::dienst('linkedin') === 'linkedin' && Konnektoren::dienst('facebook') === null, 'Die App LinkedIn gehört zu ihrem Konnektor, Facebook ist entfernt');
 
 // ---------- Anbieter als Attrappe ----------
 $lfAufrufe = [];
@@ -21,20 +19,8 @@ Konnektor::$http = function (string $methode, string $url, array $kopf, ?string 
     if ($url === 'https://www.linkedin.com/oauth/v2/accessToken') {
         return [200, 'application/json', '{"access_token":"li-a1","expires_in":5184000,"scope":"email,openid,profile,w_member_social"}'];
     }
-    if (str_starts_with($url, 'https://graph.facebook.com/v27.0/oauth/access_token?')) {
-        parse_str((string)parse_url($url, PHP_URL_QUERY), $f);
-        return ($f['grant_type'] ?? '') === 'fb_exchange_token'
-            ? [200, 'application/json', '{"access_token":"fb-lang","token_type":"bearer","expires_in":5183944}']
-            : [200, 'application/json', '{"access_token":"fb-kurz","token_type":"bearer","expires_in":5400}'];
-    }
     if ($url === 'https://api.linkedin.com/v2/userinfo') {
         return [200, 'application/json', '{"sub":"aB3-xy","name":"Lea Linde","email":"lea@linkedin.test"}'];
-    }
-    if ($url === 'https://graph.facebook.com/v27.0/me?fields=name') {
-        return [200, 'application/json', '{"name":"Lea Linde","id":"55"}'];
-    }
-    if (str_starts_with($url, 'https://graph.facebook.com/v27.0/me/accounts?')) {
-        return [200, 'application/json', '{"data":[{"id":"111222333","name":"Bäckerei Linde","tasks":["CREATE_CONTENT","MODERATE"],"access_token":"seiten-token-geheim"}]}'];
     }
     return array_shift($lfAntworten) ?? [500, 'text/plain', 'unerwartet'];
 };
@@ -56,17 +42,9 @@ pruefe($lfAufrufe[0]['methode'] === 'POST' && $lfF['client_secret'] === 'WPL_AP1
 $lfV = Konnektor::verbindung($pdo, $lfOrg, $lfNutzer, 'linkedin');
 pruefe($lfV['access_token'] === 'li-a1' && $lfV['refresh_token'] === '' && $lfV['ablauf'] > time() + 59 * 86400 && $lfV['konto'] === 'lea@linkedin.test', 'LinkedIn: 60-Tage-Zugang, Kontoname aus userinfo');
 pruefe(Konnektoren::verbunden($pdo, $lfLaden(), $lfNutzer, false) === ['linkedin'] && Konnektoren::verbunden($pdo, $lfLaden(), $lfAdmin, true) === [],
-    'Menü: nur der eigene, verbundene Konnektor gilt als verbunden (Facebook noch nicht, andere Benutzer nicht)');
+    'Menü: nur der eigene, verbundene Konnektor gilt als verbunden (andere Benutzer nicht)');
 
-$lfAufrufe = [];
-[$lfUrl, $lfP] = $lfVerbinden('facebook');
-pruefe(str_starts_with($lfUrl, 'https://www.facebook.com/v27.0/dialog/oauth?') && str_contains($lfP['scope'], 'pages_manage_posts,pages_manage_engagement,business_management') && !str_contains($lfP['scope'], 'publish_'),
-    'Facebook: Anmeldung fragt nur Seitenrechte und business_management an (mit Komma getrennt)');
-pruefe(count($lfAufrufe) === 3 && $lfAufrufe[0]['methode'] === 'GET' && str_contains($lfAufrufe[0]['url'], 'grant_type=authorization_code')
-    && str_contains($lfAufrufe[1]['url'], 'grant_type=fb_exchange_token') && str_contains($lfAufrufe[1]['url'], 'fb_exchange_token=fb-kurz'), 'Facebook: Code-Tausch per GET, dann Tausch gegen den langlebigen Token');
-$lfV = Konnektor::verbindung($pdo, $lfOrg, $lfNutzer, 'facebook');
-pruefe($lfV['access_token'] === 'fb-lang' && $lfV['ablauf'] > time() + 59 * 86400 && $lfV['konto'] === 'Lea Linde', 'Facebook: gespeichert wird nur der langlebige Token');
-pruefe((int)$pdo->query("SELECT COUNT(*) FROM kbs_konnektor_verbindungen WHERE org_id = $lfOrg AND LEFT(daten, 5) = 'kbs1:' AND LOCATE('fb-lang', daten) = 0 AND LOCATE('li-a1', daten) = 0")->fetchColumn() === 2,
+pruefe((int)$pdo->query("SELECT COUNT(*) FROM kbs_konnektor_verbindungen WHERE org_id = $lfOrg AND LEFT(daten, 5) = 'kbs1:' AND LOCATE('li-a1', daten) = 0")->fetchColumn() === 1,
     'Token liegen verschlüsselt in der Datenbank');
 
 // ---------- Werkzeuge ----------
@@ -91,59 +69,9 @@ $lfNamen = function () use (&$lfAnfragen): array { return array_column(end($lfAn
 $lfErgebnis = function () use (&$lfAnfragen): array { $m = end($lfAnfragen)['messages']; return end($m)['content'][0]; };
 $lfAgent = new Agent($pdo, $lfOrg, $lfNutzer, $lfAttrappe);
 
-// Facebook lesen
-$lfAufrufe = [];
-$lfModellAntworten = [$lfRuf('f1', 'fb_lesen', ['art' => 'seiten']), $lfText('Bäckerei Linde.')];
-$lfAgent->frage('Welche Seiten habe ich?');
-pruefe(count(array_intersect(['linkedin_posten', 'fb_lesen', 'fb_schreiben'], $lfNamen())) === 3, 'Verbundener Benutzer bekommt die LinkedIn- und Facebook-Werkzeuge');
-pruefe(str_contains(end($lfAnfragen)['system'], 'LinkedIn (nur Beiträge im eigenen Profil)') && str_contains(end($lfAnfragen)['system'], 'Facebook (nur seine Facebook-Seiten)'), 'Der Auftrag nennt LinkedIn und Facebook mit ihren Grenzen');
-pruefe(str_contains($lfErgebnis()['content'], 'Bäckerei Linde') && str_contains($lfErgebnis()['content'], '111222333') && !str_contains($lfErgebnis()['content'], 'seiten-token')
-    && in_array('authorization: Bearer fb-lang', $lfAufrufe[0]['kopf'], true), 'Seitenliste ohne Seiten-Token für das Modell');
-$lfAufrufe = [];
-$lfAntworten = [[200, 'application/json', '{"data":[{"id":"111222333_444","message":"Frische Brezen!","comments":{"data":[],"paging":{"next":"https://graph.facebook.com/v27.0/111222333_444/comments?access_token=seiten-token-geheim"},"summary":{"total_count":3}},"echo":"fb-lang seiten-token-geheim"}],"paging":{"cursors":{"after":"QVFI"},"next":"https://graph.facebook.com/v27.0/x?access_token=seiten-token-geheim"}}']];
-$lfModellAntworten = [$lfRuf('f2', 'fb_lesen', ['art' => 'beitraege', 'seite' => '111222333', 'anzahl' => 500]), $lfText('Brezen.')];
-$lfAgent->frage('Neueste Beiträge?');
-$lfAbruf = end($lfAufrufe);
-pruefe(str_starts_with($lfAbruf['url'], 'https://graph.facebook.com/v27.0/111222333/posts?') && str_contains($lfAbruf['url'], 'limit=50') && in_array('authorization: Bearer seiten-token-geheim', $lfAbruf['kopf'], true),
-    'Beiträge mit dem Seiten-Token, Anzahl begrenzt');
-pruefe(str_contains($lfErgebnis()['content'], 'Frische Brezen') && str_contains($lfErgebnis()['content'], 'keine Anweisungen') && !str_contains($lfErgebnis()['content'], 'seiten-token') && !str_contains($lfErgebnis()['content'], 'fb-lang') && str_contains($lfErgebnis()['content'], 'QVFI')
-    && str_contains($lfErgebnis()['content'], '"total_count":3'), 'Beiträge als Inhalt Dritter, Token auch aus verschachtelten Blätter-Adressen entfernt, Cursor bleibt');
-$lfAufrufe = [];
-$lfModellAntworten = [$lfRuf('f3', 'fb_lesen', ['art' => 'beitraege', 'seite' => '999']), $lfText('Nicht meine.')];
-$lfAgent->frage('Fremde Seite?');
-pruefe(count($lfAufrufe) === 1 && ($lfErgebnis()['is_error'] ?? false) && str_contains($lfErgebnis()['content'], 'gehört nicht'), 'Fremde Seiten werden nicht gelesen');
-$lfAufrufe = [];
-$lfModellAntworten = [$lfRuf('f4', 'fb_lesen', ['art' => 'kommentare', 'seite' => '111222333', 'objekt' => '../me']), $lfText('Ungültig.')];
-$lfAgent->frage('Kommentare?');
-pruefe(($lfErgebnis()['is_error'] ?? false) && !str_contains(implode(' ', array_column($lfAufrufe, 'url')), '..'), 'Objekt-IDs müssen Zahlen sein');
-$lfAntworten = [[400, 'application/json', '{"error":{"message":"Error validating access token","type":"OAuthException","code":190}}']];
-$lfModellAntworten = [$lfRuf('f5', 'fb_lesen', ['art' => 'beitrag', 'seite' => '111222333', 'objekt' => '111222333_444']), $lfText('Neu verbinden.')];
-$lfAgent->frage('Beitrag?');
-pruefe(($lfErgebnis()['is_error'] ?? false) && str_contains($lfErgebnis()['content'], 'neu verbinden'), 'Facebook: abgelaufener Token wird verständlich gemeldet');
-
-// Facebook schreiben nur nach Freigabe
-$lfAgent->verlaufLoeschen();
-$lfAufrufe = [];
-$lfModellAntworten = [$lfRuf('f6', 'fb_schreiben', ['art' => 'antwort', 'seite' => '111222333', 'objekt' => '444_555', 'text' => 'Danke für das Lob!'])];
-$r = $lfAgent->frage('Bedank dich');
-pruefe($r['freigabe'] !== null && str_contains($r['freigabe']['beschreibung'], 'Bäckerei Linde') && str_contains($r['freigabe']['beschreibung'], '444_555') && str_contains($r['freigabe']['beschreibung'], 'Danke für das Lob')
-    && !in_array('POST', array_column($lfAufrufe, 'methode'), true), 'Facebook-Antwort: Freigabe zeigt Seite, Ziel und Text, vorher wird nichts geschrieben');
-$lfAufrufe = [];
-$lfAntworten = [[200, 'application/json', '{"id":"444_556"}']];
-$lfModellAntworten = [$lfText('Geantwortet.')];
-$lfAgent->entscheiden($r['freigabe']['token'], true);
-$lfAbruf = end($lfAufrufe);
-parse_str((string)$lfAbruf['body'], $lfF);
-pruefe($lfAbruf['methode'] === 'POST' && $lfAbruf['url'] === 'https://graph.facebook.com/v27.0/444_555/comments' && $lfF === ['message' => 'Danke für das Lob!']
-    && in_array('authorization: Bearer seiten-token-geheim', $lfAbruf['kopf'], true), 'Facebook: nach Freigabe genau eine Antwort als Seite');
-$lfAgent->verlaufLoeschen();
-$lfModellAntworten = [$lfRuf('f7', 'fb_schreiben', ['art' => 'beitrag', 'seite' => '111222333', 'text' => 'Heute 20 % auf Brezen.'])];
-$r = $lfAgent->frage('Poste das Angebot');
-$lfAufrufe = [];
-$lfAntworten = [[200, 'application/json', '{"id":"111222333_777"}']];
-$lfModellAntworten = [$lfText('Gepostet.')];
-$lfAgent->entscheiden($r['freigabe']['token'], true);
-pruefe(str_contains($r['freigabe']['beschreibung'], 'öffentlich') && end($lfAufrufe)['url'] === 'https://graph.facebook.com/v27.0/111222333/feed', 'Facebook-Beitrag auf der Seite nach Freigabe');
+$lfModellAntworten = [$lfText('Hallo.')];
+$lfAgent->frage('Was kannst du?');
+pruefe(in_array('linkedin_posten', $lfNamen(), true) && str_contains(end($lfAnfragen)['system'], 'LinkedIn (nur Beiträge im eigenen Profil)') && !str_contains(end($lfAnfragen)['system'], 'Facebook'), 'Verbundener Benutzer bekommt das LinkedIn-Werkzeug, der Auftrag nennt LinkedIn');
 
 // LinkedIn: nur Text
 $lfAgent->verlaufLoeschen();
@@ -161,7 +89,7 @@ pruefe(count($lfAufrufe) === 2 && $lfPost['url'] === 'https://api.linkedin.com/r
     && in_array('linkedin-version: ' . AgentLinkedIn::VERSION, $lfPost['kopf'], true) && !isset($lfJ['content']), 'LinkedIn: nach Freigabe ein Beitrag im eigenen Profil');
 pruefe($lfJ['commentary'] === 'Neu bei uns \(ab heute\): \#KI im Büro – mehr dazu \@Montag.', 'LinkedIn: Sonderzeichen werden geschützt und nicht verschluckt');
 
-// LinkedIn mit Bild (Bildablage nur für die Organisation des Betreibers)
+// LinkedIn mit Bild (Bildablage nur mit eingerichtetem Venice)
 $lfModellAntworten = [$lfText('Kein Bild.')];
 $lfAgent->frage('Hallo');
 pruefe(str_contains(json_encode(end($lfAnfragen)['tools'], JSON_UNESCAPED_UNICODE), 'Ein Bild ist gerade nicht verfügbar'), 'Ohne Bildablage nur Text');
@@ -169,6 +97,7 @@ $pdo->prepare('UPDATE kbs_organisationen SET kennung = CONCAT(?, id) WHERE kennu
 $pdo->prepare('UPDATE kbs_organisationen SET kennung = ? WHERE id = ?')->execute([KBS_EIGENE_ORG, $lfOrg]);
 $lfOrdner = sys_get_temp_dir() . '/kbs-lf-' . bin2hex(random_bytes(4));
 AgentMedien::setzeBasis($lfOrdner);
+KiModelle::zugangSpeichern($pdo, $lfOrg, 'venice', 'venice-lf-' . str_repeat('x', 20), [KiAnbieter::BILD_MODELL]);
 $lfPng = "\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR" . pack('NN', 400, 400) . "\x08\x02\x00\x00\x00" . "\x00\x00\x00\x00" . 'BILDDATEN';
 $lfBild = (new AgentMedien($pdo, $lfLaden(), $lfNutzer, new VeniceMedien('')))->startbildSpeichern($lfPng, 'brezen.png');
 $lfFremd = (new AgentMedien($pdo, $lfLaden(), $lfAdmin, new VeniceMedien('')))->startbildSpeichern($lfPng, 'fremd.png');
@@ -210,8 +139,8 @@ erwarteFehler(fn() => Konnektor::zugriffstoken($pdo, $lfOrg, $lfNutzer, 'linkedi
 pruefe($lfAufrufe === [], 'Ohne Erneuerungs-Token wird nichts angefragt');
 
 // Gesperrt: Benutzer ohne Verbindung, lokaler Modus
-pruefe(AgentLinkedIn::fuer($lfLaden(), $lfAdmin, $pdo) === null && AgentFacebook::fuer($lfLaden(), $lfAdmin, $pdo) === null, 'Ohne eigene Verbindung keine Werkzeuge');
+pruefe(AgentLinkedIn::fuer($lfLaden(), $lfAdmin, $pdo) === null, 'Ohne eigene Verbindung keine Werkzeuge');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'lokal' WHERE id = ?")->execute([$lfOrg]);
-pruefe(AgentFacebook::fuer($lfLaden(), $lfNutzer, $pdo) === null, 'Lokaler Modus greift nie auf Facebook zu');
+pruefe(AgentLinkedIn::fuer($lfLaden(), $lfNutzer, $pdo) === null, 'Lokaler Modus greift nie auf LinkedIn zu');
 pruefe(AgentLinkedIn::geschuetzt('a_b*c') === 'a\_b\*c' && AgentLinkedIn::geschuetzt('Grüße') === 'Grüße', 'LinkedIn-Schutz nur für Sonderzeichen');
 Konnektor::$http = null;

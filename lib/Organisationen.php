@@ -197,6 +197,26 @@ final class Organisationen
         $this->pdo->prepare("UPDATE kbs_organisationen SET $setze WHERE id = ?")->execute([...array_values($werte), $orgId]);
     }
 
+    /**
+     * Angaben für die Mail-Vorlage (GeschaeftsMail). Der Vertraulichkeitshinweis wird nur gespeichert, wenn er vom
+     * Standardtext abweicht (NULL = Standard, '' = bewusst keiner).
+     */
+    public function mailDesignSpeichern(int $orgId, array $d): void
+    {
+        $unterzeile = trim((string)preg_replace('/\s+/u', ' ', (string)($d['mail_unterzeile'] ?? '')));
+        if (mb_strlen($unterzeile) > 120) {
+            throw new EingabeFehler('Die Unterzeile darf höchstens 120 Zeichen haben.');
+        }
+        $hinweis = trim(str_replace("\r\n", "\n", (string)($d['mail_hinweis'] ?? '')));
+        if (mb_strlen($hinweis) > 4000) {
+            throw new EingabeFehler('Der Vertraulichkeitshinweis darf höchstens 4000 Zeichen haben.');
+        }
+        $datenschutz = GeschaeftsMail::linkPruefen((string)($d['datenschutz_url'] ?? ''), 'Datenschutz-Adresse');
+        $termin = GeschaeftsMail::linkPruefen((string)($d['termin_url'] ?? ''), 'Terminlink');
+        $this->pdo->prepare('UPDATE kbs_organisationen SET mail_unterzeile = ?, mail_hinweis = ?, datenschutz_url = ?, termin_url = ? WHERE id = ?')
+            ->execute([$unterzeile ?: null, $hinweis === GeschaeftsMail::HINWEIS_STANDARD ? null : $hinweis, $datenschutz ?: null, $termin ?: null, $orgId]);
+    }
+
     public function setzeLogo(int $orgId, ?string $datei): void
     {
         $this->pdo->prepare('UPDATE kbs_organisationen SET logo_datei = ? WHERE id = ?')->execute([$datei, $orgId]);

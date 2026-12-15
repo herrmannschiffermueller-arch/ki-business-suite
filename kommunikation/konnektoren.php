@@ -98,7 +98,6 @@ if (istPost()) {
 }
 
 $org = $ich['org'];
-$aktiv = AgentBausteine::aktiv($org);
 $istAdmin = $ich['benutzer']['rolle'] === 'admin';
 $besitzer = AgentBausteine::besitzer($org);
 $meine = $besitzer === $ich['benutzer_id'];
@@ -106,10 +105,7 @@ $meine = $besitzer === $ich['benutzer_id'];
 $daten = $meine && $istAdmin ? AgentBausteine::zugaenge($org) : [];
 
 /** Warum es hier kein Formular gibt (HTML), oder null, wenn dieser Benutzer den Zugang einrichten darf. */
-$gesperrt = static function (string $baustein) use ($aktiv, $istAdmin, $besitzer, $meine, $ich): ?string {
-    if (!in_array($baustein, $aktiv, true)) {
-        return 'Für eure Organisation noch nicht freigeschaltet. Fragt dazu den <a class="text-akzent-lesbar underline" href="' . e(url('support.php')) . '">Support</a>.';
-    }
+$gesperrt = static function () use ($istAdmin, $besitzer, $meine, $ich): ?string {
     if (!$istAdmin) {
         return 'Diesen Zugang richtet ein Administrator eurer Organisation für sich ein; nur er kann ihn nutzen.';
     }
@@ -124,17 +120,13 @@ $gesperrt = static function (string $baustein) use ($aktiv, $istAdmin, $besitzer
 $gmail = $daten['gmail'] ?? null;
 $g = $daten['google'] ?? null;
 $verbunden = ($g['refresh_token'] ?? '') !== '';
-$sperreGmail = $gesperrt('mail');
-$sperreGoogle = $gesperrt('google');
+$sperreGmail = $sperreGoogle = $gesperrt();
 
 $frei = $g !== null ? AgentBausteine::googleApps($org) : [];
 
 /** Statusmarke einer App für die Auswahlliste und den Kartenkopf (HTML). */
-$status = static function (string $kennung) use ($aktiv, $gmail, $g, $verbunden, $frei, $ich): string {
+$status = static function (string $kennung) use ($gmail, $g, $verbunden, $frei, $ich): string {
     $baustein = Konnektoren::APPS[$kennung]['baustein'];
-    if (!in_array($baustein, $aktiv, true)) {
-        return '<span class="badge">nicht freigeschaltet</span>';
-    }
     if (($dienst = Konnektoren::dienst($kennung)) !== null) {
         $kApp = Konnektor::app(db(), $ich['org_id'], $dienst);
         if ($kApp === null) {
@@ -228,8 +220,7 @@ require __DIR__ . '/../includes/kopf.php';
 
 <?php elseif (($dKey = Konnektoren::dienst($wahl)) !== null):
     $dName = Konnektor::name($dKey);
-    $dFrei = in_array($dKey, $aktiv, true);
-    $dApp = $dFrei ? Konnektor::app(db(), $ich['org_id'], $dKey) : null;
+    $dApp = Konnektor::app(db(), $ich['org_id'], $dKey);
     $dMeine = $dApp !== null ? Konnektor::verbindung(db(), $ich['org_id'], $ich['benutzer_id'], $dKey) : null;
     $dSeit = static fn(string $zeit): string => date('d.m.Y', (int)strtotime($zeit));
     $dTeil = Konnektor::teile($dKey)[$wahl] ?? null; // Microsoft 365: die gewählte App ist ein Teil der Verbindung
@@ -237,9 +228,7 @@ require __DIR__ . '/../includes/kopf.php';
 <section class="karte max-w-3xl">
   <div class="karte-kopf"><h2 class="karte-titel flex items-center gap-3"><?= Konnektoren::symbol($wahl, 'size-7') ?><span>Verbindung <span class="font-normal text-leise">(dein Konto<?= $dTeil !== null ? ', gilt für Teams, Outlook-Mail, Outlook-Kalender und OneDrive' : '' ?>)</span></span></h2><?= $status($wahl) ?></div>
   <div class="karte-inhalt space-y-4">
-    <?php if (!$dFrei): ?>
-      <p class="text-sm text-text">Für eure Organisation noch nicht freigeschaltet. Fragt dazu den <a class="text-akzent-lesbar underline" href="<?= e(url('support.php')) ?>">Support</a>.</p>
-    <?php elseif ($dApp === null): ?>
+    <?php if ($dApp === null): ?>
       <p class="max-w-[65ch] text-sm text-text"><?= $istAdmin ? 'Bitte zuerst unten die App eurer Organisation bei ' . e($dName) . ' hinterlegen. Danach kann sich jeder Benutzer mit seinem eigenen Konto verbinden.' : 'Ein Administrator eurer Organisation muss zuerst die App bei ' . e($dName) . ' hinterlegen. Danach kannst du dich hier mit deinem eigenen Konto verbinden.' ?></p>
     <?php else: ?>
       <p class="max-w-[65ch] text-sm text-leise"><?= e(Konnektoren::APPS[$wahl]['text']) ?>. Der KI-Assistent arbeitet dabei mit deinem eigenen <?= e($dName) ?>-Konto und nur für dich: <?= $dKey === 'linkedin' ? 'Veröffentlicht wird nur' : 'Lesen läuft ohne Nachfrage, alles Weitere erst' ?> nach deiner Freigabe. Er nutzt <?= e($dName) ?> nur mit der Arbeitsweise „Mit KI-Modell“; gelesene Inhalte gehen dann an das gewählte KI-Modell.</p>
@@ -262,7 +251,7 @@ require __DIR__ . '/../includes/kopf.php';
         <form method="post" class="flex flex-wrap items-center justify-between gap-3"><?= csrfFeld() ?>
           <input type="hidden" name="dienst" value="<?= e($dKey) ?>"><input type="hidden" name="app" value="<?= e($wahl) ?>">
           <p class="text-sm text-text">Verbunden<?= (string)$dMeine['konto'] !== '' ? ' als <strong class="font-medium">' . e((string)$dMeine['konto']) . '</strong>' : '' ?>.<?php
-            // LinkedIn und Facebook erneuern nicht: Der Zugang gilt 60 Tage, danach „Neu verbinden“
+            // LinkedIn erneuert nicht: Der Zugang gilt 60 Tage, danach „Neu verbinden“
             $dBis = (string)($dMeine['refresh_token'] ?? '') === '' ? (int)($dMeine['ablauf'] ?? 0) : 0;
             if ($dBis > 0): ?> <span class="<?= $dBis < time() + 7 * 86400 ? 'font-medium text-rot' : 'text-leise' ?>"><?= $dBis < time() ? 'Abgelaufen – bitte neu verbinden.' : 'Gültig bis ' . date('d.m.Y', $dBis) . '.' ?></span><?php endif; ?></p>
           <div class="flex flex-wrap gap-2">
@@ -277,7 +266,7 @@ require __DIR__ . '/../includes/kopf.php';
   </div>
 </section>
 
-<?php if ($dFrei && $istAdmin): $dListe = Konnektor::verbindungen(db(), $ich['org_id'], $dKey); ?>
+<?php if ($istAdmin): $dListe = Konnektor::verbindungen(db(), $ich['org_id'], $dKey); ?>
 <section class="karte mt-6 max-w-3xl">
   <div class="karte-kopf"><h2 class="karte-titel">App der Organisation <span class="font-normal text-leise">(nur Administratoren)</span></h2><?= $dApp !== null ? '<span class="badge badge-plus">hinterlegt</span>' : '' ?></div>
   <form method="post" class="karte-inhalt space-y-4"><?= csrfFeld() ?>

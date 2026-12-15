@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Mailwerkzeuge des KI-Assistenten für den Besitzer der persönlichen Zugänge (AgentBausteine, Baustein „mail“), nur im Modus
  * „Mit KI-Modell“. Suchen und Lesen laufen sofort, Senden und Papierkorb erst nach Freigabe im Browser (Agent).
- * Mails der eigenen Organisation (KBS_EIGENE_ORG) gehen im HSC-SA-Design raus, alle anderen im Design der Suite.
+ * Gesendete Mails bekommen die Mail-Vorlage der Organisation (GeschaeftsMail).
  */
 final class AgentMail
 {
@@ -162,7 +162,7 @@ final class AgentMail
 
     private function mailText(string $text): string
     {
-        return HscMailDesign::ohneSchlussgruss($text, (new BenutzerPostfach($this->pdo, (int)$this->org['id']))->stil()['gruss']);
+        return GeschaeftsMail::ohneSchlussgruss($text, (new BenutzerPostfach($this->pdo, (int)$this->org['id']))->stil()['gruss']);
     }
 
     /** Vollständige Beschreibung für die Freigabe. Absender und Betreff vorhandener Mails stammen aus dem Postfach, nicht vom Modell. */
@@ -272,11 +272,6 @@ final class AgentMail
 
     private function design(array $konto, string $betreff, string $text): array
     {
-        // Das HSC-SA-Design trägt Name und Porträt fest: nur für den Besitzer der persönlichen Zugänge der Betreiber-Organisation.
-        if (AgentBausteine::eigeneOrg($this->org) && AgentBausteine::besitzer($this->org, $this->pdo) === $this->benutzerId) {
-            return ['html' => HscMailDesign::html($betreff, $text), 'text' => HscMailDesign::text($text), 'bilder' => HscMailDesign::bilder(),
-                'name' => $konto['name'] !== '' ? $konto['name'] : $this->benutzerName];
-        }
         return GeschaeftsMail::bauen($this->org, $this->benutzerId, $this->benutzerName, $betreff, $text, $this->pdo, (string)$konto['adresse'])
             + ['name' => $konto['name'] !== '' ? $konto['name'] : (string)$this->org['name']];
     }

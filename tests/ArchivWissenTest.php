@@ -11,17 +11,18 @@ pruefe(Archiv::aufbewahrenBis('wissensunterlage', null, new DateTimeImmutable('2
 pruefe(Archiv::aufbewahrenBis('buchungsbeleg', '2026-01-15', new DateTimeImmutable('2026-12-06')) === '2034-12-31', 'Bestehende Fristen unverändert');
 
 // ---------- Ablage ohne Archiv-App ----------
+$aus = fn(int $id, string $apps) => $pdo->prepare('UPDATE kbs_organisationen SET apps_aus = ? WHERE id = ?')->execute([$apps, $id]);
 [$org, $admin] = testOrg($pdo, 'arch-wiss');
-Apps::paketeSpeichern($pdo, $org, ['wissen']);
-pruefe(Archiv::fuerOrg($pdo, $org, $admin) === null, 'Nur Paket Wissen: die Archiv-App ist nicht freigeschaltet');
+$aus($org, 'archiv');
+pruefe(Archiv::fuerOrg($pdo, $org, $admin) === null, 'Ohne Archiv-App: nicht freigeschaltet');
 $a = Archiv::fuerWissen($pdo, $org, $admin);
 pruefe($a !== null, 'fuerWissen() liefert trotzdem das Archiv');
 [$ohne] = testOrg($pdo, 'arch-ohne');
-Apps::paketeSpeichern($pdo, $ohne, ['vertrieb']);
+$aus($ohne, 'archiv,wissen');
 pruefe(Archiv::fuerWissen($pdo, $ohne) === null, 'Ohne Archiv und ohne Wissen: kein Archiv');
 [$fin] = testOrg($pdo, 'arch-fin');
-Apps::paketeSpeichern($pdo, $fin, ['finanzen']);
-pruefe(Archiv::fuerWissen($pdo, $fin) !== null && Archiv::fuerOrg($pdo, $fin) !== null, 'Mit Paket Finanzen funktionieren beide');
+Apps::paketeSpeichern($pdo, $fin, ['komplett']);
+pruefe(Archiv::fuerWissen($pdo, $fin) !== null && Archiv::fuerOrg($pdo, $fin) !== null, 'Mit Komplettes Paket funktionieren beide');
 
 [$artikel] = [(function () use ($pdo, $org) {
     $pdo->prepare("INSERT INTO kbs_wissen_kategorien (org_id, `name`, sichtbarkeit, sortierung, angelegt_am) VALUES (?, 'x', 'alle', 0, NOW())")->execute([$org]);

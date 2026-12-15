@@ -36,6 +36,7 @@ if ($art === 'neu' && ($anfrageId = (int)($_GET['anfrage'] ?? 0)) > 0 && appAn('
 }
 $kiAn = Kommunikation::kiVerfuegbar($ich['org']);
 $mitKontakten = appAn('kontakte');
+$mitMailart = $art === 'neu' && appAn('rechnungen');
 
 $titel = Kommunikation::ARTEN[$art];
 $zusatzSkripte = ['js/kommunikation.js'];
@@ -57,6 +58,13 @@ require __DIR__ . '/../includes/kopf.php';
           <p class="text-sm" id="k-konto"><?= e($konto['name'] . ' <' . $konto['adresse'] . '>') ?></p>
         <?php endif; ?>
       </div>
+      <?php if ($mitMailart): ?>
+        <div>
+          <label class="label" for="k-mailart">Art der E-Mail</label>
+          <select class="select" id="k-mailart" name="mailart" aria-describedby="k-mailart-hilfe"><?= optionen(Kommunikation::MAILARTEN, 'geschaeft') ?></select>
+          <p class="hilfe" id="k-mailart-hilfe">Nach einer Rechnungsmail öffnet sich die neue Rechnung zum Bestätigen.</p>
+        </div>
+      <?php endif; ?>
       <?php foreach (['an' => 'An', 'cc' => 'Kopie (CC)'] as $feld => $name): ?>
         <div>
           <label class="label" for="k-<?= $feld ?>"><?= $name ?></label>

@@ -27,9 +27,9 @@ pruefe(Apps::testTageRest($o) === 0, 'Nach Ablauf 0 Tage');
 
 // Plattform-Administrator legt die Pakete fest: Testzeitraum endet
 Apps::testBeenden($pdo, $org);
-Apps::paketeSpeichern($pdo, $org, ['finanzen']);
+Apps::paketeSpeichern($pdo, $org, ['komplett']);
 $o = $orgs->nachId($org);
-pruefe(!Apps::imTestmodus($o) && Apps::freigeschaltet($o) === ['fibu', 'archiv', 'rechnungen', 'lieferanten', 'anfragen', 'ausschreibungen', 'bestellungen', 'eingangsrechnungen', 'vertraege', 'ausgaben'], 'Nach dem Festlegen gelten die Apps der gewählten Pakete');
+pruefe(!Apps::imTestmodus($o) && Apps::freigeschaltet($o) === Apps::appsDerPakete(['komplett']), 'Nach dem Festlegen gelten die Apps des Pakets');
 pruefe(Apps::testBis($o) === null, 'Ohne Testzeitraum kein Ende');
 
 // Auth liefert die Spalten für die zentrale Sperre
@@ -49,9 +49,9 @@ pruefe(str_contains($eingang, '30 Tage kostenlos'), 'Eingangs-Mail nennt den Tes
 $bestaetigung = MailVorlage::text(Freigabe::bestaetigungMail($o, $admin, 'https://beispiel.test/anmelden.php'));
 pruefe(str_contains($bestaetigung, 'bis ' . date('d.m.Y', time() + 30 * 86400)), 'Freischalt-Mail nennt das Ende des Testzeitraums');
 erwarteFehler(fn() => Apps::auswahlPruefen([]), 'Paket', 'Ohne Paket und ohne Testzeitraum keine Registrierung');
-// Testzeitraum mit vorgemerkter Vereinsverwaltung: nur deren Apps, andere Pakete werden nicht vorgemerkt
-Apps::testStarten($pdo, $org, ['finanzen']);
-pruefe($orgs->nachId($org)['paket'] === null, 'Finanzen, Vertrieb und Arbeit werden im Test nicht vorgemerkt');
+// Testzeitraum: nur die Apps des Pakets
+Apps::testStarten($pdo, $org, ['komplett']);
+pruefe($orgs->nachId($org)['paket'] === 'komplett' && !Apps::an($orgs->nachId($org), 'mitglieder'), 'Test mit dem Kompletten Paket ohne Mitglieder');
 Apps::testStarten($pdo, $org, ['verein']);
 $o = $orgs->nachId($org);
-pruefe($o['paket'] === 'verein' && Apps::an($o, 'mitglieder') && !Apps::an($o, 'crm') && !Apps::an($o, 'archiv'), 'Test mit Vereinsverwaltung: nur deren Apps, ohne Archiv');
+pruefe($o['paket'] === 'verein' && Apps::an($o, 'mitglieder') && !Apps::an($o, 'crm') && Apps::an($o, 'archiv'), 'Test mit Vereinsverwaltung: nur deren Apps, mit Archiv');

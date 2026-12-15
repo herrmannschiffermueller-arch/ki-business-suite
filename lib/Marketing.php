@@ -365,7 +365,7 @@ final class Marketing
                 continue;
             }
             try {
-                MarketingMail::senden($konfig, $org, $absender, $e, $e['betreff'], $e['text'], (bool)$k['tracking']);
+                MarketingMail::senden($konfig, $org, $absender, $e, $e['betreff'], $e['text'], (bool)$k['tracking'], (int)$k['erstellt_von']);
                 $this->pdo->prepare("UPDATE kbs_mkt_empfaenger SET status = 'gesendet', gesendet_am = ?, fehler = NULL WHERE id = ?")
                     ->execute([date('Y-m-d H:i:s', $jetzt ?? time()), (int)$e['id']]);
                 $this->verlauf($e, 'Marketing-Mail „' . $e['betreff'] . '“ (Kampagne „' . $k['name'] . '“) gesendet.', (int)$k['erstellt_von']);
@@ -548,7 +548,7 @@ final class Marketing
             return false;
         }
         $betreff = trim($k['followup_betreff']) !== '' ? $this->einsetzen($k['followup_betreff'], $e) : 'Re: ' . $e['betreff'];
-        MarketingMail::senden(MarketingMail::konfig($org), $org, $this->absenderName($k), $e, $betreff, $this->einsetzen($k['followup_text'], $e), (bool)$k['tracking']);
+        MarketingMail::senden(MarketingMail::konfig($org), $org, $this->absenderName($k), $e, $betreff, $this->einsetzen($k['followup_text'], $e), (bool)$k['tracking'], (int)$k['erstellt_von']);
         $this->verlauf($e, 'Follow-up „' . $betreff . '“ (Kampagne „' . $k['name'] . '“) gesendet.', (int)$k['erstellt_von']);
         return true;
     }

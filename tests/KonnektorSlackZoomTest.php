@@ -9,9 +9,8 @@ $kszLaden = fn(): array => (new Organisationen($pdo))->nachId($kszOrg);
 $kszApp = ['client_id' => '1234567890.9876543210', 'client_secret' => 'slack-geheim-abc'];
 
 // ---------- App der Organisation ----------
-erwarteFehler(fn() => Konnektor::appSpeichern($pdo, $kszOrg, $kszAdmin, 'slack', $kszApp), 'nicht freigeschaltet', 'Slack erst nach Freischaltung');
-AgentBausteine::setzen($pdo, $kszOrg, ['slack', 'zoom']);
-pruefe(AgentBausteine::aktiv($kszLaden()) === ['slack', 'zoom'], 'Slack und Zoom sind eigene Bausteine');
+testSchalter($pdo, $kszOrg, ['slack', 'zoom']);
+pruefe(isset(AgentBausteine::LISTE['slack'], AgentBausteine::LISTE['zoom']), 'Slack und Zoom sind eigene Bausteine');
 erwarteFehler(fn() => Konnektor::appSpeichern($pdo, $kszOrg, $kszMitglied, 'slack', $kszApp), 'Administrator', 'Mitglieder hinterlegen keine App');
 erwarteFehler(fn() => Konnektor::appSpeichern($pdo, $kszOrg, $kszAdmin, 'slack', ['client_id' => 'a b', 'client_secret' => 'x']), 'Client-ID', 'Client-ID wird geprüft');
 erwarteFehler(fn() => Konnektor::appSpeichern($pdo, $kszOrg, $kszAdmin, 'slack', ['client_id' => '1234567890.1', 'client_secret' => '']), 'Clientschlüssel', 'Ohne Clientschlüssel nicht');
@@ -238,7 +237,7 @@ $kszModellAntworten = [$kszText('Angelegt.')];
 $kszAgent->entscheiden($r['freigabe']['token'], true);
 pruefe(count($kszAufrufe) === 1 && $kszAufrufe[0]['methode'] === 'POST' && json_decode((string)$kszAufrufe[0]['body'], true)['topic'] === 'Abstimmung Müller', 'Zoom: nach Freigabe genau ein Meeting');
 
-// Gesperrt: anderer Benutzer ohne Verbindung, lokaler Modus, abgeschalteter Baustein
+// Gesperrt: anderer Benutzer ohne Verbindung, lokaler Modus, getrennte Verbindung
 $kszAdminAgent = new Agent($pdo, $kszOrg, $kszAdmin, $kszAttrappe);
 $kszAufrufe = [];
 $kszModellAntworten = [$kszRuf('s6', 'slack_lesen', ['methode' => 'conversations.list']), $kszText('Kein Zugriff.')];
@@ -247,12 +246,11 @@ pruefe(!in_array('slack_lesen', $kszNamen(), true) && $kszAufrufe === [] && ($ks
 $kszAgent->verlaufLoeschen();
 $kszModellAntworten = [$kszRuf('s7', 'slack_senden', ['kanal' => 'C0123', 'text' => 'Hallo'])];
 $r = $kszAgent->frage('Sag Hallo');
-AgentBausteine::setzen($pdo, $kszOrg, ['zoom']);
+Konnektor::trennen($pdo, $kszOrg, $kszMitglied, $kszMitglied, 'slack');
 $kszAufrufe = [];
 $kszModellAntworten = [$kszText('Nicht möglich.')];
 $kszAgent->entscheiden($r['freigabe']['token'], true);
-pruefe($kszAufrufe === [], 'Abgeschalteter Baustein: auch eine offene Freigabe sendet nichts');
-AgentBausteine::setzen($pdo, $kszOrg, ['slack', 'zoom']);
+pruefe($kszAufrufe === [], 'Getrennte Verbindung: auch eine offene Freigabe sendet nichts');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'lokal' WHERE id = ?")->execute([$kszOrg]);
 pruefe(AgentSlack::fuer($kszLaden(), $kszMitglied, $pdo) === null && AgentZoom::fuer($kszLaden(), $kszMitglied, $pdo) === null, 'Lokaler Modus greift nie auf Slack oder Zoom zu');
 

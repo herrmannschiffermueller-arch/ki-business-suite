@@ -24,7 +24,13 @@ if (istPost()) {
     $w['kunde'] = !empty($_POST['kunde']);
     $w['lieferant'] = !empty($_POST['lieferant']);
     try {
+        $foto = KontaktFoto::vorbereiten($_FILES['foto'] ?? null, (string)($w['typ'] ?? 'person')); // ungültiges Foto: Fehler, bevor gespeichert wird
         $neu = $kontakte->speichern($k ? $id : null, $w);
+        if ($foto !== null) {
+            KontaktFoto::speichern(db(), (int)$ich['org_id'], $neu, $foto);
+        } elseif ($k && !empty($_POST['foto_entfernen'])) {
+            KontaktFoto::entfernen(db(), (int)$ich['org_id'], $neu);
+        }
         flash('Kontakt gespeichert.');
         umleiten('kontakte/ansehen.php', ['id' => $neu]);
     } catch (EingabeFehler $ex) {
@@ -35,14 +41,16 @@ if (istPost()) {
 $istFirma = $w['typ'] === 'firma';
 $titel = $k ? Kontakte::name($k) . ' bearbeiten' : ($istFirma ? 'Neue Firma' : 'Neue Person');
 $app = 'kontakte';
-$zusatzSkripte = ['js/kontakt.js'];
+$zusatzSkripte = ['js/kontakt.js', 'js/spracheingabe.js'];
 require __DIR__ . '/../includes/kopf.php';
 $feld = function (string $name, string $label, string $typ = 'text', string $extra = '') use ($w): string {
-    return '<div><label class="label" for="f-' . $name . '">' . e($label) . '</label><input class="input" id="f-' . $name . '" name="' . $name . '" type="' . $typ . '" value="' . e((string)($w[$name] ?? '')) . '" maxlength="' . (Kontakte::FELDER[$name] ?? 255) . '" ' . $extra . '></div>';
+    // Spracheingabe (assets/js/spracheingabe.js): Art der Nachbearbeitung je Feld; Felder ohne Eintrag werden als Text übernommen.
+    $sprache = ['email' => 'email', 'website' => 'website', 'telefon' => 'telefon', 'mobil' => 'telefon', 'fax' => 'telefon', 'plz' => 'plz', 'ust_id' => 'ust'][$name] ?? 'text';
+    return '<div><label class="label" for="f-' . $name . '">' . e($label) . '</label><input class="input" id="f-' . $name . '" name="' . $name . '" type="' . $typ . '" value="' . e((string)($w[$name] ?? '')) . '" maxlength="' . (Kontakte::FELDER[$name] ?? 255) . '" data-sprache="' . $sprache . '" ' . $extra . '></div>';
 };
 ?>
 <?php if ($fehler !== ''): ?><div class="hinweis hinweis-fehler mb-5 max-w-3xl" role="alert"><?= e($fehler) ?></div><?php endif; ?>
-<form method="post" class="karte max-w-3xl">
+<form method="post" enctype="multipart/form-data" class="karte max-w-3xl">
   <?= csrfFeld() ?>
   <div class="karte-inhalt grid gap-4 sm:grid-cols-6">
     <div class="sm:col-span-3"><label class="label" for="f-typ">Art des Kontakts</label><select class="select" id="f-typ" name="typ" data-kontakt-art><?= optionen(['firma' => 'Firma', 'person' => 'Person'], $w['typ']) ?></select></div>
@@ -71,7 +79,14 @@ $feld = function (string $name, string $label, string $typ = 'text', string $ext
       <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="kunde" value="1" class="size-4" <?= $w['kunde'] ? 'checked' : '' ?>> Kunde</label>
       <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="lieferant" value="1" class="size-4" <?= $w['lieferant'] ? 'checked' : '' ?>> Lieferant</label>
     </div>
-    <div class="sm:col-span-6"><label class="label" for="f-notiz">Notiz</label><textarea class="textarea" id="f-notiz" name="notiz" maxlength="5000"><?= e((string)$w['notiz']) ?></textarea></div>
+    <div class="flex flex-wrap items-center gap-4 sm:col-span-6">
+      <input type="hidden" name="MAX_FILE_SIZE" value="<?= KontaktFoto::MAX_BYTES ?>">
+      <?php if ($k && !empty($k['foto'])): ?><?= KontaktFoto::html($k, Kontakte::name($k), 'size-20 bg-akzent-hauch') ?><?php endif; ?>
+      <div class="min-w-56 flex-1"><label class="label" for="f-foto">Foto (bei Firmen: Logo)</label><input class="input py-1.5" type="file" id="f-foto" name="foto" accept="image/png,image/jpeg,image/webp">
+        <p class="hilfe">PNG, JPG oder WebP, höchstens 2 MB. Angaben wie der Aufnahmeort werden aus dem Bild entfernt.</p>
+        <?php if ($k && !empty($k['foto'])): ?><label class="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" name="foto_entfernen" value="1" class="size-4"> Foto entfernen</label><?php endif; ?></div>
+    </div>
+    <div class="sm:col-span-6"><label class="label" for="f-notiz">Notiz</label><textarea class="textarea" id="f-notiz" name="notiz" maxlength="5000" data-sprache="text"><?= e((string)$w['notiz']) ?></textarea></div>
   </div>
   <div class="flex flex-wrap items-center justify-between gap-2 border-t border-linie px-5 py-4">
     <div><?php if ($k): ?><button name="loeschen" value="1" class="btn btn-gefahr" formnovalidate data-bestaetigen="Kontakt „<?= e(Kontakte::name($k)) ?>“ wirklich löschen? Verknüpfte Rechnungen behalten ihre Anschrift.">Löschen</button><?php endif; ?></div>

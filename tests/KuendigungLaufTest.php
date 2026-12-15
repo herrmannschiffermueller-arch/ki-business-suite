@@ -31,7 +31,7 @@ $pdo->exec("UPDATE kbs_kuendigungen SET vertragsende = '2099-12-31' WHERE offen 
 
 /** Freigegebene Kunden-Organisation mit Paketen, gekündigt am 05.12.2026 zum 31.12.2026. @return array{0:int,1:int,2:string} */
 $meine = [];
-$gekuendigt = function (string $kuerzel, array $pakete = ['finanzen']) use ($pdo, $orgs, $k, $pw, &$meine): array {
+$gekuendigt = function (string $kuerzel, array $pakete = ['komplett']) use ($pdo, $orgs, $k, $pw, &$meine): array {
     [$org, $adminId] = testOrg($pdo, $kuerzel);
     $meine[] = $org;
     $pdo->prepare("UPDATE kbs_organisationen SET freigegeben_am = '2026-01-10 09:00:00' WHERE id = ?")->execute([$org]);
@@ -76,7 +76,7 @@ $kaputt(substr_replace($heil, 'ordner/c.bin', strpos($heil, 'ordner/b.bin', $ver
 unlink($zipDatei);
 
 // ---------- Vor dem Vertragsende passiert nichts, am Tag danach Sperre, Export und Link ----------
-[$org, $adminId, $kennung] = $gekuendigt('kl-a', ['finanzen', 'vertrieb', 'arbeit']);
+[$org, $adminId, $kennung] = $gekuendigt('kl-a', ['komplett']);
 // Daten für die anderen Läufe (siehe unten): Mitarbeiterin mit Probezeitende, überfällige Bestellung mit Workflow, Kampagne mit fälligem Follow-up
 $personal = new Personal($pdo, $org);
 $personal->mitarbeiterSpeichern(null, ['vorname' => 'Lena', 'nachname' => 'Lauf', 'email' => 'lena@kl-a.test', 'eintritt' => '2026-10-01',

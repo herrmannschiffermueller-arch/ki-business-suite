@@ -12,7 +12,7 @@ $anzahl = $kontakte->anzahl();
 
 $titel = 'Kontakte';
 $app = 'kontakte';
-$kopfAktionen = '<a class="btn btn-rand" href="' . e(url('kontakte/bearbeiten.php', ['typ' => 'firma'])) . '">Neue Firma</a><a class="btn btn-primaer" href="' . e(url('kontakte/bearbeiten.php')) . '">Neue Person</a>';
+$kopfAktionen = '<a class="btn btn-rand" href="' . e(url('kontakte/import.php')) . '">Kontakte importieren</a><a class="btn btn-rand" href="' . e(url('kontakte/import.php', ['typ' => 'firma'])) . '">Firmen importieren</a><a class="btn btn-rand" href="' . e(url('kontakte/bearbeiten.php', ['typ' => 'firma'])) . '">Neue Firma</a><a class="btn btn-primaer" href="' . e(url('kontakte/bearbeiten.php')) . '">Neue Person</a>';
 require __DIR__ . '/../includes/kopf.php';
 ?>
 <form method="get" class="mb-4 flex flex-wrap items-end gap-3">
@@ -31,13 +31,13 @@ require __DIR__ . '/../includes/kopf.php';
       <?php foreach ($liste as $k): ?>
         <tr data-href="<?= e(url('kontakte/ansehen.php', ['id' => $k['id']])) ?>" class="cursor-pointer">
           <td class="font-medium text-tinte">
-            <span class="mr-2 inline-grid size-7 place-items-center rounded-<?= $k['typ'] === 'firma' ? 'md' : 'full' ?> bg-akzent-hauch align-middle text-[11px] font-semibold text-akzent-lesbar"><?= e(initialen(Kontakte::name($k))) ?></span>
+            <span class="mr-2 inline-block align-middle"><?= KontaktFoto::html($k, Kontakte::name($k), 'size-7 bg-akzent-hauch text-[11px] font-semibold text-akzent-lesbar') ?></span>
             <a class="no-underline hover:underline" href="<?= e(url('kontakte/ansehen.php', ['id' => $k['id']])) ?>"><?= e(Kontakte::name($k)) ?></a>
           </td>
           <td class="text-leise"><?= e($k['typ'] === 'person' ? trim(($k['firma_name'] ?? '') . ($k['position'] ? ' · ' . $k['position'] : ''), ' ·') : 'Firma') ?></td>
           <td><?= $k['email'] ? '<a href="mailto:' . e($k['email']) . '">' . e($k['email']) . '</a>' : '' ?></td>
           <td class="whitespace-nowrap"><?= e($k['telefon'] ?: $k['mobil']) ?></td>
-          <td class="text-leise"><?= e($k['ort']) ?></td>
+          <td class="text-leise"><?= e($k['ort'] !== '' ? $k['ort'] : (string)($k['firma_ort'] ?? '')) ?></td>
           <td class="whitespace-nowrap"><?= Kontakte::rolleName($k) !== '' ? '<span class="badge badge-akzent">' . e(Kontakte::rolleName($k)) . '</span> ' : '' ?><?= $k['kunde'] ? '<span class="badge badge-akzent">Kunde</span> ' : '' ?><?= $k['lieferant'] ? '<span class="badge">Lieferant</span>' : '' ?></td>
         </tr>
       <?php endforeach; ?>

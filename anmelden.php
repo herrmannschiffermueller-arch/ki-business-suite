@@ -61,11 +61,11 @@ eingangKopf('Anmelden', 'hanse', '', suiteCss());
       </p>
       <p class="mt-3 flex max-w-md items-start gap-2.5 text-[14px] leading-relaxed text-white/80">
         <svg class="mt-0.5 size-[18px] shrink-0 text-[#5ab0ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.4"/></svg>
-        <span>Datenschutz nach DSGVO: keine Tracking-Cookies, keine Werbung, keine Google-Dienste. Der KI-Assistent ist optional und arbeitet mit Modellen, die in der EU betrieben werden.</span>
+        <span>Datenschutz nach DSGVO: keine Tracking-Cookies, keine Werbung, keine Google-Dienste. Der KI-Assistent ist optional; welches KI-Modell er nutzt und wo es betrieben wird, legt jede Organisation selbst fest.</span>
       </p>
       <p class="mt-3 flex max-w-md items-start gap-2.5 text-[14px] leading-relaxed text-white/80">
         <svg class="mt-0.5 size-[18px] shrink-0 text-[#5ab0ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H7a4.5 4.5 0 1 1 1.1-8.86A6 6 0 0 1 19.6 11.6 3.75 3.75 0 0 1 17.5 19z"/></svg>
-        <span>Software-as-a-Service (SaaS) Konzept, modular aufgebaut, einzeln lizenzierbar, hochgradig skalierbar und Betrieb in einem deutschen Rechenzentrum.</span>
+        <span>Software-as-a-Service (SaaS) Konzept, modular aufgebaut, als Paket lizenziert, hochgradig skalierbar und Betrieb in einem deutschen Rechenzentrum.</span>
       </p>
       <p class="mt-3 flex max-w-md items-start gap-2.5 text-[14px] leading-relaxed text-white/80">
         <svg class="mt-0.5 size-[18px] shrink-0 text-[#5ab0ff]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/></svg>

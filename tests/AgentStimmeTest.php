@@ -12,8 +12,7 @@ $schluessel = 'sk_test_' . str_repeat('e', 32);
 $stimmeId = 'AbCdEf1234567890XyZ0';
 
 pruefe(isset(AgentBausteine::LISTE['elevenlabs']) && in_array('elevenlabs', AgentBausteine::PERSOENLICH, true), 'ElevenLabs ist ein Baustein mit persönlichem Zugang');
-erwarteFehler(fn() => AgentBausteine::stimmeSpeichern($pdo, $org, $admin, ['elevenlabs_schluessel' => $schluessel]), 'nicht freigeschaltet', 'Ohne Freischaltung kein Schlüssel');
-AgentBausteine::setzen($pdo, $org, ['elevenlabs']);
+testSchalter($pdo, $org, ['elevenlabs']);
 erwarteFehler(fn() => AgentBausteine::stimmeSpeichern($pdo, $org, $user, ['elevenlabs_schluessel' => $schluessel]), 'Administrator', 'Nur ein Administrator richtet ElevenLabs ein');
 erwarteFehler(fn() => AgentBausteine::stimmeSpeichern($pdo, $org, $admin, ['elevenlabs_schluessel' => '']), 'API-Schlüssel', 'Ohne Schlüssel keine Speicherung');
 erwarteFehler(fn() => AgentBausteine::stimmeSpeichern($pdo, $org, $admin, ['elevenlabs_schluessel' => "sk_abc\r\nx-foo: 1" . str_repeat('a', 20)]), 'API-Schlüssel', 'Zeilenumbrüche im Schlüssel werden abgelehnt');
@@ -71,7 +70,7 @@ erwarteFehler(fn() => $stimme->sprich('Hallo', 'el:' . $stimmeId), 'keine Audiod
 AgentStimme::$http = null;
 
 // ---------- Entfernen und Übernehmen ----------
-AgentBausteine::setzen($pdo, $org, ['elevenlabs', 'mail']);
+testSchalter($pdo, $org, ['elevenlabs', 'mail']);
 AgentBausteine::mailSpeichern($pdo, $org, $admin, ['gmail_adresse' => 'anna@gmail.com', 'gmail_passwort' => 'abcd']);
 AgentBausteine::stimmeEntfernen($pdo, $org, $zweiter);
 pruefe(AgentBausteine::stimmeSchluessel($laden(), $pdo) === $schluessel, 'Nur der Besitzer entfernt den Schlüssel');

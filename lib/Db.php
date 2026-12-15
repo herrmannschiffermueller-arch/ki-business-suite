@@ -59,7 +59,7 @@ final class Db
     }
 
     /** Stand des Schemas; ändert er sich, rüstet die erste Anfrage die Datenbank nach (siehe aktualisieren()). */
-    public const SCHEMA_STAND = '2026-12-13-notizblock';
+    public const SCHEMA_STAND = '2026-12-16-dauerbuchungen';
 
     public static function get(): PDO
     {
@@ -237,15 +237,16 @@ final class Db
                 'mail_server' => 'TEXT NULL DEFAULT NULL',
                 'mail_stil' => 'TEXT NULL DEFAULT NULL',
                 'mail_gruss' => 'VARCHAR(100) NULL DEFAULT NULL',
+                'mail_unterzeile' => 'VARCHAR(120) NULL DEFAULT NULL',
+                'mail_hinweis' => 'TEXT NULL DEFAULT NULL',
+                'datenschutz_url' => 'VARCHAR(255) NULL DEFAULT NULL',
+                'termin_url' => 'VARCHAR(255) NULL DEFAULT NULL',
                 // Plattform-Abrechnung: Kontakt beim Betreiber, Jahreslaufzeit und vorgemerkte Änderungen
                 'abrechnung_kontakt_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER vertrag_beginn',
                 'laufzeit_beginn' => 'DATE NULL DEFAULT NULL AFTER abrechnung_kontakt_id',
                 'abrechnung_ab' => 'DATE NULL DEFAULT NULL AFTER laufzeit_beginn',
                 'zahlungsweise_neu' => "ENUM('monatlich','jaehrlich') NULL DEFAULT NULL AFTER abrechnung_ab",
                 'zahlungsweise_ab' => 'DATE NULL DEFAULT NULL AFTER zahlungsweise_neu',
-                'paket_neu' => 'VARCHAR(60) NULL DEFAULT NULL AFTER zahlungsweise_ab',
-                'apps_aus_neu' => 'VARCHAR(500) NULL DEFAULT NULL AFTER paket_neu',
-                'pakete_ab' => 'DATE NULL DEFAULT NULL AFTER apps_aus_neu',
             ],
             // KI-Assistent: getrennter Gesprächskreis reiner Chat-Anbieter (Venice)
             'kbs_agent_nachrichten' => [
@@ -255,11 +256,13 @@ final class Db
                 'kontakt_rolle' => "VARCHAR(20) NOT NULL DEFAULT '' AFTER `position`",
                 'fax' => 'TEXT NULL AFTER mobil',
                 'lieferantennummer' => 'VARCHAR(20) NULL DEFAULT NULL AFTER lieferant, ADD UNIQUE KEY uq_kbs_kontakte_liefnr (org_id, lieferantennummer)',
+                'foto' => 'VARCHAR(40) NULL DEFAULT NULL AFTER notiz',
             ],
             'kbs_crm_chancen' => [
                 'unterlagen_erstellt' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER verantwortlich_id',
                 'reise' => "ENUM('nein','bahn','auto','flugzeug') NOT NULL DEFAULT 'nein' AFTER unterlagen_erstellt",
                 'unterkunft_gebucht' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER reise',
+                'lokation' => "VARCHAR(20) NOT NULL DEFAULT '' AFTER unterkunft_gebucht",
                 'angebot_erstellt' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER verantwortlich_id',
                 'projektstart_am' => 'DATE NULL DEFAULT NULL AFTER erwartet_am',
             ],
@@ -327,6 +330,8 @@ final class Db
                 'mail_adresse' => 'TEXT NULL',
                 'funktion' => 'TEXT NULL',
                 'telefon' => 'TEXT NULL',
+                'termin_url' => 'TEXT NULL',
+                'bild_in_mail' => 'TINYINT(1) NOT NULL DEFAULT 0',
             ],
         ];
         foreach ($neu as $tabelle => $spalten) {
@@ -385,14 +390,11 @@ final class Db
                 OR EXISTS (SELECT 1 FROM kbs_agent_zugaenge z WHERE z.org_id = o.id)");
         }
 
-        // Paket „Vereinsverwaltung“ und App „Mitglieder“: Beim Nachrüsten bleibt die neue App für bestehende
-        // Organisationen abgeschaltet (apps_aus nennt die ABGESCHALTETEN Apps) – sie wird erst gebucht, nicht verschenkt.
+        // Paket der Organisation (Apps::PAKETE)
         $hatPaket = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
             AND TABLE_NAME = 'kbs_organisationen' AND COLUMN_NAME = 'paket'")->fetchColumn();
         if ((int)$hatPaket === 0) {
-            $pdo->exec('ALTER TABLE kbs_organisationen ADD COLUMN paket VARCHAR(20) NULL DEFAULT NULL AFTER zahlungsweise');
-            $pdo->exec("UPDATE kbs_organisationen SET apps_aus = IF(apps_aus = '', 'mitglieder', CONCAT(apps_aus, ',mitglieder'))
-                WHERE FIND_IN_SET('mitglieder', apps_aus) = 0");
+            $pdo->exec('ALTER TABLE kbs_organisationen ADD COLUMN paket VARCHAR(60) NULL DEFAULT NULL AFTER zahlungsweise');
         }
 
         // Organisationen lassen sich sperren und enden nach einer Kündigung; Plattform-Administratoren haben eine eigene Tabelle.
@@ -412,30 +414,6 @@ final class Db
             app VARCHAR(20) NOT NULL, preis_cent INT UNSIGNED NOT NULL DEFAULT 0,
             geaendert_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (app)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-
-        // Lizenzierung in Paketen (Finanzen, Vertrieb, Arbeit, Vereinsverwaltung) statt Einzel-Apps: Spalte paket nimmt
-        // mehrere Pakete auf. Einmalig beim Verbreitern: Paketpreise aus der Summe der bisherigen App-Preise vorbelegen
-        // (falls noch keiner gesetzt ist) und jede Organisation außerhalb des Testzeitraums auf Pakete umstellen – ein Paket
-        // gilt als gebucht, wenn mindestens eine seiner Apps freigeschaltet war (Apps::paketeAusApps()).
-        $paketLaenge = $pdo->query("SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
-            AND TABLE_NAME = 'kbs_organisationen' AND COLUMN_NAME = 'paket'")->fetchColumn();
-        if ($paketLaenge !== false && (int)$paketLaenge < 60) {
-            $pdo->exec('ALTER TABLE kbs_organisationen MODIFY paket VARCHAR(60) NULL DEFAULT NULL');
-            $altePreise = $pdo->query('SELECT app, preis_cent FROM kbs_app_preise')->fetchAll(PDO::FETCH_KEY_PAIR);
-            $preisNeu = $pdo->prepare('INSERT IGNORE INTO kbs_app_preise (app, preis_cent) VALUES (?, ?)');
-            foreach (Apps::PAKETE as $p => [, , $paketApps]) {
-                if (!isset($altePreise[Apps::paketPreisSchluessel($p)])) {
-                    $preisNeu->execute([Apps::paketPreisSchluessel($p), array_sum(array_map(fn($a) => (int)($altePreise[$a] ?? 0), $paketApps))]);
-                }
-            }
-            foreach ($pdo->query('SELECT id, apps_aus, paket, testzeitraum FROM kbs_organisationen')->fetchAll() as $o) {
-                if ((int)$o['testzeitraum'] === 1) {
-                    continue; // im Testzeitraum gibt es alle Apps; die Pakete wählt die Organisation danach
-                }
-                [$pakete, $zusatz] = Apps::paketeAusApps($o);
-                Apps::paketeSpeichern($pdo, (int)$o['id'], $pakete, $zusatz);
-            }
-        }
 
         // Agile Projekte (Scrum, Nexus, Kanban) – siehe AgilProjekte
         $pdo->exec("CREATE TABLE IF NOT EXISTS kbs_agil_projekte (

@@ -2,7 +2,7 @@
 // Konnektoren: Gmail wird unter Kommunikation → Konnektoren gepflegt, der IMAP-Server der Organisation unter
 // Einstellungen → KI-Assistent. Keine der beiden Seiten darf die Angaben der anderen löschen.
 [$konOrg, $konAdmin] = testOrg($pdo, 'konnektor');
-AgentBausteine::setzen($pdo, $konOrg, ['mail', 'google']);
+testSchalter($pdo, $konOrg, ['mail', 'google']);
 $konLaden = fn(): array => (new Organisationen($pdo))->nachId($konOrg);
 
 AgentBausteine::mailSpeichern($pdo, $konOrg, $konAdmin, ['gmail_adresse' => 'ich@gmail.com', 'gmail_passwort' => 'abcd']);
@@ -29,10 +29,10 @@ pruefe(str_contains((string)file_get_contents(KBS_WURZEL . '/lib/AgentGoogle.php
     && str_contains((string)file_get_contents(KBS_WURZEL . '/einstellungen/google-callback.php'), 'kommunikation/konnektoren.php'), 'Google-Rücksprungadresse unverändert, danach zurück zu den Konnektoren');
 
 // Jede App einzeln mit eigenem Originalsymbol (lokal)
-pruefe(array_column(Konnektoren::APPS, 'name') === ['Gmail', 'Google Drive', 'Google Kalender', 'Google Meet', 'Google Docs', 'Google Präsentationen', 'Google Tabellen', 'Slack', 'Zoom', 'Microsoft Teams', 'Outlook-Mail', 'Outlook-Kalender', 'OneDrive', 'LinkedIn', 'Facebook'], 'Fünfzehn Apps einzeln ausgewiesen');
+pruefe(array_column(Konnektoren::APPS, 'name') === ['Gmail', 'Google Drive', 'Google Kalender', 'Google Meet', 'Google Docs', 'Google Präsentationen', 'Google Tabellen', 'Slack', 'Zoom', 'Microsoft Teams', 'Outlook-Mail', 'Outlook-Kalender', 'OneDrive', 'LinkedIn'], 'Vierzehn Apps einzeln ausgewiesen');
 pruefe(array_filter(array_keys(Konnektoren::APPS), fn($k) => !is_file(KBS_WURZEL . '/assets/img/konnektoren/' . Konnektoren::datei($k))
     || (str_ends_with(Konnektoren::datei($k), '.png') && @getimagesize(KBS_WURZEL . '/assets/img/konnektoren/' . Konnektoren::datei($k)) === false)) === [], 'Zu jeder App liegt ihr Symbol lokal');
-pruefe(Konnektoren::datei('zoom') === 'zoom.png' && Konnektoren::datei('teams') === 'teams.svg' && Konnektoren::datei('linkedin') === 'linkedin.png' && Konnektoren::datei('facebook') === 'facebook.png' && Konnektoren::datei('slack') === 'slack.png', 'Originalsymbole: Microsoft als SVG, die übrigen als PNG');
+pruefe(Konnektoren::datei('zoom') === 'zoom.png' && Konnektoren::datei('teams') === 'teams.svg' && Konnektoren::datei('linkedin') === 'linkedin.png' && Konnektoren::datei('slack') === 'slack.png', 'Originalsymbole: Microsoft als SVG, die übrigen als PNG');
 $konAlt = KBS_WURZEL . '/assets/img/konnektoren/linkedin.svg';
 file_put_contents($konAlt, '<svg xmlns="http://www.w3.org/2000/svg"/>');
 pruefe(Konnektoren::datei('linkedin') === 'linkedin.png', 'Ein übrig gebliebenes altes SVG verdrängt das Originalsymbol nicht');
@@ -46,7 +46,7 @@ $konVorher = [$_SERVER['SCRIPT_FILENAME'] ?? '', $_GET];
 $_SERVER['SCRIPT_FILENAME'] = KBS_WURZEL . '/kommunikation/konnektoren.php';
 $_GET = [];
 $konLeiste = seitenleisteHtml($konGruppe, 'kommunikation');
-pruefe(substr_count($konLeiste, 'img/konnektoren/') === 15 && str_contains($konLeiste, 'app=meet') && str_contains($konLeiste, 'app=zoom'), 'Seitenleiste: nach Klick auf Konnektoren erscheinen alle Apps');
+pruefe(substr_count($konLeiste, 'img/konnektoren/') === 14 && str_contains($konLeiste, 'app=meet') && str_contains($konLeiste, 'app=zoom'), 'Seitenleiste: nach Klick auf Konnektoren erscheinen alle Apps');
 $konKlappe = static fn(string $html): string => preg_match('/<details class="group\/kon"[^>]*>/', $html, $m) === 1 ? $m[0] : '';
 pruefe(str_ends_with($konKlappe($konLeiste), ' open>') && str_contains($konKlappe($konLeiste), 'data-bleibt') && str_contains($konLeiste, '>Alle Konnektoren</span></a>'), 'Seitenleiste: Konnektoren lässt sich zuklappen, die Übersicht bleibt erreichbar');
 $_GET = ['app' => 'docs'];
@@ -56,8 +56,8 @@ $_GET = [];
 $konLeiste = seitenleisteHtml($konGruppe, 'kommunikation', [], ['slack', 'linkedin']);
 $konZeile = static fn(string $html, string $app): string => preg_match('/<a href="[^"]*app=' . $app . '"[^>]*>.*?<\/a>/', $html, $m) === 1 ? $m[0] : '';
 pruefe(str_contains($konZeile($konLeiste, 'linkedin'), 'font-semibold text-tinte') && !str_contains($konZeile($konLeiste, 'linkedin'), 'grayscale')
-    && str_contains($konZeile($konLeiste, 'facebook'), 'text-leise') && str_contains($konZeile($konLeiste, 'facebook'), 'grayscale')
-    && str_contains($konZeile($konLeiste, 'facebook'), '(nicht verbunden)'), 'Seitenleiste: verbundene Konnektoren fett, nicht verbundene grau');
+    && str_contains($konZeile($konLeiste, 'zoom'), 'text-leise') && str_contains($konZeile($konLeiste, 'zoom'), 'grayscale')
+    && str_contains($konZeile($konLeiste, 'zoom'), '(nicht verbunden)'), 'Seitenleiste: verbundene Konnektoren fett, nicht verbundene grau');
 pruefe(!str_contains(seitenleisteHtml($konGruppe, 'kommunikation'), 'grayscale'), 'Seitenleiste: ohne Angabe keine Kennzeichnung');
 $_SERVER['SCRIPT_FILENAME'] = KBS_WURZEL . '/kommunikation/index.php';
 $_GET = [];

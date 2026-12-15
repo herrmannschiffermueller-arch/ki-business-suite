@@ -47,6 +47,7 @@ require_once __DIR__ . '/seitenleiste.php';
         <span class="grid size-9 shrink-0 place-items-center rounded-md bg-akzent font-kopf text-sm font-bold text-akzent-text"><?= e(initialen($org['name'])) ?></span>
       <?php endif; ?>
       <span class="hidden truncate font-kopf text-[15px] font-semibold sm:block sm:max-w-[24rem]"><?= e($org['name']) ?></span>
+      <span class="hidden shrink-0 whitespace-nowrap font-kopf text-[15px] font-normal opacity-80 sm:block">(<?= e($org['kennung']) ?>)</span>
     </a>
     <div class="ml-auto hidden items-center gap-1 lg:flex">
       <a href="<?= e(url('support.php')) ?>" class="nav-link flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium no-underline"<?= $app === 'support' ? ' aria-current="page"' : '' ?> title="Support: Telefon <?= e(Support::TELEFON) ?> oder Formular" aria-label="Support"><?= supportSymbol() ?><span class="hidden xl:inline">Support</span></a>

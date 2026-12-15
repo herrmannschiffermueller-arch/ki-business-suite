@@ -4,7 +4,7 @@ require __DIR__ . '/../includes/bootstrap.php';
 $ich = anmeldungPflicht();
 $app = 'einstellungen';
 $istAdmin = $ich['benutzer']['rolle'] === 'admin';
-$unterNav = [['Mein Profil', 'einstellungen/index.php', 'profil']];
+$unterNav = [['Mein Profil', 'einstellungen/index.php', 'profil'], ['E-Mail-Design', 'einstellungen/mail-design.php', 'mail-design']];
 if ($istAdmin) {
     $unterNav[] = ['Organisation', 'einstellungen/organisation.php', 'organisation'];
     $unterNav[] = ['Benutzer', 'einstellungen/benutzer.php', 'benutzer'];

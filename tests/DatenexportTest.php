@@ -85,7 +85,7 @@ $k = new Kuendigung($pdo);
 $fremde = $pdo->query('SELECT id, vertragsende FROM kbs_kuendigungen WHERE offen = 1')->fetchAll(PDO::FETCH_KEY_PAIR);
 $pdo->exec("UPDATE kbs_kuendigungen SET vertragsende = '2099-12-31' WHERE offen = 1");
 [$orgE, $adminE] = testOrg($pdo, 'dx-ende');
-Apps::paketeSpeichern($pdo, $orgE, ['finanzen']);
+Apps::paketeSpeichern($pdo, $orgE, ['komplett']);
 $pdo->prepare("UPDATE kbs_organisationen SET freigegeben_am = '2026-01-10 09:00:00' WHERE id = ?")->execute([$orgE]);
 $pdo->prepare("INSERT INTO kbs_agent_nachrichten (org_id, benutzer_id, rolle, inhalt) VALUES (?, ?, 'user', 'CHAT-VOR-ENDE')")->execute([$orgE, $adminE]);
 $pdo->prepare("INSERT INTO kbs_agent_freigaben (token, org_id, benutzer_id, aktion, parameter, tool_use_id, ablauf) VALUES (?, ?, ?, 'x', 'FREIGABE-VOR-ENDE', 'x', '2027-01-01 10:00:00')")

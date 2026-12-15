@@ -1,6 +1,5 @@
 <?php
-// Plattform-Abrechnung: wendet zuerst fällige vorgemerkte Wechsel an (PaketWechsel::anwenden – Abbestellungen und
-// Wechsel der Zahlungsweise, auch ohne eingeschaltete Abrechnung). Dann PlattformAbrechnung::lauf: legt die fälligen
+// Plattform-Abrechnung: wendet zuerst fällige vorgemerkte Wechsel der Zahlungsweise an (PaketWechsel::anwenden, auch ohne eingeschaltete Abrechnung). Dann PlattformAbrechnung::lauf: legt die fälligen
 // Monats- und Jahresrechnungen der Kunden-Organisationen an, holt Versäumtes nach (auch nach Tagen ohne Lauf), stellt die Rechnungen in der
 // Betreiber-Organisation und verschickt sie mit PDF; gescheiterte Rechnungen und Versände werden bis zu dreimal
 // wiederholt, danach bekommt der Betreiber eine Mail. Solange die Abrechnung nicht eingeschaltet ist (Plattform-Verwaltung oder ABRECHNUNG_AB in der config.php), entsteht keine Rechnung.

@@ -10,8 +10,7 @@ $msMandant = '0a1b2c3d-1111-2222-3333-444455556666';
 $msApp = ['client_id' => '9f8e7d6c-aaaa-bbbb-cccc-ddddeeeeffff', 'client_secret' => 'ms~geheim.123', 'tenant' => $msMandant];
 
 // ---------- App und Mandant ----------
-erwarteFehler(fn() => Konnektor::appSpeichern($pdo, $msOrg, $msAdmin, 'microsoft', $msApp), 'nicht freigeschaltet', 'Microsoft 365 erst nach Freischaltung');
-AgentBausteine::setzen($pdo, $msOrg, ['microsoft']);
+testSchalter($pdo, $msOrg, ['microsoft']);
 erwarteFehler(fn() => Konnektor::appSpeichern($pdo, $msOrg, $msAdmin, 'microsoft', ['tenant' => 'common'] + $msApp), 'Verzeichnis-ID', 'Nur ein bestimmter Mandant, nicht „common“');
 erwarteFehler(fn() => Konnektor::appSpeichern($pdo, $msOrg, $msAdmin, 'microsoft', ['tenant' => ''] + $msApp), 'Verzeichnis-ID', 'Ohne Mandant nicht');
 Konnektor::appSpeichern($pdo, $msOrg, $msAdmin, 'microsoft', $msApp);

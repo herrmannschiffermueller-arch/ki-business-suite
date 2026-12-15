@@ -2,9 +2,9 @@
 // App „Bestellungen“ (Einkauf): Positionen, Vier-Augen-Freigabe, Wareneingang, Lieferverzug, Mail, 3-Wege-Abgleich, Mandantentrennung
 $pdo = Db::get();
 
-pruefe(isset(Apps::SCHALTBAR['bestellungen']) && Apps::ausPfad('bestellungen/ansehen.php') === 'bestellungen' && in_array('bestellungen', Apps::PAKETE['finanzen'][2], true), 'Bestellungen ist eine App im Paket Finanzen');
-$menue = array_column(menueGruppen(['paket' => 'finanzen', 'fibu_modus' => 'euer']), 3, 0);
-pruefe(array_column(array_slice($menue['finanzen'], 4), 0) === ['Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Verträge', 'Ausgaben'], 'Menügruppe Einkauf enthält Bestellungen');
+pruefe(isset(Apps::SCHALTBAR['bestellungen']) && Apps::ausPfad('bestellungen/ansehen.php') === 'bestellungen' && in_array('bestellungen', Apps::PAKETE['komplett'][2], true), 'Bestellungen ist eine App im Komplettes Paket');
+$menue = array_column(menueGruppen(['paket' => 'komplett', 'fibu_modus' => 'euer']), 3, 0);
+pruefe(array_column(array_slice($menue['finanzen'], 3), 0) === ['Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Verträge', 'Ausgaben'], 'Menügruppe Einkauf enthält Bestellungen');
 
 // ---------- Mengen ----------
 pruefe(Bestellungen::menge('12') === 12.0 && Bestellungen::menge('2,5') === 2.5 && Bestellungen::menge('1.250') === 1250.0 && Bestellungen::menge('1.250,75') === 1250.75, 'Mengen: ganz, Komma, Tausenderpunkt');

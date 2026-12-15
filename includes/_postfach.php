@@ -17,7 +17,7 @@ if (istPost()) {
             // Erst die Angaben im Formular speichern (auch ein neu eingegebenes Passwort), dann damit testen.
             $w = array_merge($w, $_POST);
             MarketingMail::postfachSpeichern(db(), $orgId, $_POST);
-            MarketingMail::testSenden((new Organisationen(db()))->nachId($orgId), (string)$ich['benutzer']['email'], (string)$ich['benutzer']['name']);
+            MarketingMail::testSenden((new Organisationen(db()))->nachId($orgId), (string)$ich['benutzer']['email'], (string)$ich['benutzer']['name'], (int)$ich['benutzer_id']);
             flash('Angaben gespeichert, Testnachricht an ' . $ich['benutzer']['email'] . ' gesendet.');
         } else {
             $w = array_merge($w, $_POST);

@@ -99,6 +99,12 @@ if ($notizFaellig > 0) {
     $wichtig[] = ['bg-warn', $notizFaellig === 1 ? '1 Erinnerung aus dem Notizblock' : "$notizFaellig Erinnerungen aus dem Notizblock",
         'Fällig bis heute, nur für dich sichtbar', 'Ansehen', url('notizen/index.php')];
 }
+// Nur eigene Aufgaben: fällige Projektaufgaben stehen hier schon bei den Projekten
+$todoFaellig = (new Todos(db(), $orgId, (int)$ich['benutzer_id']))->faelligAnzahl(false);
+if ($todoFaellig > 0) {
+    $wichtig[] = ['bg-warn', $todoFaellig === 1 ? '1 Aufgabe auf deiner To-Do-Liste ist fällig' : "$todoFaellig Aufgaben auf deiner To-Do-Liste sind fällig",
+        'Fällig bis heute, nur für dich sichtbar', 'Ansehen', url('todos/index.php')];
+}
 if (isset($an['crm'])) {
     $dran = array_values(array_filter($crm->naechsteSchritte(100), fn($c) => $c['naechster_schritt_am'] && $c['naechster_schritt_am'] <= $heute));
     if ($dran !== []) {

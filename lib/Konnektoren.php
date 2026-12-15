@@ -6,10 +6,10 @@ declare(strict_types=1);
  * (gstatic.com/images/branding/product), lokal unter assets/img/konnektoren/ abgelegt: kein Abruf bei Google.
  * Gmail hat einen eigenen Zugang (App-Passwort, Baustein „mail“), die Google-Apps teilen sich einen Google-Zugang
  * (OAuth, Baustein „google“) – beide gehören dem Besitzer der persönlichen Zugänge. Slack, Zoom, Microsoft 365,
- * LinkedIn und Facebook verbindet jeder Benutzer selbst mit der App der Organisation (Konnektor, ein Baustein je Dienst).
+ * LinkedIn verbindet jeder Benutzer selbst mit der App der Organisation (Konnektor, ein Baustein je Dienst).
  * Die Symbole sind die Originale von den Servern der Anbieter (Slack: a.slack-edge.com, Zoom: App-Symbol von zoom.us,
  * Microsoft: Fluent-Produktsymbole von res-1.cdn.office.net – Outlook-Kalender mit dem Outlook-Symbol, LinkedIn: [in]-Logo
- * aus dem Markenpaket von brand.linkedin.com, Facebook: „f“-Logo von facebook.com), lokal abgelegt. Die vier Microsoft-Apps teilen sich eine Verbindung je
+ * aus dem Markenpaket von brand.linkedin.com), lokal abgelegt. Die vier Microsoft-Apps teilen sich eine Verbindung je
  * Benutzer (Baustein „microsoft“); ihre Kennungen sind die Teile in Konnektor::DIENSTE['microsoft']['teile'].
  */
 final class Konnektoren
@@ -30,10 +30,9 @@ final class Konnektoren
         'outlookkalender' => ['name' => 'Outlook-Kalender', 'baustein' => 'microsoft', 'text' => 'Termine ansehen, nach Freigabe eintragen, ändern und löschen'],
         'onedrive' => ['name' => 'OneDrive', 'baustein' => 'microsoft', 'text' => 'Dateien suchen und als Text lesen, nach Freigabe ordnen und in den Papierkorb legen'],
         'linkedin' => ['name' => 'LinkedIn', 'baustein' => 'linkedin', 'text' => 'Beiträge im eigenen Profil nach Freigabe veröffentlichen, optional mit Bild'],
-        'facebook' => ['name' => 'Facebook', 'baustein' => 'facebook', 'text' => 'Beiträge und Kommentare der eigenen Seiten lesen, nach Freigabe posten und antworten'],
     ];
 
-    /** Der Konnektor mit eigener Verbindung je Benutzer, zu dem die App gehört (Slack, Zoom, Microsoft 365, LinkedIn, Facebook), sonst null. */
+    /** Der Konnektor mit eigener Verbindung je Benutzer, zu dem die App gehört (Slack, Zoom, Microsoft 365, LinkedIn), sonst null. */
     public static function dienst(?string $kennung): ?string
     {
         return $kennung !== null && isset(self::APPS[$kennung]) ? Konnektor::dienst(self::APPS[$kennung]['baustein']) : null;
@@ -55,19 +54,12 @@ final class Konnektoren
      */
     public static function verbunden(PDO $pdo, array $org, int $benutzerId, bool $istAdmin): array
     {
-        $aktiv = AgentBausteine::aktiv($org);
-        if ($aktiv === []) {
-            return [];
-        }
-        $daten = $istAdmin && array_intersect(['mail', 'google'], $aktiv) !== [] && AgentBausteine::besitzer($org, $pdo) === $benutzerId
+        $daten = $istAdmin && AgentBausteine::besitzer($org, $pdo) === $benutzerId
             ? AgentBausteine::zugaenge($org, $pdo) : [];
         $google = ($daten['google']['refresh_token'] ?? '') !== '' ? AgentBausteine::googleApps($org, $pdo) : [];
         $verbindungen = [];
         $ergebnis = [];
         foreach (self::APPS as $kennung => $k) {
-            if (!in_array($k['baustein'], $aktiv, true)) {
-                continue;
-            }
             if (($dienst = self::dienst($kennung)) !== null) {
                 $verbindungen[$dienst] ??= (static function () use ($pdo, $org, $benutzerId, $dienst): array {
                     $app = Konnektor::app($pdo, (int)$org['id'], $dienst);
@@ -96,7 +88,7 @@ final class Konnektoren
 
     /**
      * Dateiname des Symbols. Fest vorgegeben statt nach vorhandenen Dateien gewählt: So bleiben ältere neutrale Symbole
-     * (zoom.svg, linkedin.svg, facebook.svg), die nach einem Upload noch auf dem Server liegen, wirkungslos.
+     * (zoom.svg, linkedin.svg), die nach einem Upload noch auf dem Server liegen, wirkungslos.
      */
     public static function datei(string $kennung): string
     {

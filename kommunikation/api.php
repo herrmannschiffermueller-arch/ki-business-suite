@@ -85,6 +85,11 @@ try {
     }
     Kommunikation::senden($konto, $nachricht);
     flash('Die E-Mail an ' . implode(', ', $nachricht['mail']['an']) . ' ist gesendet.');
+    if ($art === 'neu' && ($_POST['mailart'] ?? '') === 'rechnung' && appAn('rechnungen')) {
+        // Über die Sitzung statt in der Adresse: Empfänger und Betreff gehören nicht in Verlauf und Serverprotokoll
+        $_SESSION['kbs_rechnungsmail'] = ['org_id' => $ich['org_id'], 'an' => $nachricht['mail']['an'], 'betreff' => $nachricht['mail']['betreff']];
+        antwort(['ziel' => url('rechnungen/bearbeiten.php', ['aus' => 'mail'])]);
+    }
     antwort(['ziel' => url('kommunikation/index.php', ['konto' => $kontoWahl])]);
 } catch (EingabeFehler $ex) {
     antwort(['fehler' => $ex->getMessage()], 422);

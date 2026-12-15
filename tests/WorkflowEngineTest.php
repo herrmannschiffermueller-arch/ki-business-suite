@@ -244,11 +244,11 @@ pruefe($lG2['status'] === 'fehler' && str_contains((string)$lG2['schritte'][0]['
 
 // App fehlt bei der Definition
 [$orgP] = testOrg($pdo, 'we-p');
-Apps::paketeSpeichern($pdo, $orgP, ['vertrieb']);
+$pdo->prepare("UPDATE kbs_organisationen SET paket = NULL, apps_aus = 'projekte' WHERE id = ?")->execute([$orgP]);
 $wdP = new WorkflowDefinitionen($pdo, $orgP);
 $ohneProjekte = ['name' => 'X', 'bereich' => 'bestellungen', 'ausloeser' => 'bestellung_lieferverzug', 'schritte' => [['typ' => 'aufgabe', 'projekt_id' => $projId, 'titel' => 'T']]];
 erwarteFehler(fn() => $wdP->pruefen($ohneProjekte), 'nicht freigeschaltet', 'Definition mit Aufgabe ohne App „Projekte“ abgelehnt');
-Apps::paketeSpeichern($pdo, $orgP, ['finanzen']);
+$pdo->prepare("UPDATE kbs_organisationen SET apps_aus = 'kontakte' WHERE id = ?")->execute([$orgP]);
 erwarteFehler(fn() => $wdP->pruefen(['schritte' => [['typ' => 'notiz_kontakt', 'text' => 'X']]] + $ohneProjekte), 'nicht freigeschaltet', 'Definition mit Notiz ohne App „Kontakte“ abgelehnt');
 pruefe($wdP->pruefen(['schritte' => [['typ' => 'mail_entwurf', 'betreff' => 'B', 'text' => 'T']]] + $ohneProjekte)['schritte'][0]['typ'] === 'mail_entwurf', 'Mailentwurf braucht keine App');
 

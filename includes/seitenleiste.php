@@ -26,6 +26,7 @@ function seitenleisteZaehler(array $ich): array
     }
     // Fällige Erinnerungen aus dem eigenen Notizblock
     $zaehler['notizen/index.php'] = [(new Notizen(db(), $ich['org_id'], $ich['benutzer_id']))->faelligAnzahl(), 'warn'];
+    $zaehler['todos/index.php'] = [(new Todos(db(), $ich['org_id'], $ich['benutzer_id'], appAn('projekte')))->faelligAnzahl(), 'warn'];
     return $zaehler;
 }
 
@@ -60,6 +61,7 @@ function seitenleisteSymbol(string $app): string
         'projektcontrolling' => 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5V9h5.5',
         'wissen' => 'M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5A1.5 1.5 0 0 1 4 17.5zM20 5.5c0-.8-.7-1.5-1.5-1.5H13v15h5.5a1.5 1.5 0 0 0 1.5-1.5zM7 8h2M7 11h2M15 8h2M15 11h2',
         'notizen' => 'M6 3h9l3 3v15H6zM9 10h6M9 14h6M9 18h3',
+        'todos' => 'M4 6l2 2 3-3M4 13l2 2 3-3M4 20h5M13 6h7M13 13h7M13 20h7',
         'taschenrechner' => 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
         'workflows' => 'M5 4h5v5H5zM14 15h5v5h-5zM7.5 9v8.5H14',
         'einstellungen' => 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',
@@ -133,7 +135,7 @@ function seitenleisteHtml(array $menue, string $app, array $zaehler = [], ?array
             $art = $anzahl > 0 && $a === 'minus' ? 'minus' : $art;
             $offen = $offen || $aktiv;
         }
-        return '<details class="group' . ($symbol === '' ? ' mt-1' : '') . '" data-bleibt' . ($offen ? ' open' : '') . '>'
+        return '<details class="group' . ($symbol === '' ? ' mt-1' : '') . '" data-bleibt' . ($offen ? ' open' : '') . ' data-zur-uebersicht="' . e(url('index.php')) . '">'
             . '<summary class="flex cursor-pointer list-none items-center rounded-md px-2.5 text-sm hover:bg-primaer/5 [&::-webkit-details-marker]:hidden '
             . ($symbol === '' ? 'gap-2 py-2 font-semibold text-tinte">' : 'gap-2.5 py-[7px] text-text">' . seitenleisteSymbol($symbol))
             . '<span class="truncate">' . e($text) . '</span>'

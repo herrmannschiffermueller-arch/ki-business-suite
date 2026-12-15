@@ -1,5 +1,5 @@
 <?php
-// Venice: nur für die eigene Organisation, nur Websuche und Chat, eigener Gesprächskreis, nie Standardmodell (Venice als Attrappe)
+// Venice-Chat: nur für die eigene Organisation, nur Websuche und Chat, eigener Gesprächskreis, nie Standardmodell (Venice als Attrappe)
 $pdo = Db::get();
 [$org, $admin] = testOrg($pdo, 'agentvenice', 'euer');
 [$kunde] = testOrg($pdo, 'agentvenice-kunde', 'euer');
@@ -10,9 +10,9 @@ $laden = fn() => (new Organisationen($pdo))->nachId($org);
 $glm = 'glm-5-3-flash-uncensored';
 $schluessel = 'venice-test-' . str_repeat('x', 20);
 
-erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $kunde, 'venice', $schluessel, [$glm]), 'Anbieter', 'Kundenorganisation: Venice nicht zulässig');
+erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $kunde, 'venice', $schluessel, [$glm]), 'aus der Liste', 'Kundenorganisation: kein Venice-Chat');
 erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $org, 'venice', $schluessel, ['anderes-modell']), 'aus der Liste', 'Nur die angebotenen Venice-Modelle');
-pruefe(array_keys(KiAnbieter::VENICE_MODELLE) === ['glm-5-3-flash-uncensored', 'kimi-k3-1-pro', 'gpt-image-2-6-flare', 'seedance-2-5-flash-image-to-video-basic', 'happywan-image-to-video'], 'GLM, Kimi, Bild und zwei Videomodelle');
+pruefe(array_keys(KiAnbieter::VENICE_MODELLE) === ['glm-5-3-flash-uncensored', 'kimi-k3-1-pro', 'gpt-image-2-6-flare', 'seedance-2-5-flash-image-to-video-basic', 'happywan-image-to-video', 'kling-v4-flash-image-to-video'], 'GLM, Kimi, Bild und zwei Videomodelle');
 
 // Nur Venice eingerichtet: wählbar, aber nie Standardmodell (Marketing- und Einkaufsagent senden damit Daten)
 Agent::schluesselSpeichern($pdo, $org, 'venice', $schluessel, $glm);
@@ -57,7 +57,7 @@ $attrappe = new class ($antworten, $anfragen) implements KiModell {
 $text = fn(string $t) => ['content' => [['type' => 'text', 'text' => $t]], 'stop_reason' => 'end_turn'];
 $auf = fn(string $name, array $input, string $id) => ['content' => [['type' => 'tool_use', 'id' => $id, 'name' => $name, 'input' => $input]], 'stop_reason' => 'tool_use'];
 $agent = new Agent($pdo, $org, $admin, $attrappe);
-AgentBausteine::setzen($pdo, $org, ['mail', 'google', 'websuche']);
+testSchalter($pdo, $org, ['mail', 'google', 'websuche']);
 AgentBausteine::mailSpeichern($pdo, $org, $admin, ['gmail_adresse' => 'anna@gmail.com', 'gmail_passwort' => 'abcd']);
 
 $antworten = [$text('Der Umsatz ist GEHEIMZAHL.')];
@@ -93,14 +93,14 @@ pruefe($anfragen[0]['model'] === $glm && !str_contains(json_encode($anfragen, JS
 pruefe(Agent::kreis('venice:' . $glm) === 'venice' && Agent::kreis('mistral:mistral-large-latest') === '', 'Gesprächskreis je Anbieter');
 
 // Ohne Baustein Websuche: reiner Chat
-AgentBausteine::setzen($pdo, $org, []);
+testSchalter($pdo, $org, []);
 $antworten = [$text('Nur Chat.')];
 $anfragen = [];
 $agent->frage('Hallo', 'venice:' . $glm);
 pruefe($anfragen[0]['tools'] === [], 'Ohne Websuche bleibt reiner Chat');
 
 // Zugang während einer offenen Freigabe entfernt: das Ergebnis bleibt im Venice-Kreis, kein anderes Modell wird gefragt
-AgentBausteine::setzen($pdo, $org, ['websuche']);
+testSchalter($pdo, $org, ['websuche']);
 $antworten = [$auf('seite_lesen', ['adresse' => 'https://noch-unbekannt.example/'], 'v3')];
 $f = $agent->frage('Lies noch etwas', 'venice:' . $glm);
 KiModelle::zugangEntfernen($pdo, $org, 'venice');

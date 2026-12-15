@@ -1,6 +1,6 @@
 <?php
 // Paket „Vereinsverwaltung“ und App „Mitglieder“: Mitglieder anlegen, prüfen, verschlüsseln, Kennzahlen, CSV;
-// Paketpreis in Preisliste und Kosten, Buchen bei „Kunde werden“ und „Apps & Kosten“, Nachrüsten bestehender Organisationen
+// Paketpreis in Preisliste und Kosten, „Kunde werden“, Paket nach Rechtsform
 $pdo = Db::get();
 $orgs = new Organisationen($pdo);
 $gesendet = [];
@@ -76,24 +76,22 @@ $zurueck = MitgliederImport::pruefen($mg, MitgliederImport::lesen(Mitglieder::cs
 pruefe(array_unique(array_column($zurueck, 'status')) === ['vorhanden'], 'Eigener CSV-Export wird erkannt, nichts doppelt angelegt');
 
 // ---------- Paket „Vereinsverwaltung“: Preise und Kosten ----------
-Apps::preiseSpeichern($pdo, ['paket_finanzen' => '20,00', 'paket_vertrieb' => '15,00', 'paket_arbeit' => '15,00', 'paket_verein' => '39,00', 'archiv' => '5,00', 'mitglieder' => '15,00']);
+Apps::preiseSpeichern($pdo, ['paket_komplett' => '50,00', 'paket_verein' => '39,00', 'mitglieder' => '15,00']);
 $preise = Apps::preise($pdo);
 pruefe($preise['paket_verein'] === 3900 && !isset($preise['mitglieder']), 'Paketpreis in der Preisliste, Mitglieder ohne eigenen Preis');
-pruefe(!Apps::an(['apps_aus' => '', 'paket' => 'finanzen,vertrieb,arbeit'], 'mitglieder') && Apps::an(['apps_aus' => 'mitglieder', 'paket' => 'verein'], 'mitglieder'),
+pruefe(!Apps::an(['apps_aus' => '', 'paket' => 'komplett'], 'mitglieder') && Apps::an(['apps_aus' => 'mitglieder', 'paket' => 'verein'], 'mitglieder'),
     'Mitglieder genau dann freigeschaltet, wenn die Vereinsverwaltung gebucht ist');
-pruefe(Apps::appsDerPakete(['verein']) === ['fibu', 'rechnungen', 'kontakte', 'projekte', 'personal', 'mitglieder'] && Apps::pakete('verein,crm,arbeit') === ['verein'],
-    'Paket mit genau seinen Apps, weitere Pakete fallen weg');
-pruefe(Apps::paketOhne('verein') === ['lieferanten', 'anfragen', 'ausschreibungen', 'bestellungen', 'eingangsrechnungen', 'vertraege', 'ausgaben', 'crm', 'marketing', 'agil', 'fahrtenbuch', 'vertriebscontrolling'] && Apps::paketOhne(null) === [], 'Mit dem Paket nicht buchbar: Apps anderer Pakete');
-$k = Apps::kosten($preise, ['verein', 'vertrieb']);
-pruefe($k['netto'] === 3900 && $k['pakete'] === ['verein'] && count($k['apps']) === 1 && str_starts_with($k['apps'][0][1], 'Paket Vereinsverwaltung (Mitglieder, FIBU'),
-    'Nur der Paketpreis (39,00 €), keine weiteren Pakete');
-$k2 = Apps::kosten($preise, ['verein'], ['archiv']);
-pruefe($k2['netto'] === 4400 && count($k2['apps']) === 2, 'Archiv zusätzlich zum Paketpreis');
+$vereinApps = Apps::appsDerPakete(['verein']);
+pruefe($vereinApps === ['fibu', 'archiv', 'rechnungen', 'kontakte', 'projekte', 'personal', 'mitglieder', 'finanzcontrolling', 'projektcontrolling', 'wissen'], 'Paket mit genau seinen Apps');
+pruefe(Apps::paketOhne('verein') === ['lieferanten', 'anfragen', 'ausschreibungen', 'bestellungen', 'eingangsrechnungen', 'vertraege', 'ausgaben', 'crm', 'marketing', 'agil', 'fahrtenbuch', 'vertriebscontrolling'] && Apps::paketOhne(null) === [], 'Nicht im Paket: die übrigen Apps');
+$k = Apps::kosten($preise, ['verein']);
+pruefe($k['netto'] === 3900 && $k['pakete'] === ['verein'] && count($k['apps']) === 1 && str_starts_with($k['apps'][0][1], 'Paket Vereinsverwaltung (Mitglieder, FIBU, Archiv'),
+    'Nur der Paketpreis (39,00 €)');
 pruefe(Apps::an(['apps_aus' => 'crm', 'testzeitraum' => 0, 'paket' => 'verein'], 'webagent'), 'KI-Assistent immer an');
 pruefe(str_contains(Apps::kostenAngaben($k)[0][1], 'Paket Vereinsverwaltung'), 'Mail-Angaben nennen das Paket');
 
 // ---------- Registrierung: Testzeitraum mit Paket ----------
-[$org4] = testOrg($pdo, 'verein4');
+[$org4] = testOrg($pdo, 'verein4', null, ['rechtsform' => 'e. V.']);
 Apps::testStarten($pdo, $org4);
 pruefe(!in_array('mitglieder', Apps::freigeschaltet($orgs->nachId($org4)), true), 'Testzeitraum ohne Paket: keine Mitglieder');
 Apps::testStarten($pdo, $org4, ['verein']);
@@ -101,53 +99,25 @@ $o4 = $orgs->nachId($org4);
 $testKosten = Apps::kostenFuerOrg($preise, $o4) + ['test' => true];
 pruefe(Apps::imTestmodus($o4) && in_array('mitglieder', Apps::freigeschaltet($o4), true)
     && str_contains(Apps::kostenAngaben($testKosten)[0][1], 'Paket Vereinsverwaltung'), 'Testzeitraum mit Paket: Mitglieder frei, Mails nennen das Paket');
-pruefe(Apps::freigeschaltet($o4) === ['fibu', 'rechnungen', 'kontakte', 'projekte', 'personal', 'mitglieder'], 'Testzeitraum mit Paket Vereinsverwaltung: nur die Apps des Pakets');
-pruefe(Apps::testUmfang('verein') === 'die Apps des Pakets Vereinsverwaltung' && Apps::testUmfang(null) === 'alle Apps' && Apps::testUmfang('finanzen') === 'alle Apps'
+pruefe(Apps::freigeschaltet($o4) === $vereinApps, 'Testzeitraum mit Paket Vereinsverwaltung: nur die Apps des Pakets');
+pruefe(Apps::testUmfang('verein') === 'die Apps des Pakets Vereinsverwaltung' && Apps::testUmfang(null) === 'alle Apps'
     && str_contains(Apps::kostenAngaben($testKosten)[0][1], 'die Apps des Pakets Vereinsverwaltung'), 'Texte zum Testumfang');
 
-// ---------- Kunde werden mit Paket ----------
-[$org3] = testOrg($pdo, 'verein3');
+// ---------- Kunde werden: Paket ergibt sich aus der Rechtsform ----------
+[$org3] = testOrg($pdo, 'verein3', null, ['rechtsform' => 'e. V.']);
 Apps::testStarten($pdo, $org3, ['verein']);
 $gesendet = [];
-$kosten = KundeWerden::abschliessen($pdo, $org3, ['verein'], [], 'monatlich');
+$kosten = KundeWerden::abschliessen($pdo, $org3, 'monatlich');
 $o3 = $orgs->nachId($org3);
-pruefe($o3['paket'] === 'verein' && Apps::freigeschaltet($o3) === ['fibu', 'rechnungen', 'kontakte', 'projekte', 'personal', 'mitglieder'] && $kosten['netto'] === 3900,
-    'Kunde werden: Paket gebucht, seine Apps freigeschaltet, 39,00 € netto');
+pruefe($o3['paket'] === 'verein' && Apps::freigeschaltet($o3) === $vereinApps && $kosten['netto'] === 3900,
+    'Kunde werden als Verein: Vereinsverwaltung gebucht, 39,00 € netto');
+pruefe(Apps::paketFuer('e. V.') === 'verein' && Apps::paketFuer('GmbH') === 'komplett' && Apps::paketFuer('') === 'komplett', 'Paket je Rechtsform');
 
-// ---------- Apps & Kosten: Paket wechseln und Archiv dazubuchen ----------
-$admin3 = KundeWerden::admin($pdo, $org3);
-erwarteFehler(fn() => KundeWerden::appsAendern($pdo, $org3, ['verein'], [], 'monatlich', $admin3), 'unverändert', 'Paket unverändert wird abgelehnt');
-$gesendet = [];
-$erg = KundeWerden::appsAendern($pdo, $org3, ['verein'], ['archiv'], 'monatlich', $admin3);
-pruefe($erg['nachher']['netto'] === 4400 && Apps::an($orgs->nachId($org3), 'archiv') && str_contains(MailVorlage::text($gesendet[0]['m']), 'Neu: ab sofort: Archiv (Zusatz)'),
-    'Archiv zur Vereinsverwaltung dazugebucht (sofort)');
-// Wechsel von der Vereinsverwaltung: als Ganzes zum nächsten 1. vorgemerkt (PaketWechsel)
-$ab = AbrechnungPlan::naechsterErster(date('Y-m-d'));
-$abText = Kuendigung::datumText($ab);
-$gesendet = [];
-$erg = KundeWerden::appsAendern($pdo, $org3, ['finanzen', 'vertrieb'], [], 'monatlich', $admin3);
-$o3 = $orgs->nachId($org3);
-pruefe($o3['paket'] === 'verein' && $o3['paket_neu'] === 'finanzen,vertrieb' && $o3['pakete_ab'] === $ab && $erg['nachher']['netto'] === 3500 && Apps::an($o3, 'mitglieder')
-    && !Apps::an(PaketWechsel::stand($o3, $ab), 'mitglieder') && Apps::an(PaketWechsel::stand($o3, $ab), 'crm'), 'Wechsel zu Finanzen und Vertrieb zum nächsten 1. vorgemerkt');
-$angaben = array_column($gesendet[0]['m']['angaben'], 1, 0);
-pruefe(str_contains($angaben['Abbestellt zum ' . $abText] ?? '', 'Paket Vereinsverwaltung') && str_contains($angaben['Neu zum ' . $abText] ?? '', 'Paket Vertrieb'), 'Mail nennt abbestelltes und neues Paket mit Datum');
-KundeWerden::appsAendern($pdo, $org3, ['verein'], [], 'monatlich', $admin3);
-$o3 = $orgs->nachId($org3);
-pruefe($o3['paket'] === 'verein' && $o3['paket_neu'] === 'verein' && Apps::an($o3, 'archiv') && !Apps::an(PaketWechsel::stand($o3, $ab), 'crm') && !Apps::an(PaketWechsel::stand($o3, $ab), 'archiv'),
-    'Vereinsverwaltung wieder gewählt: Wechsel verworfen, Archiv zum nächsten 1. abbestellt');
-
-// ---------- Nachrüsten: Mitglieder nicht geschenkt, Umstellung auf Pakete ----------
+// ---------- Nachrüsten: Spalte paket ----------
 $pdo->exec('ALTER TABLE kbs_organisationen DROP COLUMN paket');
-$pdo->prepare("UPDATE kbs_organisationen SET apps_aus = 'crm,rechnungen,fibu,archiv,lieferanten,anfragen,ausschreibungen,bestellungen,eingangsrechnungen,vertraege,ausgaben', testzeitraum = 0 WHERE id = ?")->execute([$fremd]);
-$pdo->prepare("UPDATE kbs_organisationen SET apps_aus = '', testzeitraum = 0 WHERE id = ?")->execute([$org]);
 Db::nachruesten($pdo);
-pruefe($orgs->nachId($fremd)['paket'] === 'vertrieb,arbeit' && $orgs->nachId($fremd)['apps_aus'] === 'fibu,archiv,rechnungen,lieferanten,anfragen,ausschreibungen,bestellungen,eingangsrechnungen,vertraege,ausgaben,mitglieder,finanzcontrolling,vertriebscontrolling,projektcontrolling,wissen'
-    && $orgs->nachId($org)['paket'] === 'finanzen,vertrieb,arbeit' && $orgs->nachId($org)['apps_aus'] === 'mitglieder,finanzcontrolling,vertriebscontrolling,projektcontrolling,wissen',
-    'Nachrüsten: Spalte paket angelegt, Mitglieder abgeschaltet, Pakete aus den bisherigen Apps');
 pruefe((int)$pdo->query("SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kbs_organisationen' AND COLUMN_NAME = 'paket'")->fetchColumn() === 60,
-    'Spalte paket für mehrere Pakete verbreitert');
-Db::nachruesten($pdo);
-pruefe($orgs->nachId($fremd)['paket'] === 'vertrieb,arbeit' && $orgs->nachId($fremd)['apps_aus'] === 'fibu,archiv,rechnungen,lieferanten,anfragen,ausschreibungen,bestellungen,eingangsrechnungen,vertraege,ausgaben,mitglieder,finanzcontrolling,vertriebscontrolling,projektcontrolling,wissen', 'Zweites Nachrüsten ändert nichts');
+    'Nachrüsten legt die Spalte paket wieder an');
 Mail::$abfangen = null;
 
 // ---------- Standardbeiträge je Mitgliedsart (Einstellungen → Mitgliedsbeiträge) ----------
@@ -176,3 +146,4 @@ $imp = MitgliederImport::pruefen($mb, MitgliederImport::lesen("Nachname;Mitglied
 pruefe($imp[0]['werte']['beitrag'] === 3000 && $imp[0]['werte']['turnus'] === 'jaehrlich' && $imp[1]['werte']['beitrag'] === 700,
     'CSV-Import: leerer Beitrag = Standard der Art, angegebener Beitrag bleibt');
 pruefe($std !== [] && (new Mitglieder($pdo, $org))->standardBeitraege() === [], 'Standardbeiträge gelten nur für die eigene Organisation');
+

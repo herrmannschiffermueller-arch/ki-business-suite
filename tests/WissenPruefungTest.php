@@ -3,7 +3,7 @@
 $pdo = Db::get();
 $orgs = new Organisationen($pdo);
 [$org, $admin] = testOrg($pdo, 'wiss-p');
-Apps::paketeSpeichern($pdo, $org, ['wissen']);
+Apps::paketeSpeichern($pdo, $org, ['komplett']);
 $ben = new Benutzer($pdo, $org);
 $m1 = $ben->einladen(['name' => 'Mia Eins', 'email' => 'm1@wiss-p.test', 'benutzername' => 'm1-wiss-p'], 'mitglied', $orgs->nachId($org), 'u', fn() => null);
 $m2 = $ben->einladen(['name' => 'Max Zwei', 'email' => 'm2@wiss-p.test', 'benutzername' => 'm2-wiss-p'], 'mitglied', $orgs->nachId($org), 'u', fn() => null);
@@ -76,6 +76,6 @@ pruefe($wA->zurFreigabe() === [], 'Nach dem Veröffentlichen verschwindet der Ei
 
 // ---------- Mandanten ----------
 [$org2, $admin2] = testOrg($pdo, 'wiss-p2');
-Apps::paketeSpeichern($pdo, $org2, ['wissen']);
+Apps::paketeSpeichern($pdo, $org2, ['komplett']);
 $wF = new Wissen($pdo, $org2, $admin2);
 pruefe($wF->zuPruefen() === [] && $wF->zurFreigabe() === [] && $wF->zaehler() === ['freigabe' => 0, 'pruefen' => 0], 'Andere Organisation: keine Fälligkeiten');

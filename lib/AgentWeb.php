@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Websuche des KI-Assistenten (Baustein „websuche“, für alle Benutzer der freigeschalteten Organisation, nur im Modus
+ * Websuche des KI-Assistenten (von einem Administrator eingeschaltet, für alle Benutzer der Organisation, nur im Modus
  * „Mit KI-Modell“): Suche bei DuckDuckGo und Abruf öffentlicher Webseiten durch den Webserver.
  *
  * Schutz: Abgerufen werden nur öffentliche Adressen; der Rechnername wird vorab aufgelöst, die Verbindung auf die
@@ -31,7 +31,7 @@ final class AgentWeb
     /** null, wenn die Organisation gerade keine Websuche nutzen darf. */
     public static function fuer(array $org): ?self
     {
-        return !Agent::lokal($org) && in_array('websuche', AgentBausteine::aktiv($org), true) ? new self() : null;
+        return !Agent::lokal($org) && AgentBausteine::eingeschaltet($org, 'websuche') ? new self() : null;
     }
 
     /** @param bool $mitSuche false, wenn der Anbieter selbst sucht (Claude direkt) */

@@ -5,7 +5,7 @@ require __DIR__ . '/_einstellungen.php';
 // Eigenes Firmenpostfach: immer das des angemeldeten Benutzers, nie eine ID aus dem Formular.
 $bp = new BenutzerPostfach(db(), $ich['org_id']);
 $server = $bp->server();
-$mitAssistent = in_array('mail', AgentBausteine::aktiv($ich['org']), true);
+$mitAssistent = AgentBausteine::eingeschaltet($ich['org'], 'mail');
 
 if (istPost()) {
     csrfPruefen();
@@ -49,7 +49,7 @@ if ($server !== null) {
 ?>
 <div class="grid max-w-4xl gap-6 md:grid-cols-2">
   <section class="karte">
-    <div class="karte-kopf"><h2 class="karte-titel">Mein Profil</h2></div>
+    <div class="karte-kopf"><h2 class="karte-titel">Mein Profil</h2><a class="text-sm underline underline-offset-4" href="<?= e(url('einstellungen/mail-design.php')) ?>">Meine E-Mail-Signatur</a></div>
     <form method="post" enctype="multipart/form-data" class="flex flex-wrap items-center gap-4 border-b border-linie px-5 py-4"><?= csrfFeld() ?>
       <input type="hidden" name="MAX_FILE_SIZE" value="<?= Profilbild::MAX_BYTES ?>">
       <?= profilbildHtml($b, 'size-20 bg-primaer text-2xl text-primaer-text ring-4 ring-linie') ?>

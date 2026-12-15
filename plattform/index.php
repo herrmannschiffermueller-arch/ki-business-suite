@@ -94,7 +94,7 @@ if (istPost()) {
             }
         }
     } elseif ($aktion === 'apps') {
-        // Gebuchte Pakete und Zusatz der Organisation (daraus ergeben sich die freigeschalteten Apps) und eigene Preise
+        // Paket der Organisation (daraus ergeben sich die freigeschalteten Apps) und eigene Preise
         $org = $plattform->organisation($orgId);
         if ($org === null) {
             flash('Die Organisation existiert nicht mehr.', 'fehler');
@@ -102,54 +102,29 @@ if (istPost()) {
             $preisliste = Apps::preise(db());
             try {
                 // Zuerst prüfen: bei ungültiger Auswahl oder ungültigem Betrag bleibt alles unverändert.
-                [$pakete, $zusatz] = Apps::auswahlPruefen(array_filter((array)($_POST['pakete'] ?? []), 'is_string'), array_filter((array)($_POST['zusatz'] ?? []), 'is_string'));
-                // In einer Transaktion mit gesperrter Organisation; bei laufender Kündigung abgelehnt (nichts gespeichert)
-                // Laufender Vertrag: Neues sofort, Abbestelltes zum Ende vorgemerkt (PaketWechsel, wie beim Kunden); die
-                // Zahlungsweise bleibt die geplante (ein vorgemerkter Wechsel des Kunden bleibt bestehen)
-                ['kostenVorher' => $kostenVorher, 'preiseNachher' => $preiseNachher, 'warTest' => $warTest, 'vorher' => $vorher, 'nachher' => $nachher,
-                    'wechsel' => $wechsel, 'wegApps' => $wegApps, 'kommendApps' => $kommendApps, 'zurueckApps' => $zurueckApps, 'preiseGeaendert' => $preiseGeaendert]
-                    = $plattform->ohneLaufendeKuendigung($orgId, static function () use ($plattform, $orgId, $preisliste, $pakete, $zusatz): array {
+                $pakete = Apps::auswahlPruefen(array_filter((array)($_POST['pakete'] ?? []), 'is_string'));
+                // In einer Transaktion mit gesperrter Organisation; bei laufender Kündigung abgelehnt (nichts gespeichert).
+                // Ein Paketwechsel gilt sofort.
+                ['kostenVorher' => $kostenVorher, 'preiseNachher' => $preiseNachher, 'warTest' => $warTest, 'vorher' => $vorher, 'nachher' => $nachher]
+                    = $plattform->ohneLaufendeKuendigung($orgId, static function () use ($plattform, $orgId, $preisliste, $pakete): array {
                         $org = $plattform->organisation($orgId);
-                        $geplant = PaketWechsel::geplant($org);
-                        $kostenVorher = Apps::kostenFuerOrg($preisliste, $geplant);
-                        [$preiseVorher, $preiseNachher] = Apps::orgPreiseSpeichern(db(), $orgId, (array)($_POST['preis'] ?? []));
-                        $preiseGeaendert = $preiseVorher != $preiseNachher;
+                        $kostenVorher = Apps::kostenFuerOrg($preisliste, $org);
+                        [, $preiseNachher] = Apps::orgPreiseSpeichern(db(), $orgId, (array)($_POST['preis'] ?? []));
                         $warTest = Apps::imTestmodus($org);
-                        $vorher = Apps::freigeschaltet($org); // im Testzeitraum: alle bzw. nach Ablauf keine
-                        $wechsel = null;
+                        $vorher = Apps::freigeschaltet($org); // im Testzeitraum: die Apps des Pakets bzw. nach Ablauf keine
                         if ($warTest) {
-                            Apps::testBeenden(db(), $orgId); // Speichern legt die Pakete fest und beendet den Testzeitraum
-                            [, $nachher] = Apps::paketeSpeichern(db(), $orgId, $pakete, $zusatz);
-                        } else {
-                            $wechsel = PaketWechsel::aendern(db(), $orgId, $pakete, $zusatz, Apps::zahlungsweise($geplant['zahlungsweise'] ?? null));
-                            $nachher = Apps::freigeschaltet($plattform->organisation($orgId));
+                            Apps::testBeenden(db(), $orgId); // Speichern legt das Paket fest und beendet den Testzeitraum
                         }
-                        $geplantNachher = Apps::freigeschaltet(PaketWechsel::geplant($plattform->organisation($orgId)));
-                        $wegApps = array_values(array_diff($nachher, $geplantNachher));
-                        $kommendApps = $zurueckApps = [];
-                        if (!$warTest) {
-                            $kommendApps = array_values(array_diff($geplantNachher, $nachher));
-                            // Zurückgenommen: Vorgemerktes von vorher (Abbestellung bzw. künftige App), das jetzt nicht mehr ansteht
-                            $geplantVorher = Apps::freigeschaltet($geplant);
-                            $zurueckApps = array_values(array_merge(
-                                array_intersect(array_diff($vorher, $geplantVorher), $geplantNachher, $nachher),
-                                array_diff($geplantVorher, $vorher, $geplantNachher, $nachher)
-                            ));
-                        }
-                        return compact('kostenVorher', 'preiseNachher', 'warTest', 'vorher', 'nachher', 'wechsel', 'wegApps', 'kommendApps', 'zurueckApps', 'preiseGeaendert');
+                        [, $nachher] = Apps::paketeSpeichern(db(), $orgId, $pakete);
+                        return compact('kostenVorher', 'preiseNachher', 'warTest', 'vorher', 'nachher');
                     });
-                if ($wechsel !== null && $wechsel['neu'] !== []) {
-                    PlattformAbrechnung::nachholen(db(), $orgId); // Zusatzrechnung eines Jahreskunden, nach dem Commit; wirft nie
-                }
-                $kostenNachher = Apps::kosten(array_replace($preisliste, $preiseNachher), $pakete, $zusatz);
+                $kostenNachher = Apps::kosten(array_replace($preisliste, $preiseNachher), $pakete);
                 if (!$warTest && $vorher === $nachher && $kostenVorher['apps'] === $kostenNachher['apps']) {
-                    flash('Die Pakete und Preise von „' . $org['name'] . '“ sind unverändert.');
+                    flash('Paket und Preise von „' . $org['name'] . '“ sind unverändert.');
                 } else {
-                    $mail = Plattform::appsMail($org, $org['admin'], $vorher, $nachher, absoluteUrl('anmelden.php'), $kostenNachher,
-                        $wegApps !== [] || $kommendApps !== [] ? ($wechsel['ab'] ?? null) : null, $wegApps, $zurueckApps, $kommendApps, $preiseGeaendert);
-                    $wechselSatz = $wechsel !== null ? KundeWerden::wechselText($wechsel) : '';
-                    flash('Die Pakete und Preise von „' . $org['name'] . '“ sind gespeichert.' . ($warTest ? ' Der Testzeitraum ist damit beendet.' : '')
-                        . ($wechselSatz !== '' ? ' ' . $wechselSatz : '') . $benachrichtigen($org, $mail));
+                    $mail = Plattform::appsMail($org, $org['admin'], $vorher, $nachher, absoluteUrl('anmelden.php'), $kostenNachher);
+                    flash('Paket und Preise von „' . $org['name'] . '“ sind gespeichert.' . ($warTest ? ' Der Testzeitraum ist damit beendet.' : '')
+                        . $benachrichtigen($org, $mail));
                 }
                 if ($warTest) {
                     // Testzeitraum beendet = Vertragsstart; erst nach dem Commit (außerhalb von ohneLaufendeKuendigung), wirft nie
@@ -157,16 +132,6 @@ if (istPost()) {
                 }
             } catch (EingabeFehler $ex) {
                 flash('„' . $org['name'] . '“ – ' . $ex->getMessage() . ' Es wurde nichts gespeichert.', 'fehler');
-            }
-        }
-    } elseif ($aktion === 'agent_bausteine') {
-        $org = $plattform->organisation($orgId);
-        if ($org !== null) {
-            try {
-                AgentBausteine::setzen(db(), $orgId, array_filter((array)($_POST['bausteine'] ?? []), 'is_string'));
-                flash('Die KI-Assistent-Bausteine von „' . $org['name'] . '“ sind gespeichert.');
-            } catch (EingabeFehler $ex) {
-                flash('„' . $org['name'] . '“ – ' . $ex->getMessage(), 'fehler');
             }
         }
     } elseif ($aktion === 'max_benutzer') {
@@ -368,9 +333,12 @@ $zeit = static fn(?string $t): string => $t ? date('d.m.Y, H:i', strtotime($t)) 
 // Plattform-Abrechnung: Hinweise (nicht eingeschaltet, fehlende Voraussetzungen) und Liste (Fehler zuerst, höchstens 100)
 $abrechnungHinweise = $abrechnung->aktiv() ? [] : ['Die automatische Abrechnung ist nicht eingeschaltet.'];
 $abrechnungHinweise = array_merge($abrechnungHinweise, $abrechnung->voraussetzungen());
+if ($alle === []) {
+    $abrechnungHinweise = []; // Frisch eingerichtete Plattform: ohne Organisation gibt es noch nichts abzurechnen
+}
 $abrechnungen = $abrechnung->liste();
 $abrechnungFehler = $abrechnung->anzahlFehler();
-$abrechnungArt = ['monat' => 'Monat', 'jahr' => 'Jahr', 'zusatz' => 'Zusatzbuchung', 'gutschrift' => 'Gutschrift'];
+$abrechnungArt = ['monat' => 'Monat', 'jahr' => 'Jahr', 'gutschrift' => 'Gutschrift'];
 $abrechnungStatus = ['offen' => ['offen', ''], 'erstellt' => ['erstellt, nicht versendet', 'badge-warn'], 'versendet' => ['versendet', 'badge-plus'],
     'fehler' => ['Fehler', 'badge-minus'], 'entfaellt' => ['entfällt', '']];
 $zahlBadge = ['ueberfaellig' => 'badge-minus', 'offen' => 'badge-warn', 'auszuzahlen' => 'badge-warn', 'bezahlt' => 'badge-plus', 'ausgezahlt' => 'badge-plus', 'verrechnet' => 'badge-plus'];
@@ -537,10 +505,10 @@ eingangKopf('Plattform-Verwaltung', 'hanse', 'bg-papier', suiteCss());
     </summary>
     <form method="post" class="karte-inhalt">
       <?= csrfFeld() ?><input type="hidden" name="filter" value="<?= e($filter) ?>">
-      <?php if ($preislisteLeer): ?><div class="hinweis hinweis-fehler mb-4" role="status">Die Preisliste ist noch leer: Bei einer Neuregistrierung kosten alle Pakete 0,00 €. Bitte hier die Monatspreise eintragen und speichern. Eigene Preise einzelner Organisationen (Preisfelder unter „Gebuchte Pakete“) gelten nicht für die Registrierung.</div><?php endif; ?>
-      <p class="text-sm text-leise">Gilt für alle Organisationen ohne eigenen Preis. Die Registrierung zeigt diese Preise bei der Auswahl der Pakete; die Gesamtkosten stehen in den E-Mails an dich und an die Organisation. Leer = 0,00 €.</p>
+      <?php if ($preislisteLeer): ?><div class="hinweis hinweis-fehler mb-4" role="status">Die Preisliste ist noch leer: Bei einer Neuregistrierung kosten beide Pakete 0,00 €. Bitte hier die Monatspreise eintragen und speichern. Eigene Preise einzelner Organisationen (Preisfelder unter „Gebuchte Pakete“) gelten nicht für die Registrierung.</div><?php endif; ?>
+      <p class="text-sm text-leise">Gilt für alle Organisationen ohne eigenen Preis. Die Registrierung zeigt den Preis des jeweiligen Pakets; die Gesamtkosten stehen in den E-Mails an dich und an die Organisation. Leer = 0,00 €.</p>
       <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <?php foreach (Apps::preisPositionen() as $ps => $psName): $paketSchluessel = str_starts_with($ps, 'paket_') ? substr($ps, 6) : null; ?>
+        <?php foreach (Apps::preisPositionen() as $ps => $psName): $paketSchluessel = substr($ps, 6); ?>
           <div>
             <label class="label" for="preis-<?= e($ps) ?>"><?= e($psName) ?></label>
             <div class="relative">
@@ -548,7 +516,7 @@ eingangKopf('Plattform-Verwaltung', 'hanse', 'bg-papier', suiteCss());
                      value="<?= e(Geld::format($preise[$ps])) ?>" placeholder="0,00" maxlength="12">
               <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-leise" aria-hidden="true">€</span>
             </div>
-            <p class="hilfe mt-1"><?= $paketSchluessel !== null ? e(implode(', ', Apps::namen(Apps::PAKETE[$paketSchluessel][2]))) . (in_array($paketSchluessel, Apps::ALLEIN, true) ? ' · abschließend' : '') : 'nur zusammen mit dem Paket buchbar' ?></p>
+            <p class="hilfe mt-1"><?= e(implode(', ', Apps::namen(Apps::PAKETE[$paketSchluessel][2]))) ?></p>
           </div>
         <?php endforeach; ?>
       </div>
@@ -650,36 +618,31 @@ eingangKopf('Plattform-Verwaltung', 'hanse', 'bg-papier', suiteCss());
             <?php endif; ?>
           </div>
         </div>
-        <?php $freigeschaltet = Apps::freigeschaltet($o); $oPakete = Apps::pakete($o['paket'] ?? null); $oZusatz = Apps::gebuchterZusatz($o);
-              $eigene = Apps::orgPreise($o); $kosten = Apps::kosten(Apps::preiseFuer($preise, $o), $oPakete, $oZusatz);
-              // Vorauswahl = geplanter Stand samt Vormerkungen (sonst nähme Speichern eine vorgemerkte Abbestellung zurück)
-              $oGeplant = PaketWechsel::geplant($o); $gPakete = Apps::pakete($oGeplant['paket'] ?? null); $gZusatz = Apps::gebuchterZusatz($oGeplant); ?>
+        <?php $freigeschaltet = Apps::freigeschaltet($o); $oPakete = Apps::pakete($o['paket'] ?? null);
+              $eigene = Apps::orgPreise($o); $kosten = Apps::kosten(Apps::preiseFuer($preise, $o), $oPakete);
+              $oWahl = $oPakete[0] ?? Apps::paketFuer((string)$o['rechtsform']); ?>
         <form method="post" class="border-t border-linie bg-papier/50 px-5 py-4" aria-labelledby="apps-<?= (int)$o['id'] ?>">
           <?= csrfFeld() ?><input type="hidden" name="org" value="<?= (int)$o['id'] ?>"><input type="hidden" name="filter" value="<?= e($filter) ?>">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 id="apps-<?= (int)$o['id'] ?>" class="text-sm font-semibold text-tinte">Gebuchte Pakete <span class="font-normal text-leise">· <?= $oPakete === [] ? 'keine' : e(Apps::paketNamen($oPakete)) ?> · <?= count($freigeschaltet) ?> Apps · <?= e(Apps::preisText($kosten['netto'])) ?> / Monat netto</span></h3>
-            <p class="text-xs text-leise">Übersicht, Einstellungen, KI-Assistent, Taschenrechner und Notizblock sind immer verfügbar. Die Vereinsverwaltung ist abschließend. Preis leer = Preisliste.</p>
+            <h3 id="apps-<?= (int)$o['id'] ?>" class="text-sm font-semibold text-tinte">Gebuchtes Paket <span class="font-normal text-leise">· <?= $oPakete === [] ? 'keines' : e(Apps::paketNamen($oPakete)) ?> · <?= count($freigeschaltet) ?> Apps · <?= e(Apps::preisText($kosten['netto'])) ?> / Monat netto</span></h3>
+            <p class="text-xs text-leise">Übersicht, Einstellungen, KI-Assistent, Taschenrechner, Notizblock und To-Do-Liste sind immer verfügbar. Preis leer = Preisliste.</p>
           </div>
-          <?php if (!empty($o['pakete_ab']) || !empty($o['zahlungsweise_ab'])): ?>
-            <p class="mt-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-tinte" role="note">Vorgemerkt:
-              <?= !empty($o['pakete_ab']) ? 'ab ' . e(Kuendigung::datumText((string)$o['pakete_ab'])) . ' gebucht: ' . e(Apps::paketNamen($gPakete) . ($gZusatz !== [] ? ' + ' . implode(', ', Apps::namen($gZusatz)) : '')) . '. ' : '' ?>
-              <?= !empty($o['zahlungsweise_ab']) ? e(Apps::ZAHLUNGSWEISEN[Apps::zahlungsweise($o['zahlungsweise_neu'] ?? null)]) . ' ab ' . e(Kuendigung::datumText((string)$o['zahlungsweise_ab'])) . '. ' : '' ?>
-              Angehakt ist der geplante Stand; neu Angehaktes gilt sofort, Abgewähltes zum Ende des Zeitraums.</p>
+          <?php if (!empty($o['zahlungsweise_ab'])): ?>
+            <p class="mt-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-tinte" role="note">Vorgemerkt: <?= e(Apps::ZAHLUNGSWEISEN[Apps::zahlungsweise($o['zahlungsweise_neu'] ?? null)]) ?> ab <?= e(Kuendigung::datumText((string)$o['zahlungsweise_ab'])) ?>.</p>
           <?php endif; ?>
           <?php if (Apps::imTestmodus($o)): ?>
-            <p class="mt-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-tinte">Im kostenlosen Testzeitraum sind <?= e(Apps::testUmfang($oPakete)) ?> freigeschaltet<?= Apps::testAbgelaufen($o) ? ' – er ist abgelaufen, die Apps sind gesperrt' : '' ?>. „Pakete und Preise speichern“ beendet den Testzeitraum und schaltet nur die angehakten Pakete frei.</p>
+            <p class="mt-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-tinte">Im kostenlosen Testzeitraum sind <?= e(Apps::testUmfang($oPakete)) ?> freigeschaltet<?= Apps::testAbgelaufen($o) ? ' – er ist abgelaufen, die Apps sind gesperrt' : '' ?>. „Paket und Preise speichern“ beendet den Testzeitraum und schaltet das gewählte Paket frei.</p>
           <?php endif; ?>
-          <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          <div class="mt-3 grid gap-2 sm:grid-cols-2">
             <?php foreach (Apps::preisPositionen() as $ps => $psName):
-                $paketSchluessel = str_starts_with($ps, 'paket_') ? substr($ps, 6) : null;
-                $fid = 'paket-' . (int)$o['id'] . '-' . $ps;
-                $angehakt = $paketSchluessel !== null ? in_array($paketSchluessel, $gPakete, true) : in_array($ps, $gZusatz, true); ?>
+                $paketSchluessel = substr($ps, 6);
+                $fid = 'paket-' . (int)$o['id'] . '-' . $ps; ?>
               <div class="app-wahl flex items-start gap-2.5 rounded-lg border border-linie bg-flaeche px-3 py-2.5 text-sm hover:border-akzent/60 has-[:checked]:border-akzent/70">
-                <input type="checkbox" class="mt-0.5 size-4 shrink-0 cursor-pointer accent-akzent" id="<?= e($fid) ?>"
-                       name="<?= $paketSchluessel !== null ? 'pakete[]' : 'zusatz[]' ?>" value="<?= e($paketSchluessel ?? $ps) ?>"<?= $angehakt ? ' checked' : '' ?>>
+                <input type="radio" class="mt-0.5 size-4 shrink-0 cursor-pointer accent-akzent" id="<?= e($fid) ?>"
+                       name="pakete[]" value="<?= e($paketSchluessel) ?>"<?= $oWahl === $paketSchluessel ? ' checked' : '' ?>>
                 <div class="min-w-0 flex-1">
                   <label for="<?= e($fid) ?>" class="block cursor-pointer"><span class="font-medium text-tinte"><?= e($psName) ?></span>
-                    <span class="block text-xs leading-snug text-leise"><?= $paketSchluessel !== null ? e(implode(', ', Apps::namen(Apps::PAKETE[$paketSchluessel][2]))) : 'nur zusammen mit der Vereinsverwaltung' ?></span></label>
+                    <span class="block text-xs leading-snug text-leise"><?= e(implode(', ', Apps::namen(Apps::PAKETE[$paketSchluessel][2]))) ?></span></label>
                   <div class="mt-2 flex items-center gap-2">
                     <label class="sr-only" for="<?= e($fid) ?>-preis">Preis <?= e($psName) ?> pro Monat netto</label>
                     <div class="relative w-28">
@@ -694,19 +657,8 @@ eingangKopf('Plattform-Verwaltung', 'hanse', 'bg-papier', suiteCss());
             <?php endforeach; ?>
           </div>
           <div class="mt-3 flex justify-end">
-            <button type="submit" name="aktion" value="apps" class="btn btn-primaer btn-klein">Pakete und Preise speichern</button>
+            <button type="submit" name="aktion" value="apps" class="btn btn-primaer btn-klein">Paket und Preise speichern</button>
           </div>
-        </form>
-        <form method="post" class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-linie bg-papier/50 px-5 py-3" aria-labelledby="bausteine-<?= (int)$o['id'] ?>">
-          <?= csrfFeld() ?><input type="hidden" name="org" value="<?= (int)$o['id'] ?>"><input type="hidden" name="filter" value="<?= e($filter) ?>">
-          <h3 id="bausteine-<?= (int)$o['id'] ?>" class="text-sm font-semibold text-tinte">KI-Assistent-Bausteine</h3>
-          <?php foreach (AgentBausteine::LISTE as $kennung => [$bName, $bText]): ?>
-            <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-text" title="<?= e($bText) ?>">
-              <input type="checkbox" class="size-4 accent-akzent" name="bausteine[]" value="<?= e($kennung) ?>"<?= in_array($kennung, AgentBausteine::aktiv($o), true) ? ' checked' : '' ?>>
-              <span><?= e($bName) ?></span>
-            </label>
-          <?php endforeach; ?>
-          <button type="submit" name="aktion" value="agent_bausteine" class="btn btn-rand btn-klein ml-auto">Bausteine speichern</button>
         </form>
         <?php if ($kdg !== null): ?>
           <div class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-linie px-5 py-3 text-sm" id="kuendigung-<?= (int)$o['id'] ?>">

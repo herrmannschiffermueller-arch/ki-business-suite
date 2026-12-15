@@ -103,7 +103,7 @@ $kuR = (new Rechnungen($pdo, $ku))->entwurfSpeichern(null, ['kontakt_id' => $kuK
 pruefe(Geld::ausDb((new Rechnungen($pdo, $ku))->nachId($kuR)['ust']) === 0, 'Kleinunternehmer: Rechnung ohne Umsatzsteuer');
 
 // Angaben in Mails bei jährlicher Zahlung: Jahresbetrag nach Rabatt mit Hinweis
-$jahresKosten = Apps::kosten(['paket_finanzen' => 2000, 'paket_vertrieb' => 1000], ['finanzen', 'vertrieb']) + ['zahlungsweise' => 'jaehrlich'];
+$jahresKosten = Apps::kosten(['paket_komplett' => 3000], ['komplett']) + ['zahlungsweise' => 'jaehrlich'];
 $zahlZeile = array_column(Apps::kostenAngaben($jahresKosten), 1, 0)['Zahlungsweise'];
 pruefe(str_contains($zahlZeile, '406,98') && str_contains($zahlZeile, 'inkl. 5 % Jahresrabatt'), 'kostenAngaben jährlich: 406,98 € inkl. 5 % Jahresrabatt');
 pruefe(!str_contains(array_column(Apps::kostenAngaben(['zahlungsweise' => 'monatlich'] + $jahresKosten), 1, 0)['Zahlungsweise'], 'Jahresrabatt'), 'monatlich ohne Rabatthinweis');

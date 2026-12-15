@@ -65,7 +65,7 @@ final class Kontakte
 
     public function liste(string $suche = '', string $typ = '', string $rolle = '', int $grenze = 500): array
     {
-        $sql = 'SELECT k.*, f.firmenname AS firma_name FROM kbs_kontakte k LEFT JOIN kbs_kontakte f ON f.id = k.firma_id AND f.org_id = k.org_id WHERE k.org_id = ?';
+        $sql = 'SELECT k.*, f.firmenname AS firma_name, f.ort AS firma_ort FROM kbs_kontakte k LEFT JOIN kbs_kontakte f ON f.id = k.firma_id AND f.org_id = k.org_id WHERE k.org_id = ?';
         $p = [$this->orgId];
         if (in_array($typ, ['person', 'firma'], true)) {
             $sql .= ' AND k.typ = ?';
@@ -122,7 +122,8 @@ final class Kontakte
         return Tresor::sortieren($stmt->fetchAll(), fn($k) => $k['nachname'] . ' ' . $k['vorname']);
     }
 
-    public function speichern(?int $id, array $d): int
+    /** Prüft die Eingaben eines Kontakts (ohne Datenbank, ohne Firmenzuordnung); wirft EingabeFehler. Gibt Art und bereinigte Felder zurück. */
+    public function pruefen(array $d): array
     {
         $typ = (string)($d['typ'] ?? 'person');
         if (!in_array($typ, ['person', 'firma'], true)) {
@@ -151,6 +152,12 @@ final class Kontakte
         if ($w['website'] !== '' && !preg_match('#^https?://#i', $w['website'])) {
             $w['website'] = 'https://' . $w['website'];
         }
+        return [$typ, $w];
+    }
+
+    public function speichern(?int $id, array $d): int
+    {
+        [$typ, $w] = $this->pruefen($d);
         // Personen einer Firma haben keine eigene Anschrift und Website – beides kommt aus der Firma.
         if ($typ === 'person' && !empty($d['firma_id'])) {
             foreach (self::VON_FIRMA as $feld) {
@@ -213,6 +220,7 @@ final class Kontakte
     public function loeschen(int $id): void
     {
         $this->nachId($id) ?? throw new EingabeFehler('Kontakt nicht gefunden.');
+        KontaktFoto::entfernen($this->pdo, $this->orgId, $id); // Foto-Datei mit löschen
         $this->pdo->prepare('DELETE FROM kbs_kontakte WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
     }
 

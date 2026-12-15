@@ -14,6 +14,8 @@ final class Kommunikation
     public const MAX_EMPFAENGER = 20;
     public const MAX_ANHANG_BYTES = 20 * 1024 * 1024;
     public const ARTEN = ['neu' => 'Neue E-Mail', 'antworten' => 'Antworten', 'allen' => 'Allen antworten', 'weiter' => 'Weiterleiten'];
+    /** „Art der E-Mail“ bei einer neuen E-Mail; nach einer Rechnungsmail folgt die Rechnung zum Bestätigen. */
+    public const MAILARTEN = ['rechnung' => 'Mail für eine Rechnung', 'geschaeft' => 'Eine Geschäftsmail'];
     private const MAX_ZITAT = 20_000;
 
     /**
@@ -272,12 +274,7 @@ final class Kommunikation
         }
 
         $name = $konto['name'] !== '' ? $konto['name'] : (string)$benutzer['name'];
-        // HSC-SA-Design wie beim KI-Assistenten: Name und Porträt stehen fest, also nur für den Besitzer in der eigenen Organisation
-        if (AgentBausteine::eigeneOrg($org) && AgentBausteine::besitzer($org, $pdo) === (int)$benutzer['id']) {
-            $design = ['html' => HscMailDesign::html($betreff, $text), 'text' => HscMailDesign::text($text), 'bilder' => HscMailDesign::bilder()];
-        } else {
-            $design = GeschaeftsMail::bauen($org, (int)$benutzer['id'], (string)$benutzer['name'], $betreff, $text, $pdo, (string)$konto['adresse']);
-        }
+        $design = GeschaeftsMail::bauen($org, (int)$benutzer['id'], (string)$benutzer['name'], $betreff, $text, $pdo, (string)$konto['adresse']);
         $design['name'] = $name;
         $mail = ['an' => $an, 'cc' => $cc, 'betreff' => $betreff, 'anhaenge' => $anhaenge];
         if ($art !== 'neu') {
@@ -363,7 +360,7 @@ final class Kommunikation
                 $ergebnis .= (string)$block['text'];
             }
         }
-        $ergebnis = trim(HscMailDesign::ohneSchlussgruss(trim($ergebnis), $stil['gruss']));
+        $ergebnis = trim(GeschaeftsMail::ohneSchlussgruss(trim($ergebnis), $stil['gruss']));
         return $ergebnis !== '' ? $ergebnis : throw new EingabeFehler('Das KI-Modell hat keinen Text geliefert. Bitte versuche es noch einmal.');
     }
 
@@ -381,6 +378,21 @@ final class Kommunikation
             }
         }
         return $liste;
+    }
+
+    /** Kontakt zur ersten Empfängeradresse, die in Kontakte steht (ohne Rücksicht auf Groß- und Kleinschreibung), sonst null. */
+    public static function kontaktZuAdressen(PDO $pdo, int $orgId, array $adressen): ?int
+    {
+        $kontakte = new Kontakte($pdo, $orgId);
+        foreach ($adressen as $adresse) {
+            // Die Suche findet Teiltreffer; zählen darf nur die genau gleiche Adresse
+            foreach ($kontakte->liste((string)$adresse, '', '', 5000) as $k) {
+                if (strcasecmp(trim((string)$k['email']), (string)$adresse) === 0) {
+                    return (int)$k['id'];
+                }
+            }
+        }
+        return null;
     }
 
     private static function datum(string $kopf): string

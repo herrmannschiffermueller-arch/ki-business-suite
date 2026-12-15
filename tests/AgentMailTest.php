@@ -48,7 +48,7 @@ $antworten = [$text('Hallo.')];
 $agent->frage('Hallo');
 pruefe(!in_array('mails_suchen', $werkzeugNamen(), true), 'Ohne Freischaltung keine Mailwerkzeuge');
 
-AgentBausteine::setzen($pdo, $org, ['mail']);
+testSchalter($pdo, $org, ['mail']);
 AgentBausteine::mailSpeichern($pdo, $org, $admin, ['imap_host' => '93.184.215.14', 'gmail_adresse' => 'ich@gmail.com', 'gmail_passwort' => 'abcd efgh']);
 $agent->verlaufLoeschen();
 $antworten = [$text('Hallo.')];
@@ -88,7 +88,7 @@ $antworten = [$ruf('m2', 'mail_senden', ['an' => 'kein-empfaenger', 'betreff' =>
 $r = $agent->frage('Sende');
 pruefe($r['freigabe'] === null && ($letztesErgebnis()['is_error'] ?? false), 'Ungültige Eingaben kommen gar nicht zur Freigabe');
 
-// Senden: erst nach Freigabe, vollständig angezeigt, HSC-SA-Design für die eigene Organisation
+// Senden: erst nach Freigabe, vollständig angezeigt, Mail-Vorlage der Organisation
 $lang = "Hallo Kunde,\n\n" . str_repeat('Satz. ', 100) . 'ENDE';
 $antworten = [$ruf('m3', 'mail_senden', ['an' => 'kunde@example.com', 'betreff' => 'Angebot', 'text' => $lang])];
 $r = $agent->frage('Sende das Angebot');
@@ -98,7 +98,7 @@ pruefe($gesendet === [], 'Vor der Freigabe wird nichts gesendet');
 pruefe($agent->offeneFreigabe()['beschreibung'] === $b, 'Nach dem Neuladen steht dieselbe Beschreibung da');
 $antworten = [$text('Gesendet.')];
 $agent->entscheiden($r['freigabe']['token'], true);
-pruefe(count($gesendet) === 1 && str_contains($gesendet[0], 'Content-ID: <hsc-portrait>') && str_contains($gesendet[0], 'post@firma.test'), 'Eigene Organisation: Versand im HSC-SA-Design');
+pruefe(count($gesendet) === 1 && str_contains(quoted_printable_decode($gesendet[0]), 'class="hm-kopf"') && str_contains($gesendet[0], 'post@firma.test'), 'Versand mit der Mail-Vorlage');
 
 // Ablehnen
 $antworten = [$ruf('m4', 'mail_senden', ['postfach' => 'firma', 'an' => 'kunde@example.com', 'betreff' => 'Nein', 'text' => 'Nein']), $text('Gut.')];
@@ -114,14 +114,14 @@ $antworten = [$text('Verschoben.')];
 $agent->entscheiden($r['freigabe']['token'], true);
 pruefe(str_contains((string)file_get_contents($log), 'UID MOVE 7 "INBOX.Trash"'), 'Nach Freigabe in den Papierkorb verschoben');
 
-// Freigabe offen, Baustein wird abgeschaltet: Ausführung wird verweigert
+// Freigabe offen, der Zugang zum Postfach wird gelöscht: Ausführung wird verweigert
 $antworten = [$ruf('m6', 'mail_senden', ['postfach' => 'firma', 'an' => 'kunde@example.com', 'betreff' => 'Spät', 'text' => 'Spät'])];
 $r = $agent->frage('Sende später');
-AgentBausteine::setzen($pdo, $org, []);
+AgentBausteine::mailEntfernen($pdo, $org, $admin, ['imap_host']);
 $antworten = [$text('Nicht mehr erlaubt.')];
 $agent->entscheiden($r['freigabe']['token'], true);
-pruefe(count($gesendet) === 1 && ($letztesErgebnis()['is_error'] ?? false), 'Abgeschalteter Baustein: auch eine offene Freigabe führt nichts aus');
-AgentBausteine::setzen($pdo, $org, ['mail']);
+pruefe(count($gesendet) === 1 && ($letztesErgebnis()['is_error'] ?? false), 'Gelöschter Zugang: auch eine offene Freigabe führt nichts aus');
+AgentBausteine::mailSpeichern($pdo, $org, $admin, ['imap_host' => '93.184.215.14']);
 
 // Lokaler Modus: keine Mailwerkzeuge
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'lokal' WHERE id = ?")->execute([$org]);
@@ -130,8 +130,8 @@ $agent->verlaufLoeschen();
 $agent->frage('Suche in meinen Mails nach Angebot');
 pruefe(count($prozesse) === $vorher, 'Lokaler Modus greift nie auf Postfächer zu');
 
-// Andere Organisation: Design der Suite mit ihren Absenderangaben
-AgentBausteine::setzen($pdo, $kunde, ['mail']);
+// Andere Organisation: dieselbe Vorlage mit ihren Absenderangaben
+testSchalter($pdo, $kunde, ['mail']);
 AgentBausteine::mailSpeichern($pdo, $kunde, $kundeAdmin, ['imap_host' => '93.184.215.14']);
 $k = new Agent($pdo, $kunde, $kundeAdmin, $attrappe);
 $antworten = [$ruf('k1', 'mail_senden', ['an' => 'a@example.com', 'betreff' => 'Info', 'text' => 'Hallo'])];
@@ -140,7 +140,7 @@ $antworten = [$text('Ok.')];
 $k->entscheiden($r['freigabe']['token'], true);
 $roh = (string)end($gesendet);
 pruefe(count($gesendet) === 2 && !str_contains($roh, 'hsc-portrait') && !str_contains(quoted_printable_decode($roh), 'Schifferm') && str_contains(quoted_printable_decode($roh), 'Test agentmail-kunde GmbH'),
-    'Andere Organisation: Design der Suite ohne HSC-SA-Signatur');
+    'Andere Organisation: eigene Angaben in der Signatur');
 
 Postfachzugriff::$imapFabrik = null;
 Postfachzugriff::$versandFunktion = null;

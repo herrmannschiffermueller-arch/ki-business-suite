@@ -23,9 +23,9 @@ $wfB = new Workflows($pdo, $b);
 // ---------- Auslöser ----------
 pruefe($crmA->setzePhase($ch, 'gewonnen') === true, 'Phase auf „Gewonnen“ meldet einen neuen Gewinn');
 pruefe($crmA->setzePhase($ch, 'gewonnen') === false, 'Erneut „Gewonnen“ ist kein neuer Gewinn');
-pruefe(Workflows::chanceGewonnenAktiv(['apps_aus' => '', 'testzeitraum' => 0, 'paket' => 'finanzen,vertrieb'])
-    && !Workflows::chanceGewonnenAktiv(['apps_aus' => 'rechnungen', 'testzeitraum' => 0, 'paket' => 'vertrieb'])
-    && !Workflows::chanceGewonnenAktiv(['apps_aus' => 'crm', 'testzeitraum' => 0, 'paket' => 'finanzen']), 'Workflow braucht CRM und Rechnungen');
+pruefe(Workflows::chanceGewonnenAktiv(['apps_aus' => '', 'testzeitraum' => 0, 'paket' => 'komplett'])
+    && !Workflows::chanceGewonnenAktiv(['apps_aus' => 'rechnungen', 'testzeitraum' => 0, 'paket' => null])
+    && !Workflows::chanceGewonnenAktiv(['apps_aus' => 'crm', 'testzeitraum' => 0, 'paket' => null]), 'Workflow braucht CRM und Rechnungen');
 $lid = $wfA->ausloesen('chance_gewonnen', $ch, $adminA);
 $l = $wfA->lauf($lid);
 pruefe($l['status'] === 'zu_pruefen' && $l['schritte']['entwurf']['status'] === 'erledigt' && $l['schritte']['stellen']['status'] === 'geplant'

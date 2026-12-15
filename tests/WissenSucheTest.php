@@ -4,7 +4,7 @@ $pdo = Db::get();
 $d = __DIR__ . '/dateien/wissen/';
 $orgs = new Organisationen($pdo);
 [$org, $admin] = testOrg($pdo, 'wiss-s');
-Apps::paketeSpeichern($pdo, $org, ['wissen']);
+Apps::paketeSpeichern($pdo, $org, ['komplett']);
 $ben = new Benutzer($pdo, $org);
 $m1 = $ben->einladen(['name' => 'Mia Eins', 'email' => 'm1@wiss-s.test', 'benutzername' => 'm1-wiss-s'], 'mitglied', $orgs->nachId($org), 'u', fn() => null);
 $m2 = $ben->einladen(['name' => 'Max Zwei', 'email' => 'm2@wiss-s.test', 'benutzername' => 'm2-wiss-s'], 'mitglied', $orgs->nachId($org), 'u', fn() => null);
@@ -113,7 +113,7 @@ pruefe(in_array('geloescht', array_column($pdo->query("SELECT aktion FROM kbs_wi
 
 // ---------- Mandanten ----------
 [$org2, $admin2] = testOrg($pdo, 'wiss-s2');
-Apps::paketeSpeichern($pdo, $org2, ['wissen']);
+Apps::paketeSpeichern($pdo, $org2, ['komplett']);
 $wF = new Wissen($pdo, $org2, $admin2);
 pruefe($wF->suchen('reklamation')['gesamt'] === 0 && $wF->suchen('')['gesamt'] === 0, 'Andere Organisation findet nichts');
 erwarteFehler(fn() => $wF->artikel($aTitel), 'nicht gefunden', 'Artikel einer anderen Organisation nicht lesbar');

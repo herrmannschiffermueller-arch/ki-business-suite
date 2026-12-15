@@ -48,13 +48,13 @@ final class KiModelle
     }
 
     /** Modelle zum Ankreuzen, solange der Anbieter noch keine gespeicherte Auswahl hat. */
-    public static function vorgaben(string $anbieter): array
+    public static function vorgaben(string $anbieter, array $org = []): array
     {
         return match ($anbieter) {
             'bedrock' => array_keys(KiAnbieter::BEDROCK_MODELLE),
             'mistral' => array_keys(self::MISTRAL_MODELLE),
             'anthropic' => array_keys(KiAnbieter::ANTHROPIC_MODELLE),
-            'venice' => array_keys(KiAnbieter::VENICE_MODELLE),
+            'venice' => array_keys(KiAnbieter::veniceModelle($org)),
             default => [],
         };
     }
@@ -72,7 +72,8 @@ final class KiModelle
     public static function zugaenge(int $orgId, ?PDO $pdo = null): array
     {
         $pdo ??= Db::get();
-        $zugelassen = self::zugelassen($orgId, $pdo);
+        $org = (new Organisationen($pdo))->nachId($orgId) ?? [];
+        $zugelassen = $org === [] ? [] : KiAnbieter::fuerOrg($org);
         $stmt = $pdo->prepare('SELECT anbieter, url, schluessel, modelle, abgelehnt FROM kbs_agent_zugaenge WHERE org_id = ?');
         $stmt->execute([$orgId]);
         $aus = [];
@@ -81,6 +82,9 @@ final class KiModelle
                 continue;
             }
             $modelle = json_decode((string)$z['modelle'], true);
+            if ($z['anbieter'] === 'venice' && is_array($modelle)) {
+                $modelle = array_intersect($modelle, array_keys(KiAnbieter::veniceModelle($org)));
+            }
             $aus[$z['anbieter']] = ['url' => $z['url'], 'schluessel' => Krypto::entschluesseln((string)$z['schluessel']),
                 'modelle' => is_array($modelle) ? array_values(array_filter($modelle, 'is_string')) : [], 'abgelehnt' => (bool)$z['abgelehnt']];
         }
@@ -124,7 +128,7 @@ final class KiModelle
             }
             $url = null;
         } elseif ($anbieter === 'venice') {
-            if (array_diff($modelle, array_keys(KiAnbieter::VENICE_MODELLE)) !== []) {
+            if (array_diff($modelle, array_keys(KiAnbieter::veniceModelle((new Organisationen($pdo))->nachId($orgId) ?? []))) !== []) {
                 throw new EingabeFehler('Bitte nur Venice-Modelle aus der Liste wählen.');
             }
             $url = null;
@@ -192,11 +196,12 @@ final class KiModelle
     {
         $pdo ??= Db::get();
         $zugaenge = self::zugaenge($orgId, $pdo);
+        $org = (new Organisationen($pdo))->nachId($orgId) ?? [];
         $liste = [];
         foreach (array_keys(self::zugelassen($orgId, $pdo)) as $anbieter) {
             $z = $zugaenge[$anbieter] ?? null;
             $da = $z !== null && $z['schluessel'] !== null && $z['modelle'] !== [] && !$z['abgelehnt'];
-            $modelle = $da ? $z['modelle'] : self::vorgaben($anbieter);
+            $modelle = $da ? $z['modelle'] : self::vorgaben($anbieter, $org);
             $liste[] = ['anbieter' => $anbieter, 'anbieterName' => KiAnbieter::name($anbieter), 'verfuegbar' => $da,
                 'modelle' => array_map(fn($m) => ['id' => self::id($anbieter, $m), 'name' => self::name($anbieter, $m)], $modelle)];
         }
@@ -226,10 +231,22 @@ final class KiModelle
         return is_string($id) && in_array($id, self::verfuegbareIds($orgId, $pdo), true);
     }
 
-    /** Ist mindestens ein Anbieter mit Schlüssel und Modell eingerichtet? */
+    /**
+     * Ist mindestens ein Anbieter mit Schlüssel und Sprachmodell eingerichtet? Bild- und Videomodelle allein reichen nicht:
+     * Sonst würde jede Frage ein bezahltes Bild erzeugen.
+     */
     public static function bereit(int $orgId, ?PDO $pdo = null): bool
     {
-        return self::verfuegbareIds($orgId, $pdo) !== [];
+        return self::sprachIds($orgId, $pdo) !== [];
+    }
+
+    /** Nutzbare Modelle ohne die Bild- und Videomodelle von Venice. @return string[] */
+    private static function sprachIds(int $orgId, ?PDO $pdo = null): array
+    {
+        return array_values(array_filter(self::verfuegbareIds($orgId, $pdo), static function (string $id): bool {
+            [$anbieter, $modell] = self::zerlegen($id) ?? ['', ''];
+            return $anbieter !== 'venice' || KiAnbieter::medienArt($modell) === null;
+        }));
     }
 
     /**
@@ -271,7 +288,7 @@ final class KiModelle
             return $wahl;
         }
         // Ist nur ein reiner Chat-Anbieter eingerichtet, arbeitet der KI-Assistent im Chat mit dessen erstem Modell
-        return self::standard($org, $pdo) ?: (self::verfuegbareIds((int)$org['id'], $pdo)[0] ?? '');
+        return self::standard($org, $pdo) ?: (self::sprachIds((int)$org['id'], $pdo)[0] ?? '');
     }
 
     /** Merkt die Wahl eines Benutzers (nur verfügbare Modelle). */

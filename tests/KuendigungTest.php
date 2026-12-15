@@ -12,7 +12,7 @@ $fangen = function (string $an, array $m) use (&$post): void {
 Mail::$abfangen = $fangen;
 
 /** Kunden-Organisation mit Paket, freigegeben am 10.01.2026. @return array{0:int,1:array,2:string} [org, admin, kennung] */
-$kunde = function (string $kuerzel, array $pakete = ['finanzen']) use ($pdo, $orgs): array {
+$kunde = function (string $kuerzel, array $pakete = ['komplett']) use ($pdo, $orgs): array {
     [$org, $adminId] = testOrg($pdo, $kuerzel);
     $pdo->prepare("UPDATE kbs_organisationen SET freigegeben_am = '2026-01-10 09:00:00' WHERE id = ?")->execute([$org]);
     Apps::paketeSpeichern($pdo, $org, $pakete);
@@ -35,8 +35,8 @@ foreach (['quartalsweise', '', 'Monatlich'] as $falsch) {
 }
 
 // Der Administrator kündigt
-[$org, $admin, $kennung] = $kunde('kd-a', ['finanzen', 'vertrieb']);
-Apps::orgPreiseSpeichern($pdo, $org, ['paket_finanzen' => '20,00', 'paket_vertrieb' => '10,00']);
+[$org, $admin, $kennung] = $kunde('kd-a', ['komplett']);
+Apps::orgPreiseSpeichern($pdo, $org, ['paket_komplett' => '30,00']);
 $mitgliedId = (new Benutzer($pdo, $org))->anlegen(['name' => 'Mitglied A', 'email' => 'mitglied@kd-a.test', 'benutzername' => 'mitglied-kd-a',
     'passwort' => $pw, 'passwort2' => $pw], 'mitglied');
 $mitglied = ['id' => $mitgliedId, 'name' => 'Mitglied A', 'email' => 'mitglied@kd-a.test', 'rolle' => 'admin']; // die Rolle zählt aus der Datenbank
@@ -59,7 +59,7 @@ pruefe($r['status'] === 'gekuendigt' && $r['vertragsende'] === Kuendigung::vertr
 pruefe($r['vertragsende'] === '2026-12-31' && $r['eingang'] === '2026-12-05' && $r['gekuendigt_am'] === '2026-12-05 10:00:00'
     && $r['erfasst_durch'] === 'kunde' && $r['begruendung'] === null && (int)$r['offen'] === 1, 'Eingang, Zeitpunkt und „durch den Kunden“');
 pruefe($r['kennung'] === $kennung && $r['org_name'] === 'Test kd-a GmbH' && $r['admin_name'] === 'Admin kd-a' && $r['admin_email'] === 'admin@kd-a.test'
-    && $r['pakete'] === 'finanzen,vertrieb' && (int)$r['preis_cent'] === 3000 && $r['zahlungsweise'] === 'monatlich', 'Protokoll: Organisation, Administrator, Pakete, Preis, Zahlungsweise');
+    && $r['pakete'] === 'komplett' && (int)$r['preis_cent'] === 3000 && $r['zahlungsweise'] === 'monatlich', 'Protokoll: Organisation, Administrator, Pakete, Preis, Zahlungsweise');
 pruefe($k->laufende($org) === $r && $k->nachId((int)$r['id']) === $r, 'laufende() und nachId() liefern die entschlüsselte Zeile');
 pruefe($k->nachId(999999) === null, 'Unbekannte ID: null');
 $roh = $pdo->query('SELECT org_name, admin_name, admin_email FROM kbs_kuendigungen WHERE id = ' . (int)$r['id'])->fetch();
@@ -78,10 +78,9 @@ pruefe(str_contains($post[1][1]['betreff'], 'Kündigung') && str_contains($betre
 erwarteFehler(fn() => $k->kuendigen($org, $admin, $pw, $kennung), 'bereits', 'Nur eine laufende Kündigung');
 erwarteFehler(fn() => $k->erfassen($org, '2026-12-01', null, '', $jetzt), 'bereits', 'Auch der Betreiber erfasst keine zweite');
 pruefe(str_contains((string)$k->moeglich($orgs->nachId($org)), 'bereits'), 'moeglich() nennt die laufende Kündigung');
-erwarteFehler(fn() => KundeWerden::appsAendern($pdo, $org, ['arbeit'], [], 'monatlich', $admin), 'gekündigt', 'Pakete gesperrt');
-erwarteFehler(fn() => KundeWerden::appsAendern($pdo, $org, ['finanzen', 'vertrieb'], [], 'jaehrlich', $admin), 'gekündigt', 'Zahlungsweise gesperrt');
+erwarteFehler(fn() => KundeWerden::zahlungsweiseAendern($pdo, $org, 'jaehrlich', $admin), 'gekündigt', 'Zahlungsweise gesperrt');
 $o = $orgs->nachId($org);
-pruefe($o['paket'] === 'finanzen,vertrieb' && $o['zahlungsweise'] === 'monatlich' && !$pdo->inTransaction(), 'Pakete und Zahlungsweise unverändert');
+pruefe($o['paket'] === 'komplett' && $o['zahlungsweise'] === 'monatlich' && !$pdo->inTransaction(), 'Paket und Zahlungsweise unverändert');
 
 // Rücknahme durch den Kunden: bis einschließlich Vertragsende
 $amEnde = strtotime('2026-12-31 23:59:00');
@@ -98,10 +97,10 @@ pruefe($k->laufende($org) === null && $alt['status'] === 'zurueckgenommen' && $a
 pruefe(array_column($post, 0) === ['admin@kd-a.test', 'kbs-admin@hsc-sa.de'] && str_contains($post[0][1]['betreff'], 'zurückgenommen')
     && str_contains($post[1][1]['betreff'], 'zurückgenommen'), 'Mails zur Rücknahme an Kunde und Betreiber');
 erwarteFehler(fn() => $k->zuruecknehmen($org, $admin, $pw, $amEnde), 'keine laufende', 'Ohne laufende Kündigung keine Rücknahme');
-// Abbestellung und Wechsel auf jährlich gelten zum nächsten 1. (PaketWechsel); hier gleich angewendet
-$wechsel = KundeWerden::appsAendern($pdo, $org, ['arbeit'], [], 'jaehrlich', $admin, '2026-12-05')['wechsel'];
+// Ein Wechsel auf jährlich gilt zum nächsten 1. (PaketWechsel); hier gleich angewendet
+$wechsel = KundeWerden::zahlungsweiseAendern($pdo, $org, 'jaehrlich', $admin, '2026-12-05')['wechsel'];
 PaketWechsel::anwenden($pdo, '2027-01-01');
-pruefe($wechsel['ab'] === '2027-01-01' && $wechsel['zahlungsweiseAb'] === '2027-01-01' && $orgs->nachId($org)['paket'] === 'arbeit', 'Nach der Rücknahme sind die Pakete wieder änderbar');
+pruefe($wechsel['zahlungsweiseAb'] === '2027-01-01' && $orgs->nachId($org)['zahlungsweise'] === 'jaehrlich', 'Nach der Rücknahme ist die Zahlungsweise wieder änderbar');
 $r2 = $k->kuendigen($org, $admin, $pw, $kennung, $jetzt);
 pruefe((int)$r2['id'] !== (int)$r['id'] && $r2['vertragsende'] === '2027-12-31' && $r2['zahlungsweise'] === 'jaehrlich',
     'Nach der Rücknahme erneut kündbar; Jahresvertrag zum Ende der neuen Laufzeit ab 01.01.2027 (laufzeit_beginn)');
@@ -140,7 +139,7 @@ erwarteFehler(fn() => $k->erfassen(999999, '2026-12-01', null, '', $jetzt), 'exi
 
 // Paket mit Preis 0 ist kündbar
 [$frei, $freiAdmin, $freiKennung] = $kunde('kd-null');
-Apps::orgPreiseSpeichern($pdo, $frei, ['paket_finanzen' => '0']);
+Apps::orgPreiseSpeichern($pdo, $frei, ['paket_komplett' => '0']);
 $r0 = $k->kuendigen($frei, $freiAdmin, $pw, $freiKennung, $jetzt);
 pruefe($r0['status'] === 'gekuendigt' && (int)$r0['preis_cent'] === 0, 'Paket mit Preis 0 € ist kündbar');
 

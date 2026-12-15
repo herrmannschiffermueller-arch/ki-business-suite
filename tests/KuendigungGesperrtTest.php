@@ -21,7 +21,7 @@ $meine = [];
 $kunde = function (string $kuerzel, string $stand = 'gesperrt') use ($pdo, &$meine): int {
     [$org] = testOrg($pdo, $kuerzel);
     $meine[] = $org;
-    Apps::paketeSpeichern($pdo, $org, ['finanzen']);
+    Apps::paketeSpeichern($pdo, $org, ['komplett']);
     $pdo->prepare("UPDATE kbs_organisationen SET freigegeben_am = '2026-01-10 09:00:00', freigabe_status = ? WHERE id = ?")->execute([$stand, $org]);
     return $org;
 };

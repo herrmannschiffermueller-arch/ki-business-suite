@@ -12,6 +12,22 @@ $kleinunternehmer = (int)$ich['org']['kleinunternehmer'] === 1;
 // Belege liegen im zentralen Archiv (App „Archiv“); ohne die App gibt es kein Beleg-Feld
 $fibuArchiv = appAn('archiv') ? new Archiv(db(), $orgId, $ich['benutzer_id']) : null;
 
+// Dauerbuchungen: Fälliges beim Öffnen der FIBU nachholen (derselbe Lauf wie der tägliche Cron bin/dauerbuchungen.php)
+if ($modus !== null) {
+    try {
+        $dauer = new Dauerbuchungen(db(), $orgId, $ich['benutzer_id']);
+        if ($dauer->faelligAnzahl() > 0) {
+            $dauerErgebnis = $dauer->nachholen();
+            if ($dauerErgebnis['gebucht'] > 0) {
+                flash($dauerErgebnis['gebucht'] . ($dauerErgebnis['gebucht'] === 1 ? ' Dauerbuchung' : ' Dauerbuchungen') . ' gebucht – zu sehen unter „Dauerbuchungen“.');
+            }
+            Dauerbuchungen::fehlerMelden(db(), $ich['org'], $dauerErgebnis['fehler']);
+        }
+    } catch (Throwable $ex) {
+        error_log('[KBS] Dauerbuchungen beim Öffnen der FIBU: ' . $ex->getMessage());
+    }
+}
+
 /** Liest einen optional hochgeladenen Beleg (Feld „beleg“) vor dem Buchen: [Inhalt, Name] oder null. Wirft EingabeFehler. */
 function fibuBelegLesen(?Archiv $archiv): ?array
 {
@@ -65,6 +81,7 @@ $unterNav = match ($modus) {
         ['Überblick', 'fibu/index.php', 'start'],
         ['Buchungen', 'fibu/buchungen.php', 'buchungen'],
         ['Neue Buchung', 'fibu/buchen.php', 'buchen'],
+        ['Dauerbuchungen', 'fibu/dauerbuchungen.php', 'dauer'],
         ['EÜR-Auswertung', 'fibu/euer.php', 'euer'],
         ['Konten und Kategorien', 'fibu/stammdaten.php', 'stammdaten'],
         ['Einstellungen', 'fibu/modus.php', 'modus'],
@@ -73,6 +90,7 @@ $unterNav = match ($modus) {
         ['Überblick', 'fibu/index.php', 'start'],
         ['Journal', 'fibu/journal.php', 'journal'],
         ['Buchen', 'fibu/dp-buchen.php', 'buchen'],
+        ['Dauerbuchungen', 'fibu/dauerbuchungen.php', 'dauer'],
         ['Kontoblatt', 'fibu/kontoblatt.php', 'kontoblatt'],
         ['Summen und Salden', 'fibu/susa.php', 'susa'],
         ['GuV', 'fibu/guv.php', 'guv'],

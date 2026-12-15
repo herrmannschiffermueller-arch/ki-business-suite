@@ -87,6 +87,10 @@ $medienOrdner = sys_get_temp_dir() . '/kbs-medien-' . bin2hex(random_bytes(4));
 AgentMedien::setzeBasis($medienOrdner);
 Agent::schluesselSpeichern($pdo, $org, 'venice', 'venice-medien-' . str_repeat('y', 20), KiAnbieter::BILD_MODELL);
 Agent::schluesselSpeichern($pdo, $org, 'venice', '', KiAnbieter::VIDEO_MODELL);
+// Bild- und Videomodelle allein reichen nicht für „Mit KI-Modell“: Jede Frage würde sonst ein bezahltes Bild erzeugen
+pruefe(!KiModelle::bereit($org, $pdo) && KiModelle::wahlFuer($laden(), $admin) === '', 'Nur Medienmodelle: nicht bereit, keine automatische Wahl');
+erwarteFehler(fn() => Agent::modusSetzen($pdo, $org, 'ki'), 'einrichten', 'Nur Medienmodelle: kein „Mit KI-Modell“');
+Agent::schluesselSpeichern($pdo, $org, 'mistral', 'mistral-neben-medien', 'mistral-large-latest');
 Agent::modusSetzen($pdo, $org, 'ki');
 $dateien = fn() => glob("$medienOrdner/$org/*.bin") ?: [];
 $zeilen = fn() => (int)$pdo->query("SELECT COUNT(*) FROM kbs_agent_medien WHERE org_id = $org")->fetchColumn();
@@ -151,7 +155,7 @@ $text = fn(string $t) => ['content' => [['type' => 'text', 'text' => $t]], 'stop
 $auf = fn(string $name, array $input, string $id) => ['content' => [['type' => 'tool_use', 'id' => $id, 'name' => $name, 'input' => $input]], 'stop_reason' => 'tool_use'];
 Agent::schluesselSpeichern($pdo, $org, 'venice', '', 'glm-5-3-flash-uncensored');
 Agent::schluesselSpeichern($pdo, $org, 'mistral', 'mistral-neben-medien', 'mistral-large-latest');
-AgentBausteine::setzen($pdo, $org, ['websuche']);
+testSchalter($pdo, $org, ['websuche']);
 $bildModell = 'venice:' . KiAnbieter::BILD_MODELL;
 $glmModell = 'venice:glm-5-3-flash-uncensored';
 $agent = new Agent($pdo, $org, $admin, $attrappe, $venice);
@@ -363,3 +367,24 @@ $pdo->prepare('UPDATE kbs_organisationen SET kennung = ? WHERE id = ?')->execute
 @rmdir("$medienOrdner/$org");
 @rmdir($medienOrdner);
 AgentMedien::setzeBasis(null);
+
+// ---------- Kundenorganisation: GPT Image und Kling ----------
+$kundeLaden = fn() => (new Organisationen($pdo))->nachId($kunde);
+$kv = 'venice-kunde-' . str_repeat('k', 20);
+foreach (['glm-5-3-flash-uncensored', 'kimi-k3-1-pro', KiAnbieter::VIDEO_MODELL, KiAnbieter::HAPPYWAN_MODELL] as $gesperrt) {
+    erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $kunde, 'venice', $kv, [$gesperrt]), 'aus der Liste', "Kunde: $gesperrt nicht wählbar");
+}
+KiModelle::zugangSpeichern($pdo, $kunde, 'venice', $kv, [KiAnbieter::BILD_MODELL, KiAnbieter::KLING_MODELL]);
+pruefe(KiModelle::verfuegbareIds($kunde, $pdo) === ['venice:' . KiAnbieter::BILD_MODELL, 'venice:' . KiAnbieter::KLING_MODELL] && KiAnbieter::videoErlaubt($kunde, $pdo), 'Kunde: GPT Image und Kling eingerichtet');
+pruefe(!KiModelle::bereit($kunde, $pdo), 'Kunde: allein mit Venice nicht „Mit KI-Modell“');
+$pdo->prepare('UPDATE kbs_agent_zugaenge SET modelle = ? WHERE org_id = ? AND anbieter = ?')->execute([json_encode(['glm-5-3-flash-uncensored', KiAnbieter::VIDEO_MODELL, KiAnbieter::KLING_MODELL]), $kunde, 'venice']);
+pruefe(KiModelle::verfuegbareIds($kunde, $pdo) === ['venice:' . KiAnbieter::KLING_MODELL], 'Kunde: eingeschmuggelte Modelle werden ignoriert');
+
+$gesendet = [];
+$kling = new VeniceMedien($kv, function (string $m, string $url, ?array $daten) use (&$gesendet): array {
+    $gesendet[] = $daten;
+    return ['status' => 200, 'typ' => 'application/json', 'body' => '{"quote":0.5,"queue_id":"k-1"}'];
+});
+$kling->preis(KiAnbieter::KLING_MODELL);
+$kling->einreihen('Kamerafahrt', 'bild', 'image/png', KiAnbieter::KLING_MODELL);
+pruefe($gesendet[0]['model'] === 'kling-v4-flash-image-to-video' && !isset($gesendet[0]['audio']) && !isset($gesendet[1]['audio']) && $gesendet[1]['duration'] === '5s' && $gesendet[1]['resolution'] === '720p', 'Kling: ohne Ton-Schalter, 5 s in 720p');

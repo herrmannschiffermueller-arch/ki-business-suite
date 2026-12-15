@@ -20,6 +20,7 @@ $typ = (string)($_GET['typ'] ?? '');
 $suche = trim((string)($_GET['suche'] ?? ''));
 $liste = $euer->liste($jahr, $typ, $suche);
 $belegAnzahl = $fibuArchiv?->anzahlJeBezug('euer_buchung') ?? [];
+$dauerMarken = Dauerbuchungen::marken(db(), $orgId, 'euer', array_column($liste, 'id'));
 $titel = 'Buchungen';
 $unter = 'buchungen';
 $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('fibu/import.php')) . '">Import</a><a class="btn btn-rand" href="' . e(url('fibu/export.php', ['jahr' => $jahr])) . '">CSV-Export</a><a class="btn btn-primaer" href="' . e(url('fibu/buchen.php')) . '">Neue Buchung</a>';
@@ -41,7 +42,7 @@ require __DIR__ . '/../includes/kopf.php';
       <?php $summe = 0; foreach ($liste as $b): $v = $b['typ'] === 'einnahme' ? 1 : -1; $summe += $v * Geld::ausDb($b['brutto']); ?>
         <tr class="<?= $b['storniert'] ? 'storniert' : '' ?>">
           <td class="whitespace-nowrap"><?= datumDe($b['datum']) ?></td>
-          <td class="whitespace-nowrap text-leise"><?= e($b['belegnummer']) ?><?= fibuBelegLink($fibuArchiv, $belegAnzahl, 'euer_buchung', (int)$b['id']) ?></td>
+          <td class="whitespace-nowrap text-leise"><?= e($b['belegnummer']) ?><?= isset($dauerMarken[(int)$b['id']]) ? ' <a class="badge no-underline" href="' . e(url('fibu/dauerbuchung.php', ['id' => $dauerMarken[(int)$b['id']]])) . '" title="Aus einer Dauerbuchung">Dauerbuchung</a>' : '' ?><?= fibuBelegLink($fibuArchiv, $belegAnzahl, 'euer_buchung', (int)$b['id']) ?></td>
           <td><?= e($b['text']) ?><?= $b['rechnung_id'] && appAn('rechnungen') ? ' <a class="badge no-underline" href="' . e(url('rechnungen/ansehen.php', ['id' => $b['rechnung_id']])) . '">Rechnung</a>' : '' ?></td>
           <td class="text-leise"><?= e($b['kategorie']) ?></td>
           <td class="text-leise"><?= e($b['konto']) ?></td>

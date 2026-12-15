@@ -36,7 +36,7 @@ final class VeniceMedien
     /** Kostenlose Abfrage: Preis eines Videos in US-Dollar für die feste Einstellung. */
     public function preis(string $modell = KiAnbieter::VIDEO_MODELL): float
     {
-        $d = $this->json('/video/quote', ['model' => self::videoModell($modell)] + self::VIDEO_EINSTELLUNG);
+        $d = $this->json('/video/quote', ['model' => self::videoModell($modell)] + self::einstellung($modell));
         if (!is_int($d['quote'] ?? null) && !is_float($d['quote'] ?? null)) {
             throw new EingabeFehler('Venice hat keinen Preis genannt.');
         }
@@ -46,7 +46,7 @@ final class VeniceMedien
     /** Reiht den bezahlten Auftrag ein. @return array{auftrag:string, adresse:string} */
     public function einreihen(string $beschreibung, string $startbild, string $mime, string $modell = KiAnbieter::VIDEO_MODELL): array
     {
-        $d = $this->json('/video/queue', ['model' => self::videoModell($modell), 'prompt' => $beschreibung] + self::VIDEO_EINSTELLUNG
+        $d = $this->json('/video/queue', ['model' => self::videoModell($modell), 'prompt' => $beschreibung] + self::einstellung($modell)
             + ['image_url' => "data:$mime;base64," . base64_encode($startbild)]);
         if (!is_string($d['queue_id'] ?? null) || $d['queue_id'] === '') {
             throw new EingabeFehler('Venice hat keine Auftragsnummer geliefert.');
@@ -85,6 +85,12 @@ final class VeniceMedien
             $this->aufruf('POST', self::BASIS . '/video/complete', ['model' => self::videoModell($modell), 'queue_id' => $auftrag], true);
         } catch (EingabeFehler) {
         }
+    }
+
+    /** Kling erzeugt den Ton immer mit und lässt ihn nicht einstellen. */
+    private static function einstellung(string $modell): array
+    {
+        return $modell === KiAnbieter::KLING_MODELL ? array_diff_key(self::VIDEO_EINSTELLUNG, ['audio' => true]) : self::VIDEO_EINSTELLUNG;
     }
 
     /** Nur zugelassene Videomodelle gehen an Venice. */

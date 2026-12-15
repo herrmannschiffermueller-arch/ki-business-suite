@@ -284,6 +284,26 @@ final class Benutzer
         }
     }
 
+    /** @return array{funktion:string,telefon:string,termin_url:string,bild_in_mail:int} die Angaben für die Mailsignatur */
+    public function signatur(int $id): array
+    {
+        $stmt = $this->pdo->prepare('SELECT funktion, telefon, termin_url, bild_in_mail FROM kbs_benutzer WHERE id = ? AND org_id = ?');
+        $stmt->execute([$id, $this->orgId]);
+        $z = $stmt->fetch() ?: [];
+        return ['funktion' => (string)($z['funktion'] ?? ''), 'telefon' => (string)($z['telefon'] ?? ''),
+            'termin_url' => (string)($z['termin_url'] ?? ''), 'bild_in_mail' => (int)($z['bild_in_mail'] ?? 0)];
+    }
+
+    /** Eigene Angaben für die Mailsignatur; nur die Person selbst ändert sie (auch, ob ihr Profilbild in Mails erscheint). */
+    public function signaturSpeichern(int $id, array $d): void
+    {
+        $zeile = static fn(string $feld, int $max): string => mb_substr(trim((string)preg_replace('/\s+/u', ' ', (string)($d[$feld] ?? ''))), 0, $max);
+        $termin = GeschaeftsMail::linkPruefen((string)($d['termin_url'] ?? ''), 'Terminlink');
+        $werte = array_map(fn(string $w) => $w === '' ? null : Tresor::zu($this->orgId, $w), [$zeile('funktion', 100), $zeile('telefon', 50), $termin]);
+        $this->pdo->prepare('UPDATE kbs_benutzer SET funktion = ?, telefon = ?, termin_url = ?, bild_in_mail = ? WHERE id = ? AND org_id = ?')
+            ->execute([...$werte, (int)!empty($d['bild_in_mail']), $id, $this->orgId]);
+    }
+
     /** Freigabe des Org-Postfachs in der App Kommunikation (Administratoren haben es immer). */
     public function postfachOrgSetzen(int $id, bool $an): void
     {

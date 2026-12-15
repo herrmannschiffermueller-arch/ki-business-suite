@@ -3,7 +3,7 @@
 $pdo = Db::get();
 $d = __DIR__ . '/dateien/wissen/';
 [$org, $admin] = testOrg($pdo, 'wiss-rev');
-Apps::paketeSpeichern($pdo, $org, ['wissen']);
+Apps::paketeSpeichern($pdo, $org, ['komplett']);
 $w = new Wissen($pdo, $org, $admin);
 $kat = $w->kategorieSpeichern(null, 'Allgemein', 'alle');
 $lies = fn(string $n) => (string)file_get_contents($d . $n);

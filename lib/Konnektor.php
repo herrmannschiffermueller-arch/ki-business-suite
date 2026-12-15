@@ -2,10 +2,9 @@
 declare(strict_types=1);
 
 /**
- * Konnektoren mit eigener Verbindung je Benutzer (Slack, Zoom, Microsoft 365, LinkedIn, Facebook), im Gegensatz zu Gmail und Google (persönliche Zugänge
+ * Konnektoren mit eigener Verbindung je Benutzer (Slack, Zoom, Microsoft 365, LinkedIn), im Gegensatz zu Gmail und Google (persönliche Zugänge
  * des Besitzers, AgentBausteine).
  *
- * - Der Plattform-Administrator schaltet jeden Dienst als Baustein frei (AgentBausteine::LISTE).
  * - Ein Administrator der Organisation hinterlegt die App, die die Organisation beim Anbieter angelegt hat
  *   (kbs_konnektor_apps: Client-ID und Clientschlüssel, verschlüsselt). Eine neue Client-ID trennt alle Verbindungen.
  * - Jeder Benutzer der Organisation verbindet per OAuth sein eigenes Konto (kbs_konnektor_verbindungen, verschlüsselt);
@@ -99,25 +98,6 @@ final class Konnektor
                 'Hinweis: LinkedIn erteilt Zugänge für 60 Tage ohne Erneuerung – danach verbindet jeder Benutzer sein Konto neu.',
             ],
         ],
-        'facebook' => [
-            'name' => 'Facebook',
-            'anmelden' => 'https://www.facebook.com/v27.0/dialog/oauth',
-            'token' => 'https://graph.facebook.com/v27.0/oauth/access_token',
-            'token_methode' => 'GET',
-            'rechte_feld' => 'scope',
-            'rechte_trenner' => ',',
-            'rechte' => ['pages_show_list', 'pages_read_engagement', 'pages_read_user_content', 'pages_manage_posts', 'pages_manage_engagement', 'business_management'], // business_management: Seiten eines Business-Portfolios erscheinen sonst nicht in me/accounts
-            'client' => 'body',
-            'konto_url' => 'https://graph.facebook.com/v27.0/me?fields=name',
-            'langlebig' => true, // der kurzlebige Benutzer-Token wird gleich gegen einen 60-Tage-Token getauscht
-            'anleitung' => [
-                'Unter developers.facebook.com/apps „App erstellen“ wählen, Anwendungsfall „Alles über deine Seite verwalten“ (Manage everything on your Page) und euer Business-Portfolio angeben.',
-                'Im Anwendungsfall die Berechtigungen {rechte} hinzufügen. Die Suite fragt genau diese Rechte bei der Anmeldung an (business_management braucht sie, damit Seiten eines Business-Portfolios erscheinen; beim Verbinden das Portfolio mit anhaken); eine „Konfiguration“ (config_id) von Facebook Login for Business braucht sie nicht.',
-                'Beim Login-Produkt der App („Facebook Login“ bzw. „Facebook Login for Business“) unter „Einstellungen“ die Rücksprungadresse von unten bei „Gültige OAuth Redirect URIs“ eintragen.',
-                'Unter „App-Einstellungen“ → „Allgemein“ App-ID und App-Geheimcode kopieren und hier eintragen.',
-                'Die App im Entwicklungsmodus lassen: Dann braucht sie keine Prüfung durch Meta, aber jeder Benutzer, der sich verbinden will, muss unter „App-Rollen“ als Administrator, Entwickler oder Tester eingetragen sein. Beiträge schreiben kann nur, wer auf der Facebook-Seite die Aufgabe „Inhalte erstellen“ bzw. „Moderieren“ hat.',
-            ],
-        ],
     ];
 
     private const ANMELDUNG_SEKUNDEN = 600;
@@ -140,11 +120,6 @@ final class Konnektor
     public static function ruecksprung(): string
     {
         return absoluteUrl('kommunikation/konnektor-callback.php');
-    }
-
-    public static function freigeschaltet(array $org, string $dienst): bool
-    {
-        return in_array($dienst, AgentBausteine::aktiv($org), true);
     }
 
     // ---------- App der Organisation ----------
@@ -172,17 +147,9 @@ final class Konnektor
         return (new Organisationen($pdo))->nachId($orgId) ?? throw new RuntimeException('Organisation fehlt.');
     }
 
-    private static function freiPflicht(PDO $pdo, int $orgId, string $dienst): void
-    {
-        if (!self::freigeschaltet(self::organisation($pdo, $orgId), $dienst)) {
-            throw new EingabeFehler(self::name($dienst) . ' ist für eure Organisation nicht freigeschaltet.');
-        }
-    }
-
     /** Speichert Client-ID und Clientschlüssel (leer = behalten). Eine neue Client-ID trennt alle Verbindungen des Dienstes. */
     public static function appSpeichern(PDO $pdo, int $orgId, int $benutzerId, string $dienst, array $d): void
     {
-        self::freiPflicht($pdo, $orgId, $dienst);
         self::adminPflicht($pdo, $orgId, $benutzerId);
         $alt = self::app($pdo, $orgId, $dienst) ?? [];
         $id = trim((string)($d['client_id'] ?? ''));
@@ -270,11 +237,10 @@ final class Konnektor
         $pdo->prepare('DELETE FROM kbs_konnektor_verbindungen WHERE org_id = ? AND benutzer_id = ? AND dienst = ?')->execute([$orgId, $benutzerId, $dienst]);
     }
 
-    /** Darf der KI-Assistent dieses Benutzers den Dienst nutzen? Freigeschaltet, App hinterlegt, Konto verbunden. */
+    /** Darf der KI-Assistent dieses Benutzers den Dienst nutzen? App hinterlegt, Konto verbunden. */
     public static function darf(array $org, int $benutzerId, string $dienst, PDO $pdo): bool
     {
-        return self::freigeschaltet($org, $dienst)
-            && self::app($pdo, (int)$org['id'], $dienst) !== null
+        return self::app($pdo, (int)$org['id'], $dienst) !== null
             && self::verbindung($pdo, (int)$org['id'], $benutzerId, $dienst) !== null;
     }
 
@@ -286,9 +252,6 @@ final class Konnektor
      */
     public static function anmeldungStarten(PDO $pdo, array $org, int $benutzerId, string $dienst, array &$sitzung, string $ruecksprung): string
     {
-        if (!self::freigeschaltet($org, $dienst)) {
-            throw new EingabeFehler(self::name($dienst) . ' ist für eure Organisation nicht freigeschaltet.');
-        }
         $app = self::app($pdo, (int)$org['id'], $dienst)
             ?? throw new EingabeFehler('Für ' . self::name($dienst) . ' hat noch kein Administrator die App der Organisation hinterlegt.');
         $state = bin2hex(random_bytes(16));
@@ -329,16 +292,10 @@ final class Konnektor
         }
         $code = is_string($anfrage['code'] ?? null) ? $anfrage['code'] : '';
         $app = self::app($pdo, (int)$org['id'], $dienst);
-        if ($code === '' || $app === null || !self::freigeschaltet($org, $dienst)) {
+        if ($code === '' || $app === null) {
             throw new EingabeFehler(self::name($dienst) . ' hat keinen Code geliefert.');
         }
         $token = self::token($dienst, $app, ['grant_type' => 'authorization_code', 'code' => $code, 'redirect_uri' => $ruecksprung]);
-        if (!empty(self::DIENSTE[$dienst]['langlebig'])) {
-            // Facebook: kurzlebigen Token (Stunden) gegen einen langlebigen (60 Tage) tauschen
-            $lang = self::token($dienst, $app, ['grant_type' => 'fb_exchange_token', 'fb_exchange_token' => $token['access_token']]);
-            $token['access_token'] = $lang['access_token'];
-            $token['ablauf'] = $lang['ablauf'];
-        }
         $token['konto'] = $token['konto'] !== '' ? $token['konto'] : self::kontoName($dienst, $token['access_token']);
         if (self::teile($dienst) !== []) {
             // Welche Teile mit dieser Anmeldung Rechte bekommen haben; die eigene Auswahl bleibt bei „Neu verbinden“

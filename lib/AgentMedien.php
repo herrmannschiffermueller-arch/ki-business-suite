@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Bild und Video im KI-Assistenten (Venice, nur die Organisation des Betreibers). Ergebnisse und Startbilder liegen mit dem
+ * Bild und Video im KI-Assistenten (Venice, mit dem Schlüssel der Organisation). Ergebnisse und Startbilder liegen mit dem
  * Datenschlüssel der Organisation verschlüsselt unter daten/agent-medien/<Organisation>/, sind nur für den
  * erzeugenden Benutzer abrufbar und werden nach einem Tag gelöscht.
  */
@@ -157,6 +157,13 @@ final class AgentMedien
         }
         $this->ablagePruefen();
         $start = $this->startbild() ?? throw new EingabeFehler('Es gibt noch kein Startbild. Wähle eines mit „Startbild wählen“ oder erzeuge zuerst eines mit GPT Image.');
+        if ($modell === KiAnbieter::KLING_MODELL) {
+            $masse = @getimagesizefromstring($this->datei($start['id'])['inhalt']);
+            $verhaeltnis = $masse !== false && $masse[1] > 0 ? $masse[0] / $masse[1] : 0;
+            if ($verhaeltnis < 0.4 || $verhaeltnis > 2.5) {
+                throw new EingabeFehler('Für Kling darf das Startbild höchstens 2,5-mal so breit wie hoch (bzw. so hoch wie breit) sein. Bitte ein anderes Bild wählen.');
+            }
+        }
         $preis = $this->venice->preis($modell);
         $e = VeniceMedien::VIDEO_EINSTELLUNG;
         return ['startbild' => $start['id'], 'preis' => $preis,
@@ -324,7 +331,7 @@ final class AgentMedien
 
     private function pflicht(): void
     {
-        if (!AgentBausteine::eigeneOrg($this->org) || Agent::lokal($this->org)) {
+        if (Agent::lokal($this->org) || !isset(KiModelle::zugaenge((int)$this->org['id'], $this->pdo)['venice'])) {
             throw new EingabeFehler(self::NICHT_VERFUEGBAR);
         }
     }

@@ -3,9 +3,9 @@
 $pdo = Db::get();
 
 pruefe(isset(Apps::SCHALTBAR['vertraege'], Apps::SCHALTBAR['ausgaben']) && Apps::ausPfad('vertraege/ansehen.php') === 'vertraege' && Apps::ausPfad('ausgaben/index.php') === 'ausgaben'
-    && in_array('vertraege', Apps::PAKETE['finanzen'][2], true) && in_array('ausgaben', Apps::PAKETE['finanzen'][2], true), 'Verträge und Ausgaben sind Apps im Paket Finanzen');
-$einkaufMenue = array_column(menueGruppen(['paket' => 'finanzen', 'fibu_modus' => 'euer']), 3, 0);
-pruefe(array_column(array_slice($einkaufMenue['finanzen'], 4), 0) === ['Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Verträge', 'Ausgaben'], 'Menügruppe Einkauf mit allen vier Apps');
+    && in_array('vertraege', Apps::PAKETE['komplett'][2], true) && in_array('ausgaben', Apps::PAKETE['komplett'][2], true), 'Verträge und Ausgaben sind Apps im Komplettes Paket');
+$einkaufMenue = array_column(menueGruppen(['paket' => 'komplett', 'fibu_modus' => 'euer']), 3, 0);
+pruefe(array_column(array_slice($einkaufMenue['finanzen'], 3), 0) === ['Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Verträge', 'Ausgaben'], 'Menügruppe Einkauf mit allen vier Apps');
 
 // ---------- Prüfkatalog ----------
 $text = "§ 1 Der Vertrag läuft 24 Monate und verlängert sich stillschweigend um 12 Monate.\n§ 2 Die Haftung des Lieferanten ist auf 10.000 € begrenzt.\n§ 3 Bei Verzug fällt eine Vertragsstrafe an.\n§ 4 Zahlungsziel 30 Tage.";

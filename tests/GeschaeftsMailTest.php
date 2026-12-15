@@ -5,7 +5,7 @@ $pdo = Db::get();
 $laden = fn() => (new Organisationen($pdo))->nachId($org);
 $benutzer = new Benutzer($pdo, $org);
 $a = $benutzer->anlegen(['name' => 'Anna <Adler>', 'email' => 'gm-anna@privat.test', 'benutzername' => 'gm-anna', 'passwort' => 'Geheim-Wort-1', 'passwort2' => 'Geheim-Wort-1'], 'mitglied');
-AgentBausteine::setzen($pdo, $org, ['mail']);
+testSchalter($pdo, $org, ['mail']);
 Postfachzugriff::$imapFabrik = static fn() => new class extends Imap {
     public function __construct()
     {
@@ -39,7 +39,7 @@ pruefe(!str_contains($d['html'], '<script>'), 'Eingaben maskiert');
 pruefe($d['bilder'] === [] && !str_contains($d['html'], 'cid:'), 'Ohne Logo kein Bild');
 $pdo->prepare('UPDATE kbs_organisationen SET telefon = ? WHERE id = ?')->execute([Tresor::zu($org, '0800 ZENTRALE'), $org]);
 $ohne = GeschaeftsMail::bauen($laden(), 0, 'Büro', 'B', 'T', $pdo);
-pruefe(str_contains($ohne['text'], '0800 ZENTRALE') && !str_contains($ohne['text'], '@gm.test') && !str_contains($ohne['text'], 'Leitung'), 'Ohne Benutzer: Angaben der Organisation');
+pruefe(str_contains($ohne['text'], '0800 ZENTRALE') && !str_contains($ohne['text'], 'anna.adler@gm.test') && !str_contains($ohne['text'], 'Leitung'), 'Ohne Benutzer: Angaben der Organisation');
 pruefe(!str_contains(GeschaeftsMail::bauen($laden(), $a, 'A', 'B', 'T', $pdo)['text'], 'ZENTRALE'), 'Eigenes Telefon hat Vorrang');
 
 if (!is_dir(Logo::ordner())) {
@@ -50,6 +50,7 @@ file_put_contents(Logo::ordner() . '/' . $png, base64_decode('iVBORw0KGgoAAAANSU
 $pdo->prepare('UPDATE kbs_organisationen SET logo_datei = ? WHERE id = ?')->execute([$png, $org]);
 $mit = GeschaeftsMail::bauen($laden(), 0, 'Büro', 'B', 'T', $pdo);
 pruefe(($mit['bilder']['org-logo'] ?? '') === Logo::pfad($png) && str_contains($mit['html'], 'cid:org-logo'), 'PNG-Logo eingebettet');
+pruefe(preg_match('/<img src="cid:org-logo"[^>]*min-width:(\d+)px;max-width:none/', $mit['html']) === 1 && !str_contains($mit['html'], '<td width="1"'), 'Logo behält seine Breite auch bei img{max-width:100%}');
 $pdo->prepare('UPDATE kbs_organisationen SET logo_datei = ? WHERE id = ?')->execute([str_repeat('0', 32) . '.png', $org]);
 pruefe(!str_contains(GeschaeftsMail::bauen($laden(), 0, 'Büro', 'B', 'T', $pdo)['html'], 'cid:'), 'Fehlende Logodatei: ohne Bild');
 if (function_exists('imagewebp')) {
@@ -74,7 +75,7 @@ $pdo->prepare('UPDATE kbs_organisationen SET mkt_smtp = ? WHERE id = ?')->execut
     ['host' => 'mail.example.org', 'port' => 587, 'sicherheit' => 'tls', 'user' => 'post@gm.test', 'pass' => 'x', 'absender' => 'post@gm.test', 'absender_name' => 'Zentrale'])), $org]);
 $post = [];
 MarketingMail::geschaeftlichSenden($laden(), 'Admin gm', 'k@kunde.test', '', 'B', 'T', [], $admin);
-pruefe($post[0]['von'] === 'post@gm.test' && !str_contains($post[0]['text'], '@gm.test'), 'Ohne eigenes: Postfach der Organisation');
+pruefe($post[0]['von'] === 'post@gm.test' && !str_contains($post[0]['text'], 'anna.adler@gm.test') && str_contains($post[0]['text'], 'info@gm.test'), 'Ohne eigenes: Postfach der Organisation, E-Mail der Organisation in der Signatur');
 pruefe(MarketingMail::absenderFuer($laden(), $admin) === ['adresse' => 'post@gm.test', 'name' => 'Zentrale', 'eigen' => false], 'Absender: Organisation');
 $versuche = [];
 MarketingMail::$abfangen = function (array $m) use (&$versuche): void {
@@ -112,29 +113,84 @@ $rech->perMailSenden($rid, 'k@kunde.test', 'Rechnung', 'Anbei.', $a, 'Anna');
 pruefe(($post[0]['von'] ?? '') === 'anna.adler@gm.test', 'Rechnung vom eigenen Postfach');
 $post = [];
 MarketingMail::senden(MarketingMail::konfig($laden()), $laden(), 'Marketing', ['email' => 'm@kunde.test', 'name' => 'M', 'token' => str_repeat('a', 32)], 'Kampagne', 'Text', false);
-pruefe(!str_contains($post[0]['html'], 'org-logo') && str_contains($post[0]['text'], 'Mit freundlichen Grüßen'), 'Marketing unverändert');
+pruefe(str_contains($post[0]['html'], 'org-logo') && str_contains($post[0]['text'], 'Herzliche Grüße aus Rothenburg'), 'Kampagne nutzt Vorlage und Grußformel der Organisation');
 MarketingMail::$abfangen = null;
 
-pruefe(HscMailDesign::ohneSchlussgruss("Hallo\n\nHerzliche Grüße aus Rothenburg\nAnna", 'Herzliche Grüße aus Rothenburg') === 'Hallo', 'Eigene Grußformel wird abgeschnitten');
-pruefe(HscMailDesign::ohneSchlussgruss("Hallo\n\nBis bald\nAnna", 'Bis bald') === 'Hallo', 'Auch eine ungewöhnliche Grußformel');
+pruefe(GeschaeftsMail::ohneSchlussgruss("Hallo\n\nHerzliche Grüße aus Rothenburg\nAnna", 'Herzliche Grüße aus Rothenburg') === 'Hallo', 'Eigene Grußformel wird abgeschnitten');
+pruefe(GeschaeftsMail::ohneSchlussgruss("Hallo\n\nBis bald\nAnna", 'Bis bald') === 'Hallo', 'Auch eine ungewöhnliche Grußformel');
 
-// KI-Assistent: HSC-SA-Design nur für den Besitzer der persönlichen Zugänge der Betreiber-Organisation
-$kennung = $laden()['kennung'];
-$pdo->prepare('UPDATE kbs_organisationen SET kennung = CONCAT(?, id) WHERE kennung = ?')->execute(['ALT-', KBS_EIGENE_ORG]);
-$pdo->prepare('UPDATE kbs_organisationen SET kennung = ? WHERE id = ?')->execute([KBS_EIGENE_ORG, $org]);
-Agent::schluesselSpeichern($pdo, $org, 'mistral', 'mistral-start-schluessel-123', 'mistral-large-latest');
-$pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$org]);
-$gesendet = [];
-Postfachzugriff::$versandFunktion = function (string $roh) use (&$gesendet) { $gesendet[] = $roh; };
-AgentMail::fuer($laden(), $a, $pdo)->ausfuehren('mail_senden', ['an' => 'k@kunde.test', 'betreff' => 'B', 'text' => 'T']);
-$mime = (string)preg_replace('/=\r\n/', '', $gesendet[0]);
-pruefe(!str_contains($mime, 'hsc-portrait') && !str_contains($mime, 'Herrmann') && str_contains($mime, 'org-logo') && str_contains($mime, 'anna.adler@gm.test'), 'Mitglied der Betreiber-Organisation: eigene Signatur');
-AgentBausteine::mailSpeichern($pdo, $org, $admin, ['gmail_adresse' => 'chef@gmail.com', 'gmail_passwort' => 'abcd', 'imap_host' => '']);
-$gesendet = [];
-AgentMail::fuer($laden(), $admin, $pdo)->ausfuehren('mail_senden', ['an' => 'k@kunde.test', 'betreff' => 'B', 'text' => 'T']);
-pruefe(str_contains($gesendet[0], 'hsc-portrait'), 'Besitzer der Betreiber-Organisation: HSC-SA-Design wie bisher');
+// ---------- Mail-Vorlage: Terminkasten, Hinweis, Unterzeile, Profilbild, Kampagne ----------
+$bauen = fn(?int $wer = null) => GeschaeftsMail::bauen($laden(), $wer ?? $a, 'Anna', 'B', 'Text', $pdo);
+$personal = new Benutzer($pdo, $org);
+$angaben = ['funktion' => 'Leitung Einkauf', 'telefon' => '09861 555'];
+$ohneAlles = $bauen();
+pruefe(!str_contains($ohneAlles['html'], 'Termin wählen') && !str_contains($ohneAlles['text'], 'Termin mit'), 'Ohne Terminlink kein Terminkasten');
+pruefe(str_contains($ohneAlles['text'], 'vertrauliche') && !str_contains($ohneAlles['text'], 'Datenschutzerklärung') && !str_contains($ohneAlles['text'], 'Privacy Policy'), 'Ohne Datenschutz-Adresse entfällt der Satz mit dem Link');
 
-$pdo->prepare('UPDATE kbs_organisationen SET kennung = ? WHERE id = ?')->execute([$kennung, $org]);
+$orgs = new Organisationen($pdo);
+$orgAngaben = ['mail_unterzeile' => 'Seminare & Beratung', 'mail_hinweis' => GeschaeftsMail::HINWEIS_STANDARD, 'datenschutz_url' => 'beispiel.de/datenschutz', 'termin_url' => 'https://beispiel.de/org-termin'];
+$orgs->mailDesignSpeichern($org, $orgAngaben);
+$m = $bauen();
+pruefe($laden()['mail_hinweis'] === null, 'Unveränderter Standardtext wird nicht gespeichert');
+pruefe(str_contains($m['html'], 'href="https://beispiel.de/org-termin"') && str_contains($m['text'], 'https://beispiel.de/org-termin') && str_contains($m['html'], 'Termin mit Anna vereinbaren'), 'Terminlink der Organisation');
+pruefe(str_contains($m['html'], 'href="https://beispiel.de/datenschutz"') && str_contains($m['html'], '>Privacy Policy</a>') && !str_contains($m['text'], '{'), 'Datenschutz-Link im Hinweis');
+pruefe(str_contains($m['html'], 'Seminare &amp; Beratung'), 'Unterzeile im Kopfband');
+
+$personal->signaturSpeichern($a, $angaben + ['termin_url' => 'https://beispiel.de/anna']);
+$m = $bauen();
+pruefe(str_contains($m['html'], 'href="https://beispiel.de/anna"') && !str_contains($m['html'], 'org-termin'), 'Eigener Terminlink hat Vorrang');
+
+foreach (['javascript:alert(1)', 'data:text/html,x', 'https://x y.de', 'https://ohne-punkt'] as $schlecht) {
+    try {
+        $personal->signaturSpeichern($a, $angaben + ['termin_url' => $schlecht]);
+        pruefe(false, "Link abgelehnt: $schlecht");
+    } catch (EingabeFehler) {
+        pruefe(true, "Link abgelehnt: $schlecht");
+    }
+}
+
+$orgs->mailDesignSpeichern($org, ['mail_hinweis' => ''] + $orgAngaben);
+pruefe(!str_contains($bauen()['text'], 'vertrauliche'), 'Geleerter Hinweis bleibt leer');
+$orgs->mailDesignSpeichern($org, ['mail_hinweis' => "Nur <intern>.\r\n\r\nSiehe {unsere Hinweise}."] + $orgAngaben);
+$m = $bauen();
+pruefe(str_contains($m['html'], 'Nur &lt;intern&gt;.') && str_contains($m['html'], '>unsere Hinweise</a>'), 'Eigener Hinweis maskiert und verlinkt');
+$pdo->prepare('UPDATE kbs_organisationen SET mail_hinweis = NULL WHERE id = ?')->execute([$org]);
+
+if (function_exists('imagecreatetruecolor')) {
+    $quelle = sys_get_temp_dir() . '/kbs-test-foto.png';
+    $bild = imagecreatetruecolor(100, 100);
+    imagefill($bild, 0, 0, imagecolorallocate($bild, 200, 40, 40));
+    imagepng($bild, $quelle);
+    Profilbild::hochladen($pdo, $org, $a, ['error' => UPLOAD_ERR_OK, 'tmp_name' => $quelle], false);
+    pruefe(!isset($bauen()['bilder']['absender-bild']), 'Profilbild ohne Zustimmung nicht in der Mail');
+    $personal->signaturSpeichern($a, $angaben + ['bild_in_mail' => '1']);
+    $m = $bauen();
+    $rund = imagecreatefrompng($m['bilder']['absender-bild'] ?? $quelle);
+    pruefe(isset($m['bilder']['absender-bild']) && str_contains($m['html'], 'cid:absender-bild') && (imagecolorsforindex($rund, imagecolorat($rund, 0, 0))['alpha'] ?? 0) === 127, 'Mit Zustimmung rund eingebettet');
+    pruefe(!isset($bauen(0)['bilder']['absender-bild']), 'Ohne sendende Person kein Bild');
+    Profilbild::entfernen($pdo, $org, $a);
+    unlink($quelle);
+
+    $breit = bin2hex(random_bytes(16)) . '.png';
+    $bild = imagecreatetruecolor(600, 100);
+    imagepng($bild, Logo::ordner() . '/' . $breit);
+    $pdo->prepare('UPDATE kbs_organisationen SET logo_datei = ? WHERE id = ?')->execute([$breit, $org]);
+    pruefe(str_contains($bauen()['html'], 'width="160" height="27"'), 'Breites Logo behält sein Seitenverhältnis');
+    Logo::loeschen($breit);
+    $pdo->prepare('UPDATE kbs_organisationen SET logo_datei = ? WHERE id = ?')->execute([$png, $org]);
+}
+
+$post = [];
+MarketingMail::$abfangen = function (array $m) use (&$post): void { $post[] = $m; };
+MarketingMail::senden(MarketingMail::konfig($laden()), $laden(), 'Anna', ['email' => 'm@kunde.test', 'name' => 'M', 'token' => str_repeat('a', 32)], 'Kampagne', 'Text', true, $a);
+pruefe(str_contains($post[0]['html'], 'mkt-abmelden.php') && str_contains($post[0]['html'], 'mkt-pixel.php') && str_contains($post[0]['text'], 'mkt-abmelden.php')
+    && str_contains($post[0]['text'], 'Leitung Einkauf') && isset($post[0]['bilder']['org-logo']) && isset($post[0]['kopf']['List-Unsubscribe']), 'Kampagne: Vorlage mit Signatur, Abmeldelink und Zählpixel');
+MarketingMail::$abfangen = null;
+
+$lang = "Hallo,\n\nViele Grüße an alle im Team.\n\n" . str_repeat("Weitere Zeile.\n", 6);
+pruefe(GeschaeftsMail::ohneSchlussgruss($lang) === rtrim($lang), 'Grußzeile mitten im Text bleibt stehen');
+pruefe(GeschaeftsMail::ohneSchlussgruss("Hallo\n\nViele Grüße\nAnna\nEinkauf") === 'Hallo', 'Schlussgruß mit Name und Funktion');
+
 Postfachzugriff::$versandFunktion = null;
 Postfachzugriff::$imapFabrik = null;
 Postfachzugriff::$smtpPruefung = null;

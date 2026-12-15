@@ -1,5 +1,5 @@
 <?php
-// KI-Assistent-Bausteine: Freischaltung je Organisation, genau ein Besitzer der persönlichen Zugänge, Postfachangaben
+// KI-Assistent-Bausteine: immer verfügbar, Schalter des Administrators, genau ein Besitzer der persönlichen Zugänge, Postfachangaben
 $pdo = Db::get();
 [$org, $admin] = testOrg($pdo, 'baustein-a', 'euer');
 [$fremd, $fremdAdmin] = testOrg($pdo, 'baustein-b', 'euer');
@@ -10,11 +10,15 @@ $mitarbeiter = $benutzer->anlegen(['name' => 'Mitarbeit', 'email' => 'ma@baustei
     'passwort' => 'Geheim-Wort-1', 'passwort2' => 'Geheim-Wort-1'], 'mitglied');
 $laden = fn(int $id) => (new Organisationen($pdo))->nachId($id);
 
-pruefe(AgentBausteine::aktiv($laden($org)) === [], 'Ohne Freischaltung ist kein Baustein aktiv');
-erwarteFehler(fn() => AgentBausteine::mailSpeichern($pdo, $org, $admin, ['gmail_adresse' => 'x@gmail.com', 'gmail_passwort' => 'abcd']), 'nicht freigeschaltet', 'Zugänge erst nach Freischaltung');
-erwarteFehler(fn() => AgentBausteine::setzen($pdo, $org, ['mail', 'unfug']), 'Unbekannter Baustein', 'Unbekannte Bausteine werden abgelehnt');
-AgentBausteine::setzen($pdo, $org, ['mail']);
-pruefe(AgentBausteine::aktiv($laden($org)) === ['mail'] && AgentBausteine::aktiv($laden($fremd)) === [], 'Freischaltung gilt nur für diese Organisation');
+pruefe(!AgentBausteine::eingeschaltet($laden($org), 'mail') && !AgentBausteine::eingeschaltet($laden($org), 'websuche'), 'Neue Organisation: beide Schalter aus');
+erwarteFehler(fn() => AgentBausteine::schalten($pdo, $org, $mitarbeiter, ['websuche']), 'Administrator', 'Mitarbeiter schalten nichts');
+erwarteFehler(fn() => AgentBausteine::schalten($pdo, $org, $fremdAdmin, ['websuche']), 'Administrator', 'Fremder Administrator schaltet nichts');
+erwarteFehler(fn() => AgentBausteine::schalten($pdo, $org, $admin, ['mail', 'google']), 'Unbekannter Schalter', 'Nur Websuche und Postfächer haben einen Schalter');
+AgentBausteine::schalten($pdo, $org, $admin, ['websuche']);
+pruefe(AgentBausteine::eingeschaltet($laden($org), 'websuche') && !AgentBausteine::eingeschaltet($laden($org), 'mail')
+    && !AgentBausteine::eingeschaltet($laden($fremd), 'websuche'), 'Der Schalter gilt nur für diese Organisation');
+AgentBausteine::schalten($pdo, $org, $admin, []);
+pruefe(!AgentBausteine::eingeschaltet($laden($org), 'websuche'), 'Wieder ausschalten');
 pruefe(!AgentBausteine::darf($laden($org), $admin, 'mail'), 'Ohne Besitzer darf niemand die Postfächer nutzen');
 
 erwarteFehler(fn() => AgentBausteine::mailSpeichern($pdo, $org, $mitarbeiter, ['gmail_adresse' => 'x@gmail.com', 'gmail_passwort' => 'abcd']), 'Administrator', 'Mitarbeiter richten keine persönlichen Zugänge ein');
@@ -49,10 +53,8 @@ $o = $laden($org);
 pruefe(AgentBausteine::darf($o, $zweiter, 'mail') && !AgentBausteine::darf($o, $admin, 'mail'), 'Nach der Übernahme gilt der neue Besitzer');
 pruefe(AgentBausteine::konten($o) === [], 'Übernahme löscht die Zugänge des Vorgängers (auch den IMAP-Server)');
 
-// Abschalten durch die Plattform und Löschen des Besitzers
+// Die persönlichen Zugänge brauchen keinen Schalter; mit dem Besitzer verschwinden sie
 AgentBausteine::mailSpeichern($pdo, $org, $zweiter, ['gmail_adresse' => 'zwei@gmail.com', 'gmail_passwort' => 'abcd']);
-AgentBausteine::setzen($pdo, $org, []);
-pruefe(!AgentBausteine::darf($laden($org), $zweiter, 'mail'), 'Abgeschalteter Baustein sperrt sofort');
-AgentBausteine::setzen($pdo, $org, ['mail']);
+pruefe(AgentBausteine::darf($laden($org), $zweiter, 'mail') && array_keys(AgentBausteine::postfaecher($laden($org), $zweiter)) === ['gmail'], 'Gmail ist mit dem Hinterlegen eingerichtet');
 $pdo->prepare('DELETE FROM kbs_benutzer WHERE id = ?')->execute([$zweiter]);
 pruefe(AgentBausteine::besitzer($laden($org)) === null && AgentBausteine::konten($laden($org)) === [], 'Mit dem Besitzer verschwinden seine Zugänge');

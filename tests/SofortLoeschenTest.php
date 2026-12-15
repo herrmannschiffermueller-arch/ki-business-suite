@@ -36,13 +36,13 @@ $abgelehnt = function (int $org, string $teil, string $text) use ($pl, $jetzt, $
     pruefe($da($org), $text . ' – nichts gelöscht');
 };
 
-$vertrag = $neu('sl-vertrag', [], ['finanzen']);
+$vertrag = $neu('sl-vertrag', [], ['komplett']);
 $abgelehnt($vertrag, 'Kündigung erfassen', 'Vertragskunde abgelehnt');
-$abgelehnt($neu('sl-vgesperrt', ['freigabe_status' => 'gesperrt'], ['finanzen']), 'Kündigung erfassen', 'Gesperrter Vertragskunde abgelehnt');
+$abgelehnt($neu('sl-vgesperrt', ['freigabe_status' => 'gesperrt'], ['komplett']), 'Kündigung erfassen', 'Gesperrter Vertragskunde abgelehnt');
 $laufend = $neu('sl-testlaeuft', ['testzeitraum' => 1, 'freigegeben_am' => '2026-12-01 09:00:00']);
 $abgelehnt($laufend, 'nur sperren', 'Laufender Test abgelehnt');
 $abgelehnt($neu('sl-testgesperrt', ['testzeitraum' => 1, 'freigegeben_am' => '2026-12-01 09:00:00', 'freigabe_status' => 'gesperrt']), 'nur sperren', 'Gesperrter laufender Test abgelehnt');
-$gekuendigt = $neu('sl-gekuendigt', [], ['finanzen']);
+$gekuendigt = $neu('sl-gekuendigt', [], ['komplett']);
 (new Kuendigung($pdo))->erfassen($gekuendigt, '2026-12-01', null, '', $jetzt);
 $abgelehnt($gekuendigt, 'Anstehende Löschungen', 'Laufende Kündigung: kein Ausweg mehr');
 erwarteFehler(fn() => $pl->sofortLoeschen($gekuendigt, (string)$pl->organisation($gekuendigt)['kennung'], 'b', $jetzt), 'LÖSCHEN', 'Auch die Organisations-ID hilft nicht');
@@ -82,7 +82,7 @@ $mailKaputt = false;
 // Der Testkunde bucht, während die Seite noch den Löschknopf zeigt
 $gebucht = $neu('sl-gebucht', ['testzeitraum' => 1]);
 Apps::testBeenden($pdo, $gebucht);
-Apps::paketeSpeichern($pdo, $gebucht, ['finanzen']);
+Apps::paketeSpeichern($pdo, $gebucht, ['komplett']);
 $abgelehnt($gebucht, 'Kündigung erfassen', 'Inzwischen gebucht');
 
 $test2 = $neu('sl-test2', ['testzeitraum' => 1]);

@@ -17,6 +17,7 @@ final class Crm
     public const OFFEN = ['neu', 'qualifiziert', 'angebot', 'verhandlung', 'bestaetigt'];
     /** Reise gebucht? */
     public const REISE = ['nein' => 'Nein', 'bahn' => 'Bahn', 'auto' => 'Auto', 'flugzeug' => 'Flugzeug'];
+    public const LOKATIONEN = ['online' => 'Online', 'inhouse' => 'Inhouse', 'hotel' => 'Hotel', 'konferenzzentrum' => 'Konferenzzentrum', 'messe' => 'Messe'];
     public const AKTIVITAETEN = ['notiz' => 'Notiz', 'anruf' => 'Anruf', 'mail' => 'E-Mail', 'termin' => 'Termin'];
 
     public function __construct(private PDO $pdo, private int $orgId)
@@ -121,6 +122,10 @@ final class Crm
         if (!isset(self::REISE[$reise])) {
             throw new EingabeFehler('Unbekannte Angabe zur Reise.');
         }
+        $lokation = (string)($d['lokation'] ?? '');
+        if ($lokation !== '' && !isset(self::LOKATIONEN[$lokation])) {
+            throw new EingabeFehler('Unbekannte Lokation.');
+        }
         $verantwortlich = null;
         if (!empty($d['verantwortlich_id'])) {
             (new Benutzer($this->pdo, $this->orgId))->nachId((int)$d['verantwortlich_id']) ?? throw new EingabeFehler('Unbekannter Benutzer.');
@@ -143,7 +148,7 @@ final class Crm
             'erwartet_am' => datumEingabe($d['erwartet_am'] ?? '', 'Erwarteter Abschluss'),
             'projektstart_am' => datumEingabe($d['projektstart_am'] ?? '', 'Start des Projekts'),
             'naechster_schritt' => $schritt, 'naechster_schritt_am' => datumEingabe($d['naechster_schritt_am'] ?? '', 'Datum des nächsten Schritts'),
-            'verantwortlich_id' => $verantwortlich, 'angebot_erstellt' => !empty($d['angebot_erstellt']) ? 1 : 0, 'unterlagen_erstellt' => !empty($d['unterlagen_erstellt']) ? 1 : 0, 'reise' => $reise,
+            'verantwortlich_id' => $verantwortlich, 'angebot_erstellt' => !empty($d['angebot_erstellt']) ? 1 : 0, 'unterlagen_erstellt' => !empty($d['unterlagen_erstellt']) ? 1 : 0, 'reise' => $reise, 'lokation' => $lokation,
             'unterkunft_gebucht' => !empty($d['unterkunft_gebucht']) ? 1 : 0, 'notiz' => mb_substr(trim((string)($d['notiz'] ?? '')), 0, 5000),
         ];
         $neu = $w;
@@ -207,12 +212,12 @@ final class Crm
     {
         $h = fopen('php://temp', 'r+');
         fwrite($h, "\xEF\xBB\xBF");
-        fputcsv($h, ['Titel', 'Kontakt', 'Phase', 'Wert netto', 'Wahrscheinlichkeit (%)', 'Start', 'Ende', 'Nächster Schritt', 'Fällig am', 'Verantwortlich'], ';', '"', '');
+        fputcsv($h, ['Titel', 'Kontakt', 'Phase', 'Wert netto', 'Lokation', 'Wahrscheinlichkeit (%)', 'Start', 'Ende', 'Nächster Schritt', 'Fällig am', 'Verantwortlich'], ';', '"', '');
         // Formel-Einschleusung verhindern: Werte, die mit = + - @ beginnen, bekommen ein Hochkomma
         $zelle = fn($wert) => is_string($wert) && preg_match('/^[=+\-@]/', $wert) ? "'" . $wert : $wert;
         foreach ($liste as $c) {
             fputcsv($h, array_map($zelle, [$c['titel'], self::kontaktName($c), self::PHASEN[$c['phase']][0] ?? $c['phase'], Geld::format(Geld::ausDb($c['wert']), false),
-                (int)$c['wahrscheinlichkeit'], datumDe($c['projektstart_am']), datumDe($c['erwartet_am']), $c['naechster_schritt'], datumDe($c['naechster_schritt_am']),
+                self::LOKATIONEN[$c['lokation'] ?? ''] ?? '', (int)$c['wahrscheinlichkeit'], datumDe($c['projektstart_am']), datumDe($c['erwartet_am']), $c['naechster_schritt'], datumDe($c['naechster_schritt_am']),
                 (string)$c['verantwortlich']]), ';', '"', '');
         }
         rewind($h);
@@ -225,8 +230,8 @@ final class Crm
     public static function pdf(array $liste, string $organisation, string $suche = ''): string
     {
         // Spalten: Überschrift => [Breite, rechtsbündig]
-        $spalten = ['Titel' => [170, false], 'Kontakt' => [118, false], 'Phase' => [62, false], 'Wert' => [60, true], 'Start' => [54, false], 'Ende' => [54, false],
-            'Nächster Schritt' => [150, false], 'Verantwortlich' => [74, false]];
+        $spalten = ['Titel' => [130, false], 'Kontakt' => [108, false], 'Phase' => [62, false], 'Wert' => [60, true], 'Lokation' => [70, false], 'Start' => [54, false], 'Ende' => [54, false],
+            'Nächster Schritt' => [130, false], 'Verantwortlich' => [74, false]];
         $groesse = 8.5;
         $pdf = new MinimalPdf(true);
         $rechts = 50 + $pdf->contentWidth();
@@ -273,7 +278,7 @@ final class Crm
         $kopf();
         foreach ($liste as $c) {
             $werte = [(string)$c['titel'], self::kontaktName($c), self::PHASEN[$c['phase']][0] ?? $c['phase'], Geld::format(Geld::ausDb($c['wert']), true),
-                datumDe($c['projektstart_am']) ?: '–', datumDe($c['erwartet_am']) ?: '–', trim(datumDe($c['naechster_schritt_am']) . ' ' . $c['naechster_schritt']), (string)$c['verantwortlich']];
+                self::LOKATIONEN[$c['lokation'] ?? ''] ?? '–', datumDe($c['projektstart_am']) ?: '–', datumDe($c['erwartet_am']) ?: '–', trim(datumDe($c['naechster_schritt_am']) . ' ' . $c['naechster_schritt']), (string)$c['verantwortlich']];
             $zeilen = 1;
             foreach (array_values($spalten) as $i => [$breite]) {
                 $zeilen = max($zeilen, count($pdf->umbrechen($werte[$i], $breite - 8, $groesse)));

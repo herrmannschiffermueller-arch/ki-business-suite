@@ -25,7 +25,7 @@ foreach ([[$org, $admin], [$fremd, $fremdAdmin]] as [$o, $b]) {
     $pdo->prepare("UPDATE kbs_organisationen SET apps_aus = '' WHERE id = ?")->execute([$o]);
     Agent::schluesselSpeichern($pdo, $o, 'mistral', 'mistral-start-schluessel-123', 'mistral-large-latest');
     $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$o]);
-    AgentBausteine::setzen($pdo, $o, ['mail', 'google']);
+    testSchalter($pdo, $o, ['mail', 'google']);
     AgentBausteine::mailSpeichern($pdo, $o, $b, ['gmail_adresse' => 'anna@gmail.com', 'gmail_passwort' => 'abcd']);
 }
 $laden = fn() => (new Organisationen($pdo))->nachId($org);
@@ -239,7 +239,7 @@ pruefe(Mime::parse($tief)['text'] === '', 'Beliebig tief verschachtelte Mails we
     'passwort' => 'Geheim-Wort-1', 'passwort2' => 'Geheim-Wort-1'], 'admin');
 $pdo->prepare('UPDATE kbs_organisationen SET mkt_smtp = ? WHERE id = ?')->execute([Krypto::verschluesseln(json_encode(['host' => 'mail.example.org', 'port' => 587, 'sicherheit' => 'tls',
     'user' => 'post@firma.test', 'pass' => 'smtp-geheim', 'absender' => 'post@firma.test', 'absender_name' => 'Firma'])), $rolle]);
-AgentBausteine::setzen($pdo, $rolle, ['mail']);
+testSchalter($pdo, $rolle, ['mail']);
 AgentBausteine::mailSpeichern($pdo, $rolle, $chef, ['imap_host' => '93.184.215.14', 'gmail_adresse' => 'chef@gmail.com', 'gmail_passwort' => 'abcd']);
 $konten = fn() => array_keys(AgentBausteine::konten((new Organisationen($pdo))->nachId($rolle), $pdo));
 pruefe($konten() === ['firma', 'gmail'], 'Besitzer als Administrator: beide Postfächer');

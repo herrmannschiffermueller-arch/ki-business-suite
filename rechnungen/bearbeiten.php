@@ -25,6 +25,17 @@ $w = $r ?? ['kontakt_id' => (int)($_GET['kontakt'] ?? 0) ?: '', 'datum' => date(
 $positionen = $r ? array_map(fn($p) => ['text' => $p['text'], 'menge' => rtrim(rtrim(number_format((float)$p['menge'], 2, ',', ''), '0'), ','), 'einheit' => $p['einheit'],
     'einzelpreis' => Geld::format(Geld::ausDb($p['einzelpreis'])), 'ust_satz' => (int)$p['ust_satz']], $r['positionen'])
     : [['text' => '', 'menge' => '1', 'einheit' => 'Stk.', 'einzelpreis' => '', 'ust_satz' => $ku ? 0 : 19]];
+// Nach einer Rechnungsmail (Kommunikation): Empfänger und Betreff vorbelegen; gestellt wird erst mit der Bestätigung hier
+$mail = $r === null && ($_GET['aus'] ?? '') === 'mail' ? ($_SESSION['kbs_rechnungsmail'] ?? null) : null;
+if ($mail !== null && $mail['org_id'] !== $ich['org_id']) {
+    $mail = null;
+}
+$mailKontakt = null;
+if ($mail !== null) {
+    $mailKontakt = Kommunikation::kontaktZuAdressen(db(), $ich['org_id'], $mail['an']);
+    $w['kontakt_id'] = $mailKontakt ?? '';
+    $w['betreff'] = mb_substr($mail['betreff'], 0, 190);
+}
 $fehler = '';
 $anhaenge = new RechnungAnhaenge(db(), $ich['org_id']);
 // Neue Rechnung: Anhänge hängen bis zum Speichern an diesem Schlüssel (bleibt bei Eingabefehlern erhalten)
@@ -39,14 +50,23 @@ if (istPost()) {
     $positionen = array_values(array_map(fn($p) => array_map(fn($v) => trim((string)$v), (array)$p), (array)($_POST['pos'] ?? [])));
     try {
         $neu = $rech->entwurfSpeichern($r ? $id : null, $w + ['chance_id' => $r['chance_id'] ?? null, 'projekt_id' => $r['projekt_id'] ?? null], $positionen);
-        if (isset($_POST['stellen'])) {
-            $nr = $rech->stellen($neu);
-            flash('Rechnung ' . $nr . ' gestellt.');
-        } else {
-            flash('Entwurf gespeichert.');
-        }
+        // Ab hier gibt es den Entwurf: Anhänge gleich binden und die Vorbelegung aus der Rechnungsmail ist verbraucht
         if ($r === null) {
             $anhaenge->binden($formular, $ich['benutzer_id'], $neu);
+        }
+        if ($mail !== null) {
+            unset($_SESSION['kbs_rechnungsmail']);
+        }
+        if (isset($_POST['stellen'])) {
+            try {
+                flash('Rechnung ' . $rech->stellen($neu) . ' gestellt.');
+            } catch (EingabeFehler $ex) {
+                // Auf den gespeicherten Entwurf wechseln, sonst legt der nächste Klick einen zweiten an
+                flash('Der Entwurf ist gespeichert, aber noch nicht gestellt. ' . $ex->getMessage(), 'fehler');
+                umleiten('rechnungen/bearbeiten.php', ['id' => $neu]);
+            }
+        } else {
+            flash('Entwurf gespeichert.');
         }
         umleiten('rechnungen/ansehen.php', ['id' => $neu]);
     } catch (EingabeFehler $ex) {
@@ -61,6 +81,13 @@ require __DIR__ . '/../includes/kopf.php';
 $saetze = $ku ? ['0' => '0 %'] : ['19' => '19 %', '7' => '7 %', '0' => '0 %'];
 ?>
 <?php if ($fehler !== ''): ?><div class="hinweis hinweis-fehler mb-5" role="alert"><?= e($fehler) ?></div><?php endif; ?>
+<?php if ($mail !== null): ?>
+  <div class="hinweis hinweis-info mb-5" role="status">
+    <?= $mailKontakt !== null ? 'Prüfe den Empfänger, trage die Positionen ein und stelle die Rechnung.'
+        : 'Zu ' . e(implode(', ', $mail['an'])) . ' gibt es keinen Kontakt. Wähle den Empfänger oder lege ihn unter Kontakte an.' ?>
+    Ohne „Speichern“ entsteht keine Rechnung.
+  </div>
+<?php endif; ?>
 <form method="post" class="karte" id="rechnung-form" data-kleinunternehmer="<?= $ku ? '1' : '0' ?>">
   <?= csrfFeld() ?>
   <div class="karte-inhalt grid gap-4 md:grid-cols-4">
@@ -117,7 +144,7 @@ $saetze = $ku ? ['0' => '0 %'] : ['19' => '19 %', '7' => '7 %', '0' => '0 %'];
     ?>
   </div>
   <div class="flex flex-wrap justify-end gap-2 border-t border-linie px-5 py-4">
-    <a class="btn btn-rand" href="<?= e($r ? url('rechnungen/ansehen.php', ['id' => $id]) : url('rechnungen/index.php')) ?>">Abbrechen</a>
+    <a class="btn btn-rand" href="<?= e($r ? url('rechnungen/ansehen.php', ['id' => $id]) : url($mail !== null ? 'kommunikation/index.php' : 'rechnungen/index.php')) ?>">Abbrechen</a>
     <button class="btn btn-rand">Als Entwurf speichern</button>
     <button class="btn btn-primaer" name="stellen" value="1" data-bestaetigen="Rechnung jetzt stellen? Sie erhält eine Nummer und kann danach nicht mehr geändert werden.">Speichern und stellen</button>
   </div>

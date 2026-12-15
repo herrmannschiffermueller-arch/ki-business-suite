@@ -35,12 +35,12 @@ CREATE TABLE IF NOT EXISTS kbs_organisationen (
   agent_schluessel TEXT NULL DEFAULT NULL,
   agent_modell VARCHAR(180) NOT NULL DEFAULT '',  -- Standardmodell des KI-Assistenten als „anbieter:modell“ (KiModelle), Zugänge in kbs_agent_zugaenge
   agent_modus ENUM('lokal','ki') NOT NULL DEFAULT 'lokal',
-  agent_bausteine VARCHAR(100) NOT NULL DEFAULT '',  -- vom Plattform-Admin freigeschaltete KI-Assistent-Bausteine, z. B. „mail“ (AgentBausteine)
+  agent_bausteine VARCHAR(100) NOT NULL DEFAULT '',  -- vom Administrator der Organisation eingeschaltet: „websuche“, „mail“ (AgentBausteine::SCHALTER)
   apps_aus VARCHAR(500) NOT NULL DEFAULT '',  -- vom Plattform-Admin abgeschaltete Apps, z. B. „fibu,agil“ (leer = alle an)
   app_preise TEXT NULL DEFAULT NULL,  -- eigene Monatspreise der Organisation in Cent als JSON, z. B. {"fibu":3900} (fehlt = Preisliste)
   testzeitraum TINYINT(1) NOT NULL DEFAULT 0,  -- 1 = kostenloser Testzeitraum (30 Tage ab Freigabe, alle Apps), endet mit Speichern der Apps in der Plattform-Verwaltung
   zahlungsweise ENUM('monatlich','jaehrlich') NOT NULL DEFAULT 'monatlich',  -- bei der Registrierung gewählt, jährlich = 12 Monate im Voraus
-  paket VARCHAR(60) NULL DEFAULT NULL,  -- gebuchte Pakete (Apps::PAKETE), z. B. „finanzen,arbeit“ oder „verein“
+  paket VARCHAR(60) NULL DEFAULT NULL,  -- gebuchtes Paket (Apps::PAKETE): „komplett“ oder „verein“
   max_benutzer SMALLINT UNSIGNED NOT NULL DEFAULT 20,  -- höchstens so viele aktive Benutzer (Plattform-Verwaltung, Benutzer::maxBenutzer())
   test_erinnert_am DATETIME NULL DEFAULT NULL,
   mkt_smtp TEXT NULL DEFAULT NULL,  -- Postfach für Marketing-Mails (JSON, mit Krypto verschlüsselt, MarketingMail::postfach)  -- Mail „Kunde werden?“ nach dem Testzeitraum verschickt (KundeWerden)
@@ -53,10 +53,11 @@ CREATE TABLE IF NOT EXISTS kbs_organisationen (
   abrechnung_ab DATE NULL DEFAULT NULL,  -- frühester Tag der Abrechnung dieser Organisation (zusätzlich zu ABRECHNUNG_AB)
   zahlungsweise_neu ENUM('monatlich','jaehrlich') NULL DEFAULT NULL,  -- vorgemerkter Wechsel der Zahlungsweise
   zahlungsweise_ab DATE NULL DEFAULT NULL,
-  paket_neu VARCHAR(60) NULL DEFAULT NULL,  -- vorgemerkte Abbestellung: Pakete und abgeschaltete Apps ab pakete_ab
-  apps_aus_neu VARCHAR(500) NULL DEFAULT NULL,
-  pakete_ab DATE NULL DEFAULT NULL,
   daten_schluessel TEXT NULL DEFAULT NULL,
+  mail_unterzeile VARCHAR(120) NULL DEFAULT NULL,  -- Zeile im Kopfband der Mails (GeschaeftsMail)
+  mail_hinweis TEXT NULL DEFAULT NULL,  -- Vertraulichkeitshinweis der Mails: NULL = Standardtext, leer = keiner
+  datenschutz_url VARCHAR(255) NULL DEFAULT NULL,
+  termin_url VARCHAR(255) NULL DEFAULT NULL,  -- Terminlink, wenn die sendende Person keinen eigenen hat
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_kbs_organisationen_kennung (kennung)
@@ -80,6 +81,8 @@ CREATE TABLE IF NOT EXISTS kbs_benutzer (
   mail_adresse TEXT NULL,  -- Adresse des Firmenpostfachs (sonst Vorschlag aus dem Namen)
   funktion TEXT NULL,      -- Funktion und Durchwahl für die Mailsignatur
   telefon TEXT NULL,
+  termin_url TEXT NULL,    -- eigener Terminlink in der Mailsignatur
+  bild_in_mail TINYINT(1) NOT NULL DEFAULT 0,  -- 1 = Profilbild erscheint in den eigenen Mails (schaltet nur die Person selbst)
   rolle ENUM('admin','mitglied') NOT NULL DEFAULT 'mitglied',
   aktiv TINYINT(1) NOT NULL DEFAULT 1,
   letzte_anmeldung DATETIME NULL DEFAULT NULL,
@@ -155,6 +158,7 @@ CREATE TABLE IF NOT EXISTS kbs_kontakte (
   lieferant TINYINT(1) NOT NULL DEFAULT 0,
   lieferantennummer VARCHAR(20) NULL DEFAULT NULL,
   `notiz` TEXT NULL,
+  foto VARCHAR(40) NULL DEFAULT NULL,         -- Dateiname des Fotos/Logos unter daten/kontaktfotos (verschlüsselt abgelegt)
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   geaendert_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -183,6 +187,7 @@ CREATE TABLE IF NOT EXISTS kbs_crm_chancen (
   angebot_erstellt TINYINT(1) NOT NULL DEFAULT 0,
   unterlagen_erstellt TINYINT(1) NOT NULL DEFAULT 0,
   reise ENUM('nein','bahn','auto','flugzeug') NOT NULL DEFAULT 'nein',
+  lokation VARCHAR(20) NOT NULL DEFAULT '',   -- online, inhouse, hotel, konferenzzentrum, messe oder leer
   unterkunft_gebucht TINYINT(1) NOT NULL DEFAULT 0,
   `notiz` TEXT NULL,
   rechnung_id INT UNSIGNED NULL DEFAULT NULL,
@@ -981,6 +986,53 @@ CREATE TABLE IF NOT EXISTS kbs_archiv_kette (
   CONSTRAINT fk_kbs_archiv_kette_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ---------- Dauerbuchungen (FIBU) ----------
+-- Vorlage mit Intervall; fällige Termine werden automatisch in die EÜR bzw. die doppelte Buchführung gebucht (lib/Dauerbuchungen.php).
+-- Bezeichnung, Buchungstext und Betrag verschlüsselt (Tresor). Je Vorlage und Termin höchstens ein Lauf (UNIQUE) – keine Doppelbuchung.
+CREATE TABLE IF NOT EXISTS kbs_dauerbuchungen (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  `bezeichnung` TEXT NOT NULL,
+  `buchungstext` TEXT NOT NULL,
+  `brutto` TEXT NOT NULL,
+  modus ENUM('euer','doppik') NOT NULL,
+  intervall ENUM('monatlich','quartal','jaehrlich') NOT NULL,
+  start_am DATE NOT NULL,
+  ende_am DATE NULL DEFAULT NULL,
+  anker_tag TINYINT UNSIGNED NOT NULL,         -- Tag des Starts: der 31. wird in kurzen Monaten zum letzten Tag
+  naechster_termin DATE NOT NULL,
+  status ENUM('aktiv','beendet') NOT NULL DEFAULT 'aktiv',
+  typ ENUM('einnahme','ausgabe') NULL DEFAULT NULL,      -- EÜR
+  konto_id INT UNSIGNED NULL DEFAULT NULL,
+  kategorie_id INT UNSIGNED NULL DEFAULT NULL,
+  ust_satz TINYINT UNSIGNED NULL DEFAULT NULL,
+  soll_konto VARCHAR(20) NULL DEFAULT NULL,              -- Doppik: Kontonummern
+  haben_konto VARCHAR(20) NULL DEFAULT NULL,
+  ust_schluessel VARCHAR(10) NULL DEFAULT NULL,
+  `letzter_fehler` TEXT NULL,
+  letzte_buchung_am DATE NULL DEFAULT NULL,
+  angelegt_von INT UNSIGNED NULL DEFAULT NULL,
+  angelegt_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_dauer_faellig (org_id, status, naechster_termin),
+  CONSTRAINT fk_kbs_dauer_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kbs_dauerbuchungen_laeufe (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  dauer_id INT UNSIGNED NOT NULL,
+  termin DATE NOT NULL,
+  buchung_art ENUM('euer','dp') NOT NULL,
+  buchung_id INT UNSIGNED NOT NULL DEFAULT 0,
+  gebucht_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_kbs_dauer_lauf (dauer_id, termin),
+  KEY idx_kbs_dauer_lauf_buchung (org_id, buchung_art, buchung_id),
+  CONSTRAINT fk_kbs_dauer_lauf_dauer FOREIGN KEY (dauer_id) REFERENCES kbs_dauerbuchungen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_dauer_lauf_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ---------- Workflows ----------
 -- Ein Lauf je Auslöser und Bezug (z. B. Verkaufschance gewonnen → Rechnung); erst geprüft, dann ausgeführt
 CREATE TABLE IF NOT EXISTS kbs_workflow_laeufe (
@@ -1618,7 +1670,7 @@ CREATE TABLE IF NOT EXISTS kbs_plattform_abrechnungen (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   kunde_org_id INT UNSIGNED NOT NULL,
   org_kennung CHAR(10) NOT NULL DEFAULT '',
-  art ENUM('monat','jahr','zusatz','gutschrift') NOT NULL,
+  art ENUM('monat','jahr','gutschrift') NOT NULL,
   schluessel VARCHAR(80) NOT NULL,  -- eindeutig je Organisation, z. B. „monat:2027-01-01“
   zeitraum_von DATE NOT NULL,
   zeitraum_bis DATE NOT NULL,
@@ -1716,4 +1768,55 @@ CREATE TABLE IF NOT EXISTS kbs_notiz_anhaenge (
   KEY idx_kbs_notiz_anhaenge (notiz_id),
   CONSTRAINT fk_kbs_notiz_anhaenge_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
   CONSTRAINT fk_kbs_notiz_anhaenge_notiz FOREIGN KEY (notiz_id) REFERENCES kbs_notizen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- To-Do-Liste (Werkzeuge): private Aufgaben je Benutzer; Titel und Notiz verschlüsselt. Mit aufgabe_id: eigene Angaben
+-- zu einer Projektaufgabe (Titel und Fälligkeit kommen dann aus kbs_aufgaben)
+CREATE TABLE IF NOT EXISTS kbs_todos (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  benutzer_id INT UNSIGNED NOT NULL,
+  aufgabe_id INT UNSIGNED NULL DEFAULT NULL,
+  titel TEXT NOT NULL,
+  notiz TEXT NOT NULL,
+  faellig_am DATE NULL DEFAULT NULL,
+  wichtig TINYINT(1) NOT NULL DEFAULT 0,
+  dringend TINYINT(1) NULL DEFAULT NULL,
+  dauer_min SMALLINT UNSIGNED NULL DEFAULT NULL,
+  wiederholung VARCHAR(12) NOT NULL DEFAULT '',
+  wiederholung_tag TINYINT UNSIGNED NULL DEFAULT NULL,
+  erledigt_am DATETIME NULL DEFAULT NULL,
+  geplant_am DATE NULL DEFAULT NULL,
+  plan_pos INT UNSIGNED NOT NULL DEFAULT 0,
+  pomodoros INT UNSIGNED NOT NULL DEFAULT 0,
+  minuten INT UNSIGNED NOT NULL DEFAULT 0,
+  minuten_offen INT UNSIGNED NOT NULL DEFAULT 0,
+  erstellt_am DATETIME NOT NULL,
+  geaendert_am DATETIME NOT NULL,
+  geloescht_am DATETIME NULL DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_kbs_todos_aufgabe (benutzer_id, aufgabe_id),
+  KEY idx_kbs_todos_benutzer (org_id, benutzer_id, geloescht_am, erledigt_am),
+  CONSTRAINT fk_kbs_todos_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_todos_benutzer FOREIGN KEY (benutzer_id) REFERENCES kbs_benutzer (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_todos_aufgabe FOREIGN KEY (aufgabe_id) REFERENCES kbs_aufgaben (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Persönliche Einstellungen der To-Do-Liste und der laufende Pomodoro
+CREATE TABLE IF NOT EXISTS kbs_todo_einstellungen (
+  org_id INT UNSIGNED NOT NULL,
+  benutzer_id INT UNSIGNED NOT NULL,
+  arbeitsminuten SMALLINT UNSIGNED NOT NULL DEFAULT 480,
+  pomodoro TINYINT UNSIGNED NOT NULL DEFAULT 25,
+  kurz TINYINT UNSIGNED NOT NULL DEFAULT 5,
+  lang TINYINT UNSIGNED NOT NULL DEFAULT 15,
+  takt TINYINT UNSIGNED NOT NULL DEFAULT 4,
+  runde INT UNSIGNED NOT NULL DEFAULT 0,
+  laeuft_phase VARCHAR(8) NOT NULL DEFAULT '',
+  laeuft_bis DATETIME NULL DEFAULT NULL,
+  laeuft_minuten TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  laeuft_ref VARCHAR(20) NOT NULL DEFAULT '',
+  PRIMARY KEY (org_id, benutzer_id),
+  CONSTRAINT fk_kbs_todo_einst_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_todo_einst_benutzer FOREIGN KEY (benutzer_id) REFERENCES kbs_benutzer (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

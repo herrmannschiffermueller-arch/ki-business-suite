@@ -9,8 +9,7 @@ $clientId = '123456-abcdef.apps.googleusercontent.com';
 $zugang = ['google_client_id' => $clientId, 'google_client_secret' => 'GOCSPX-test-geheim'];
 
 // ---------- Zugang ----------
-erwarteFehler(fn() => AgentBausteine::googleSpeichern($pdo, $org, $admin, $zugang), 'nicht freigeschaltet', 'Google erst nach Freischaltung');
-AgentBausteine::setzen($pdo, $org, ['mail', 'google']);
+testSchalter($pdo, $org, ['mail', 'google']);
 erwarteFehler(fn() => AgentBausteine::googleSpeichern($pdo, $org, $admin, ['google_client_id' => 'unfug', 'google_client_secret' => 'x']), 'Client-ID', 'Client-ID wird geprüft');
 erwarteFehler(fn() => AgentBausteine::googleSpeichern($pdo, $org, $admin, ['google_client_id' => $clientId, 'google_client_secret' => '']), 'Clientschlüssel', 'Ohne Clientschlüssel nicht');
 AgentBausteine::googleSpeichern($pdo, $org, $admin, $zugang);
@@ -150,12 +149,12 @@ pruefe(!in_array('google_lesen', $namen(), true) && $aufrufe === [] && ($ergebni
 $agent->verlaufLoeschen();
 $antworten = [$ruf('g6', 'google_aendern', ['methode' => 'PATCH', 'url' => 'https://www.googleapis.com/drive/v3/files/abc', 'inhalt' => ['trashed' => true]])];
 $r = $agent->frage('Datei in den Papierkorb');
-AgentBausteine::setzen($pdo, $org, ['mail']);
+AgentBausteine::googleFreigeben($pdo, $org, $admin, 'drive', false);
 $aufrufe = [];
 $antworten = [$text('Nicht möglich.')];
 $agent->entscheiden($r['freigabe']['token'], true);
-pruefe($aufrufe === [], 'Abgeschalteter Baustein: auch eine offene Freigabe ändert nichts');
-AgentBausteine::setzen($pdo, $org, ['mail', 'google']);
+pruefe($aufrufe === [], 'Gesperrte App: auch eine offene Freigabe ändert nichts');
+AgentBausteine::googleFreigeben($pdo, $org, $admin, 'drive', true);
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'lokal' WHERE id = ?")->execute([$org]);
 pruefe(AgentGoogle::fuer($laden(), $admin, $pdo) === null, 'Lokaler Modus greift nie auf Google zu');
 

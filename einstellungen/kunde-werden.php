@@ -12,10 +12,7 @@ if ($org === null || !Apps::imTestmodus($org)) {
 }
 $preise = Apps::preiseFuer(Apps::preise(db()), $org);
 $fehler = '';
-// Im Testzeitraum vorgemerktes Paket (Registrierung mit Vereinsverwaltung) ist vorausgewählt
-$paketeEingabe = istPost() ? array_values(array_filter((array)($_POST['pakete'] ?? []), 'is_string')) : Apps::pakete($org['paket'] ?? null);
-$paketeGewaehlt = Apps::pakete($paketeEingabe);
-$zusatzGewaehlt = istPost() ? array_values(array_filter((array)($_POST['zusatz'] ?? []), 'is_string')) : [];
+$paket = Apps::paketFuer((string)$org['rechtsform']);
 $zahlungsweise = Apps::zahlungsweise(istPost() ? (string)($_POST['zahlungsweise'] ?? '') : 'monatlich');
 
 if (istPost()) {
@@ -24,9 +21,9 @@ if (istPost()) {
         if (empty($_POST['agb'])) {
             throw new EingabeFehler('Bitte bestätige die AGB und die Auftragsverarbeitungsvereinbarung.');
         }
-        $kosten = KundeWerden::abschliessen(db(), $orgId, $paketeEingabe, $zusatzGewaehlt, $zahlungsweise);
+        $kosten = KundeWerden::abschliessen(db(), $orgId, $zahlungsweise);
         $ab = Apps::abrechnung($kosten);
-        flash('Willkommen als Kunde! Die gewählten Pakete sind freigeschaltet'
+        flash('Willkommen als Kunde! Euer Paket ist freigeschaltet'
             . (PlattformAbrechnung::ersteRechnungSatz($kosten, true) === '' ? '.'
                 : ($ab['monate'] > 1 || PlattformAbrechnung::amErsten() ? '; die erste Rechnung kommt in wenigen Augenblicken per E-Mail an ' . $ich['benutzer']['email'] . '.'
                     : '; der angebrochene Monat ist kostenfrei, die erste Rechnung kommt am 1. des Folgemonats.')));
@@ -45,23 +42,23 @@ require __DIR__ . '/../includes/kopf.php';
 <form method="post" class="max-w-4xl space-y-6">
   <?= csrfFeld() ?>
   <section class="karte">
-    <div class="karte-kopf"><h2 class="karte-titel">Pakete und Zahlungsweise</h2><span class="text-xs text-leise">Preise pro Paket und Monat, netto zzgl. <?= Apps::UST_SATZ ?> % USt</span></div>
+    <div class="karte-kopf"><h2 class="karte-titel">Paket und Zahlungsweise</h2><span class="text-xs text-leise">Preis pro Monat, netto zzgl. <?= Apps::UST_SATZ ?> % USt</span></div>
     <div class="karte-inhalt">
       <p class="mb-4 text-sm text-text">
         <?= Apps::testAbgelaufen($org) ? 'Euer kostenloser Testzeitraum ist am ' . e(Apps::testBisText($org)) . ' abgelaufen.' : 'Euer kostenloser Testzeitraum läuft noch bis ' . e(Apps::testBisText($org)) . '.' ?>
-        Wählt die Pakete, mit denen ihr weiterarbeiten möchtet – Finanzen, Vertrieb und Arbeit beliebig kombiniert oder die Vereinsverwaltung –, und die Zahlungsweise. Danach sind die Apps sofort freigeschaltet,
+        Wählt die Zahlungsweise – <?= $paket === 'verein' ? 'für eingetragene Vereine gilt das Paket Vereinsverwaltung' : 'es gilt das Komplette Paket' ?>. Danach sind die Apps sofort freigeschaltet,
         und die erste Rechnung kommt per E-Mail – bei jährlicher Zahlung sofort, bei monatlicher <?= PlattformAbrechnung::amErsten() ? 'heute am 1. ebenfalls sofort' : 'am 1. des Folgemonats (der angebrochene Monat ist kostenfrei)' ?>;
         zahlbar innerhalb von <?= RegistrierungsRechnung::ZAHLUNGSZIEL_TAGE ?> Tagen. Alle Daten aus dem Testzeitraum bleiben erhalten.
       </p>
       <fieldset id="app-auswahl" data-ust="<?= Apps::UST_SATZ ?>">
-        <legend class="sr-only">Pakete</legend>
+        <legend class="sr-only">Paket und Zahlungsweise</legend>
         <?php $zwTexte = ['monatlich' => 'Jeden Monat am 1. für den laufenden Monat; ein angebrochener erster Monat ist kostenfrei.',
                           'jaehrlich' => 'Einmal im Jahr für 12 Monate im Voraus, mit ' . AbrechnungPlan::RABATT_PROZENT . ' % Jahresrabatt; die erste Rechnung kommt gleich per E-Mail.'];
               require __DIR__ . '/../includes/paket-auswahl.php'; ?>
       </fieldset>
       <label class="mt-5 flex items-start gap-2 text-sm">
         <input type="checkbox" name="agb" value="1" class="mt-0.5 size-4 shrink-0 accent-akzent" required<?= !empty($_POST['agb']) ? ' checked' : '' ?>>
-        <span>Ich bestätige die <a href="<?= e(url(Agb::DATEI)) ?>" target="_blank" rel="noopener" class="font-medium text-akzent-lesbar underline underline-offset-2">AGB (PDF)</a> und die <a href="<?= e(url(Avv::DATEI)) ?>" target="_blank" rel="noopener" class="font-medium text-akzent-lesbar underline underline-offset-2">Auftragsverarbeitungsvereinbarung (PDF)</a> und beauftrage die gewählten Pakete kostenpflichtig.</span>
+        <span>Ich bestätige die <a href="<?= e(url(Agb::DATEI)) ?>" target="_blank" rel="noopener" class="font-medium text-akzent-lesbar underline underline-offset-2">AGB (PDF)</a> und die <a href="<?= e(url(Avv::DATEI)) ?>" target="_blank" rel="noopener" class="font-medium text-akzent-lesbar underline underline-offset-2">Auftragsverarbeitungsvereinbarung (PDF)</a> und beauftrage das angezeigte Paket kostenpflichtig.</span>
       </label>
     </div>
   </section>

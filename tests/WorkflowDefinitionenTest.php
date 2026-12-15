@@ -82,7 +82,7 @@ pruefe(isset($optA[$projA]) && str_contains($optA[$projA], 'Editor-Projekt A') &
 $optGone = $wd->projektOptionen(987654);
 pruefe(str_contains($optGone[987654] ?? '', 'nicht mehr vorhanden') && str_contains($optGone[987654], '987654'), 'Nicht mehr vorhandenes Projekt bleibt als markierter Eintrag sichtbar');
 [$orgOhne] = testOrg($pdo, 'wd-p');
-Apps::paketeSpeichern($pdo, $orgOhne, ['vertrieb']);
+Apps::paketeSpeichern($pdo, $orgOhne, ['komplett']);
 pruefe(array_keys((new WorkflowDefinitionen($pdo, $orgOhne))->projektOptionen()) === [''], 'Ohne App „Projekte“ keine Projekte zur Auswahl');
 
 // Ungültiges UTF-8 wird ersetzt, nie false gespeichert

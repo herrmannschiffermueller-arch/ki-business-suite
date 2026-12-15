@@ -38,7 +38,6 @@ function anmeldeBotDaten(bool $mitPreisen = true): array
     return [
         'apps' => $apps,
         'pakete' => $pakete,
-        'archivCent' => (int)($preise['archiv'] ?? 0),
         'testTage' => Apps::TEST_TAGE,
         'telefon' => Support::TELEFON,
         'email' => Support::EMAIL,

@@ -71,9 +71,9 @@ $hinweise = function () use (&$post): array {
 $neueOrg = function (string $kuerzel, string $zahlungsweise) use ($orgs, $pdo): array {
     [$id] = $orgs->registrieren(['name' => "Start $kuerzel GmbH", 'strasse' => 'Weg 5', 'plz' => '91541', 'ort' => 'Rothenburg', 'email' => "info@$kuerzel.test", 'thema' => 'hanse'],
         ['name' => "Admin $kuerzel", 'email' => "admin@$kuerzel.test", 'benutzername' => "admin-$kuerzel", 'passwort' => 'Geheim-Wort-1', 'passwort2' => 'Geheim-Wort-1'], null, true);
-    Apps::paketeSpeichern($pdo, $id, ['finanzen']);
+    Apps::paketeSpeichern($pdo, $id, ['komplett']);
     Apps::zahlungsweiseSpeichern($pdo, $id, $zahlungsweise);
-    Apps::orgPreiseSpeichern($pdo, $id, ['paket_finanzen' => '30,00']); // eigener Preis: unabhängig von der Preisliste
+    Apps::orgPreiseSpeichern($pdo, $id, ['paket_komplett' => '30,00']); // eigener Preis: unabhängig von der Preisliste
     return [$id, Freigabe::schluesselErzeugen($pdo, $id)];
 };
 $abrZeilen = function (int $org, ?string $art = null) use ($pdo): int {
@@ -121,7 +121,7 @@ pruefe($abrZeilen($orgK) === 0 && count($post) === 1 && count($h) === 1, 'Abrech
 $hText = MailVorlage::text($h[0][1] ?? ['betreff' => '', 'text' => '']);
 pruefe(str_contains($hText, 'Start start-aus GmbH') && str_contains($hText, 'jährlich: jetzt fällig') && str_contains($hText, 'bei Beginn am 1. sofort'), 'Hinweis nennt die Organisation und wann die Rechnung fällig ist');
 [$orgN, $sN] = $neueOrg('start-null', 'jaehrlich');
-Apps::orgPreiseSpeichern($pdo, $orgN, ['paket_finanzen' => '0,00']);
+Apps::orgPreiseSpeichern($pdo, $orgN, ['paket_komplett' => '0,00']);
 Freigabe::genehmigen($pdo, $orgN, $sN);
 $post = [];
 PlattformAbrechnung::vertragsstart($pdo, $orgN);

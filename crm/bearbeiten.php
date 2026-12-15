@@ -14,7 +14,7 @@ if ($id > 0 && $c === null) {
 $w = $c ? array_merge($c, ['wert' => Geld::format(Geld::ausDb($c['wert']))]) : [
     'titel' => '', 'kontakt_id' => '', 'ansprechpartner_id' => '', 'phase' => 'neu', 'wert' => '', 'wahrscheinlichkeit' => '', 'erwartet_am' => '', 'projektstart_am' => '',
     'naechster_schritt' => '', 'naechster_schritt_am' => '', 'verantwortlich_id' => $ich['benutzer_id'], 'notiz' => '',
-    'angebot_erstellt' => 0, 'unterlagen_erstellt' => 0, 'reise' => 'nein', 'unterkunft_gebucht' => 0,
+    'angebot_erstellt' => 0, 'unterlagen_erstellt' => 0, 'reise' => 'nein', 'unterkunft_gebucht' => 0, 'lokation' => '',
 ];
 // Aus einem Kontakt heraus angelegt: Firma vorbelegen, bei einer Person zusätzlich den Ansprechpartner.
 if (!$c && ($vorgabe = $kontakte->nachId((int)($_GET['kontakt'] ?? 0)))) {
@@ -83,7 +83,7 @@ $historieListe = function (array $eintraege, string $titel, bool $mitDatum): str
 };
 $titel = $c ? 'Verkaufschance bearbeiten' : 'Neue Verkaufschance';
 $app = 'crm';
-$zusatzSkripte = ['js/crm-chance.js'];
+$zusatzSkripte = ['js/crm-chance.js', 'js/spracheingabe.js'];
 $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('crm/index.php')) . '">← Zurück zur CRM-Startseite</a>';
 require __DIR__ . '/../includes/kopf.php';
 $benutzer = array_column((new Benutzer(db(), $ich['org_id']))->liste(), 'name', 'id');
@@ -97,7 +97,7 @@ if ($w['kontakt_id'] !== '' && $w['kontakt_id'] !== null && !isset($firmen[(int)
 <form method="post" class="karte max-w-3xl"<?= $archivAn ? ' enctype="multipart/form-data"' : '' ?>>
   <?= csrfFeld() ?>
   <div class="karte-inhalt grid gap-4 sm:grid-cols-2">
-    <div class="sm:col-span-2"><label class="label" for="titel">Titel *</label><input class="input" id="titel" name="titel" value="<?= e((string)$w['titel']) ?>" maxlength="190" required autofocus placeholder="z. B. Website-Relaunch Muster AG"></div>
+    <div class="sm:col-span-2"><label class="label" for="titel">Titel *</label><input class="input" id="titel" name="titel" data-sprache="text" value="<?= e((string)$w['titel']) ?>" maxlength="190" required autofocus placeholder="z. B. Website-Relaunch Muster AG"></div>
     <div class="sm:col-span-2">
       <label class="label" for="kontakt">Firmenname</label>
       <select class="select" id="kontakt" name="kontakt_id" data-firma-auswahl><option value="">– ohne –</option><?= optionen($firmen, $w['kontakt_id']) ?></select>
@@ -116,7 +116,7 @@ if ($w['kontakt_id'] !== '' && $w['kontakt_id'] !== null && !isset($firmen[(int)
     <div><label class="label" for="phase">Phase</label><select class="select" id="phase" name="phase"><?= optionen(array_map(fn($p) => $p[0] . ' (' . $p[1] . ' %)', Crm::PHASEN), $w['phase']) ?></select></div>
     <div><label class="label" for="wkt">Wahrscheinlichkeit (%)</label><input class="input" id="wkt" name="wahrscheinlichkeit" type="number" min="0" max="100" value="<?= e((string)$w['wahrscheinlichkeit']) ?>" placeholder="Vorgabe der Phase"></div>
     <div><label class="label" for="wert">Wert netto (€)</label><input class="input zahl text-left" id="wert" name="wert" value="<?= e((string)$w['wert']) ?>" inputmode="decimal" placeholder="0,00"></div>
-    <div class="hidden sm:block" aria-hidden="true"></div>
+    <div><label class="label" for="lokation">Lokation</label><select class="select" id="lokation" name="lokation"><option value="">– keine Angabe –</option><?= optionen(Crm::LOKATIONEN, $w['lokation']) ?></select></div>
     <div><label class="label" for="projektstart">Start des Projekts</label><input class="input" type="date" id="projektstart" name="projektstart_am" value="<?= e((string)($w['projektstart_am'] ?? '')) ?>"></div>
     <div><label class="label" for="erwartet">Erwarteter Abschluss</label><input class="input" type="date" id="erwartet" name="erwartet_am" value="<?= e((string)$w['erwartet_am']) ?>"></div>
     <div><label class="label" for="schritt">Nächster Schritt</label><input class="input" id="schritt" name="naechster_schritt" value="<?= e((string)$w['naechster_schritt']) ?>" maxlength="190" placeholder="z. B. Angebot nachfassen"></div>
@@ -132,7 +132,7 @@ if ($w['kontakt_id'] !== '' && $w['kontakt_id'] !== null && !isset($firmen[(int)
       <div><label class="label" for="reise">Reise gebucht?</label><select class="select" id="reise" name="reise"><?= optionen(Crm::REISE, $w['reise']) ?></select></div>
       <div class="flex items-end pb-2"><label class="flex items-center gap-2 text-sm"><input type="checkbox" name="unterkunft_gebucht" value="1" class="size-4" <?= $w['unterkunft_gebucht'] ? 'checked' : '' ?>> Unterkunft gebucht</label></div>
     </fieldset>
-    <div class="sm:col-span-2"><label class="label" for="notiz">Notiz</label><textarea class="textarea" id="notiz" name="notiz" maxlength="5000"><?= e((string)$w['notiz']) ?></textarea></div>
+    <div class="sm:col-span-2"><label class="label" for="notiz">Notiz</label><textarea class="textarea" id="notiz" name="notiz" data-sprache="text" maxlength="5000"><?= e((string)$w['notiz']) ?></textarea></div>
     <?= $historieListe($historieNotiz, 'Frühere Notizen', false) ?>
     <?php if ($archivAn): ?>
     <fieldset class="grid gap-4 rounded-md border border-linie p-4 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_12rem]">

@@ -3,9 +3,9 @@
 $pdo = Db::get();
 $orgs = new Organisationen($pdo);
 [$org, $admin] = testOrg($pdo, 'agent-wis');
-Apps::paketeSpeichern($pdo, $org, ['wissen']);
+Apps::paketeSpeichern($pdo, $org, ['komplett']);
 [$ohne] = testOrg($pdo, 'agent-wis2');
-Apps::paketeSpeichern($pdo, $ohne, ['finanzen']);
+$pdo->prepare("UPDATE kbs_organisationen SET apps_aus = 'wissen' WHERE id = ?")->execute([$ohne]);
 $mid = (new Benutzer($pdo, $org))->einladen(['name' => 'Mia Agent', 'email' => 'm@agent-wis.test', 'benutzername' => 'm-agent-wis'], 'mitglied', $orgs->nachId($org), 'u', fn() => null);
 $wA = new Wissen($pdo, $org, $admin);
 $alle = $wA->kategorieSpeichern(null, 'Allgemein', 'alle');

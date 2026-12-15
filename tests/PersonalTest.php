@@ -4,7 +4,7 @@
 $pdo = Db::get();
 
 // ---------- App und Paket ----------
-pruefe(isset(Apps::SCHALTBAR['personal']) && Apps::ausPfad('personal/lohn.php') === 'personal' && in_array('personal', Apps::PAKETE['arbeit'][2], true), 'Personal gehört zum Paket Arbeit');
+pruefe(isset(Apps::SCHALTBAR['personal']) && Apps::ausPfad('personal/lohn.php') === 'personal' && in_array('personal', Apps::PAKETE['komplett'][2], true), 'Personal gehört zum Paket Arbeit');
 pruefe(in_array('personal', Apps::PAKETE['verein'][2], true) && Apps::an(['apps_aus' => 'personal', 'testzeitraum' => 0, 'paket' => 'verein'], 'personal'),
     'Im Paket Vereinsverwaltung enthalten (auch wenn früher abgeschaltet)');
 pruefe(!array_key_exists('personal', Apps::preise($pdo)), 'Personal hat keinen Einzelpreis mehr');

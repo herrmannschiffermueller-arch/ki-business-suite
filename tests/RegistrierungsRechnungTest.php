@@ -6,8 +6,8 @@ $pdo = Db::get();
 [$org] = testOrg($pdo, 'rechnungreg');
 $o = (new Organisationen($pdo))->nachId($org);
 $admin = ['name' => 'Admin Rechnung', 'email' => 'admin@rechnungreg.test', 'benutzername' => 'admin-rechnungreg'];
-$preise = ['paket_finanzen' => 6800, 'paket_vertrieb' => 2950, 'paket_arbeit' => 0, 'paket_verein' => 0, 'archiv' => 0];
-$kosten = Apps::kosten($preise, ['finanzen', 'vertrieb']);
+$preise = ['paket_komplett' => 9750, 'paket_verein' => 0];
+$kosten = Apps::kosten($preise, ['komplett']);
 
 $b = RegistrierungsRechnung::betreiber();
 pruefe($b['iban'] === 'DE03765600600008940649' && $b['kontoinhaber'] === 'Herrmann Schiffermüller', 'IBAN und Kontoinhaber');
@@ -28,7 +28,7 @@ pruefe(str_contains($tm, $monatSatz) && !str_contains($tm, $jahrSatz) && !str_co
     'Mail monatlich: Freischaltung am 1. sofort, sonst angebrochener Monat kostenfrei und erste Rechnung am 1. des Folgemonats');
 $ohne = MailVorlage::text(Freigabe::eingangMail($o, $admin, 'https://beispiel.test/anmelden.php', $kosten + ['test' => true]));
 pruefe(!str_contains($ohne, 'erste Rechnung') && str_contains($ohne, 'Testzeitraum'), 'Im Testzeitraum kein Hinweis auf eine Rechnung');
-$null = MailVorlage::text(Freigabe::eingangMail($o, $admin, 'https://beispiel.test/anmelden.php', Apps::kosten($preise, ['arbeit']) + ['zahlungsweise' => 'jaehrlich']));
+$null = MailVorlage::text(Freigabe::eingangMail($o, $admin, 'https://beispiel.test/anmelden.php', Apps::kosten($preise, ['verein']) + ['zahlungsweise' => 'jaehrlich']));
 pruefe(!str_contains($null, 'erste Rechnung'), 'Bei 0,00 € kein Hinweis auf eine Rechnung');
 $sofort = 'Die erste Rechnung erhalten Sie in wenigen Augenblicken per E-Mail.';
 pruefe(PlattformAbrechnung::ersteRechnungSatz($kj, true, '2026-12-15') === $sofort && PlattformAbrechnung::ersteRechnungSatz(null) === '', 'Satz zur ersten Rechnung bei „Kunde werden“ jährlich: sofort');

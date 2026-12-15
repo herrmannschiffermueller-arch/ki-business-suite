@@ -1,5 +1,5 @@
 <?php
-// Claude direkt über Anthropic: nur für die eigene Organisation; Anfrageformat, Websuche des Anbieters, pause_turn, Verlauf (Anbieter als Attrappe)
+// Claude direkt über Anthropic: für alle Organisationen ; Anfrageformat, Websuche des Anbieters, pause_turn, Verlauf (Anbieter als Attrappe)
 $pdo = Db::get();
 [$org, $admin] = testOrg($pdo, 'agentant', 'euer');
 [$kunde] = testOrg($pdo, 'agentant-kunde', 'euer');
@@ -9,19 +9,16 @@ $pdo->prepare('UPDATE kbs_organisationen SET kennung = ? WHERE id = ?')->execute
 $laden = fn() => (new Organisationen($pdo))->nachId($org);
 $schluessel = 'sk-ant-test-' . str_repeat('x', 20);
 
-// ---------- Nur die eigene Organisation ----------
-erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $kunde, 'anthropic', $schluessel, ['claude-opus-5-5']), 'Anbieter', 'Kundenorganisation: Anthropic direkt nicht zulässig');
-pruefe(!in_array('anthropic', array_column(KiModelle::liste($kunde), 'anbieter'), true) && !isset(KiAnbieter::fuerOrg((new Organisationen($pdo))->nachId($kunde))['anthropic']),
-    'Kundenorganisation sieht Anthropic nicht');
-pruefe(in_array('anthropic', array_column(KiModelle::liste($org), 'anbieter'), true) && !isset(KiAnbieter::LISTE['anthropic']), 'Eigene Organisation sieht Anthropic, die allgemeine Liste bleibt');
+// ---------- Für alle Organisationen ----------
+pruefe(isset(KiAnbieter::LISTE['anthropic']) && isset(KiAnbieter::fuerOrg((new Organisationen($pdo))->nachId($kunde))['anthropic'])
+    && in_array('anthropic', array_column(KiModelle::liste($kunde), 'anbieter'), true), 'Kundenorganisation sieht Anthropic');
 erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $org, 'anthropic', $schluessel, ['claude-irgendwas']), 'aus der Liste', 'Nur Modelle aus der Liste');
+KiModelle::zugangSpeichern($pdo, $kunde, 'anthropic', $schluessel, array_keys(KiAnbieter::ANTHROPIC_MODELLE));
+pruefe(count(KiModelle::verfuegbareIds($kunde)) === count(KiAnbieter::ANTHROPIC_MODELLE) && KiModelle::client($kunde, 'anthropic:claude-opus-5-5') instanceof AnthropicClaude,
+    'Kundenorganisation: alle Claude-Modelle einrichtbar, eigener Client');
 Agent::schluesselSpeichern($pdo, $org, 'anthropic', $schluessel, 'claude-opus-5-5');
 Agent::modusSetzen($pdo, $org, 'ki');
 pruefe(KiModelle::standard($laden()) === 'anthropic:claude-opus-5-5' && KiModelle::anbieterClient($org, 'anthropic') instanceof AnthropicClaude, 'Anthropic eingerichtet, eigener Client');
-// Ein in die Datenbank geschmuggelter Zugang bleibt für Kunden wirkungslos
-$pdo->prepare('INSERT INTO kbs_agent_zugaenge (org_id, anbieter, url, schluessel, modelle) VALUES (?, ?, NULL, ?, ?)')->execute([$kunde, 'anthropic', Krypto::verschluesseln($schluessel), '["claude-opus-5-5"]']);
-pruefe(!isset(KiModelle::zugaenge($kunde)['anthropic']) && KiModelle::verfuegbareIds($kunde) === [], 'Zugang in der Datenbank einer Kundenorganisation wird ignoriert');
-erwarteFehler(fn() => KiModelle::client($kunde, 'anthropic:claude-opus-5-5'), 'Schlüssel', 'Kein Client für Kunden');
 
 // ---------- Anfrageformat ----------
 $gesehen = [];
@@ -53,7 +50,7 @@ erwarteFehler(fn() => $client->nachricht($anfrage), 'credit balance', 'Meldung d
 pruefe($client->modelle() === array_keys(KiAnbieter::ANTHROPIC_MODELLE), 'Modelle aus der Liste');
 
 // ---------- Agent: pause_turn, Serverblöcke, Verlauf ----------
-AgentBausteine::setzen($pdo, $org, ['websuche']);
+testSchalter($pdo, $org, ['websuche']);
 $agent = new Agent($pdo, $org, $admin, new AnthropicClaude($schluessel, $transport));
 $block = fn(array $content, string $grund) => ['status' => 200, 'body' => json_encode(['content' => $content, 'stop_reason' => $grund])];
 $denken = ['type' => 'thinking', 'thinking' => '', 'signature' => 'sig1'];

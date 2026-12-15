@@ -18,7 +18,7 @@ if (!is_file($kbsKonfig)) {
 }
 require $kbsKonfig;
 unset($kbsHost, $kbsLokal, $kbsKonfig);
-// Die eigene Organisation des Betreibers (HSC-SA-Maildesign und Dienste außerhalb der EU-Regel); in der config überschreibbar.
+// Die eigene Organisation des Betreibers (Dienste außerhalb der EU-Regel); in der config überschreibbar.
 defined('KBS_EIGENE_ORG') || define('KBS_EIGENE_ORG', 'KBS-631218');
 
 spl_autoload_register(function (string $klasse): void {

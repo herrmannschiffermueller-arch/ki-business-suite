@@ -39,7 +39,7 @@ require __DIR__ . '/../includes/kopf.php';
     <fieldset class="karte-inhalt space-y-4" <?= $bearbeitbar ? '' : 'disabled' ?>>
       <div><label class="label" for="f-betreff">Betreff</label><input class="input" id="f-betreff" name="betreff" value="<?= e($betreff) ?>" maxlength="200" required></div>
       <div><label class="label" for="f-text">Text</label><textarea class="textarea min-h-72" id="f-text" name="text" maxlength="10000" required><?= e($text) ?></textarea>
-        <p class="mt-1 text-xs text-leise">Gruß „Mit freundlichen Grüßen“, Signatur (<?= e(implode(', ', array_filter([(string)$org['name'], (string)$org['ort']]))) ?>) und Abmeldelink werden beim Senden angefügt.</p></div>
+        <p class="mt-1 text-xs text-leise">Gruß, Signatur, Vertraulichkeitshinweis und Abmeldelink werden beim Senden angefügt (Aussehen: Einstellungen → E-Mail-Design).</p></div>
       <?php if ($bearbeitbar): ?>
         <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="auslassen" value="1" class="size-4 accent-akzent" <?= $e['status'] === 'ausgelassen' ? 'checked' : '' ?>> Diesen Empfänger beim Versand auslassen</label>
       <?php endif; ?>

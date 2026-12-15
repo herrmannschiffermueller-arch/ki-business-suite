@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 /**
- * Claude direkt über die Messages-API von Anthropic (Verarbeitung in den USA). Nur für die Organisation des Betreibers
- * zugelassen (KiAnbieter::EIGENE); für Kundenorganisationen gilt weiter „Open-Weight oder EU“ (BedrockClaude).
+ * Claude direkt über die Messages-API von Anthropic (Verarbeitung in den USA), für alle Organisationen mit eigenem
+ * Schlüssel wählbar. Wer die Daten in der EU halten will, nimmt Claude über Amazon Bedrock (BedrockClaude).
  * Roher HTTP-Aufruf mit curl, nicht streamend (kein Composer). Die Websuche ist hier das Werkzeug von Anthropic.
  *
  * Denkblöcke: Der Agent gibt sie nur innerhalb der laufenden Runde zurück. Ändert sich dabei der Anfang des Verlaufs

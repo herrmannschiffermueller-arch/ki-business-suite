@@ -18,6 +18,16 @@
     });
   });
 
+  // Kategorie der Seitenleiste zuklappen führt zur Übersicht (click deckt auch Enter und Leertaste ab)
+  document.addEventListener('click', (e) => {
+    const kopf = e.target.closest('summary');
+    const klappe = kopf && kopf.parentElement;
+    if (!klappe || !klappe.open || !klappe.dataset.zurUebersicht) return;
+    const ziel = klappe.dataset.zurUebersicht;
+    const schonDort = klappe.closest('nav').querySelector('a[aria-current="page"]');
+    if (!schonDort || schonDort.href !== new URL(ziel, window.location.href).href) window.location.href = ziel;
+  });
+
   // Zeilen mit data-href sind klickbar (Tabellenzeilen)
   document.addEventListener('click', (e) => {
     const zeile = e.target.closest('tr[data-href]');

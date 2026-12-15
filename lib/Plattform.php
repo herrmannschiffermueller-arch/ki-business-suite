@@ -101,7 +101,7 @@ final class Plattform
     {
         $orgs = $this->pdo->query('SELECT id, kennung, name, rechtsform, branche, plz, ort, email, website, logo_datei, freigabe_status, freigabe_schluessel,
             freigegeben_am, vertrag_beginn, apps_aus, app_preise, testzeitraum, zahlungsweise, paket, laufzeit_beginn, abrechnung_ab, zahlungsweise_neu, zahlungsweise_ab,
-            paket_neu, apps_aus_neu, pakete_ab, max_benutzer, agent_bausteine, erstellt_am, (SELECT COUNT(*) FROM kbs_benutzer b WHERE b.org_id = o.id) AS benutzer_anzahl,
+            max_benutzer, erstellt_am, (SELECT COUNT(*) FROM kbs_benutzer b WHERE b.org_id = o.id) AS benutzer_anzahl,
             (SELECT COUNT(*) FROM kbs_benutzer b WHERE b.org_id = o.id AND b.aktiv = 1) AS benutzer_aktiv,
             (SELECT MAX(letzte_anmeldung) FROM kbs_benutzer b WHERE b.org_id = o.id) AS letzte_anmeldung
             FROM kbs_organisationen o')->fetchAll();
@@ -184,7 +184,7 @@ final class Plattform
     }
 
     /**
-     * Pakete und Preise einer Organisation ändern (Aktion „Pakete und Preise speichern“): führt $tun mit gesperrter
+     * Paket und Preise einer Organisation ändern (Aktion „Paket und Preise speichern“): führt $tun mit gesperrter
      * Organisationszeile in einer Transaktion aus und gibt sein Ergebnis zurück – nicht, solange eine Kündigung läuft
      * (gekündigt oder beendet; dann EingabeFehler, nichts geändert). Dieselbe Sperre wie beim Kündigen.
      */
@@ -197,8 +197,8 @@ final class Plattform
             $laufende = $kuendigungen->laufende($orgId);
             if ($laufende !== null) {
                 throw new EingabeFehler($laufende['status'] === 'beendet'
-                    ? 'Der Vertrag ist nach der Kündigung beendet – Pakete und Preise lassen sich nicht mehr ändern.'
-                    : 'Der Vertrag ist zum ' . Kuendigung::datumText($laufende['vertragsende']) . ' gekündigt. Solange die Kündigung läuft, lassen sich Pakete und Preise nicht ändern.');
+                    ? 'Der Vertrag ist nach der Kündigung beendet – Paket und Preise lassen sich nicht mehr ändern.'
+                    : 'Der Vertrag ist zum ' . Kuendigung::datumText($laufende['vertragsende']) . ' gekündigt. Solange die Kündigung läuft, lassen sich Paket und Preise nicht ändern.');
             }
             $ergebnis = $tun();
             $this->pdo->commit();
@@ -332,9 +332,10 @@ final class Plattform
         $stmt = $this->pdo->prepare('SELECT datei FROM kbs_personal_dokumente WHERE org_id = ?');
         $stmt->execute([$orgId]);
         $dokumente = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        $kontaktfotos = KontaktFoto::namenDerOrganisation($this->pdo, $orgId);
 
         $this->pdo->prepare('DELETE FROM kbs_organisationen WHERE id = ?')->execute([$orgId]);
-        return ['bilder' => $bilder, 'dokumente' => $dokumente];
+        return ['bilder' => $bilder, 'dokumente' => $dokumente, 'kontaktfotos' => $kontaktfotos];
     }
 
     /**
@@ -343,10 +344,11 @@ final class Plattform
      */
     private function dateienLoeschen(int $orgId, array $org, array $dateien): void
     {
-        ['bilder' => $bilder, 'dokumente' => $dokumente] = $dateien;
+        ['bilder' => $bilder, 'dokumente' => $dokumente, 'kontaktfotos' => $kontaktfotos] = $dateien;
         $schritte = [
             'Profilbilder' => fn() => Profilbild::dateienLoeschen($bilder),
             'Personaldokumente' => fn() => PersonalDokument::dateienLoeschen($dokumente),
+            'Kontaktfotos' => fn() => KontaktFoto::dateienLoeschen($kontaktfotos),
             'Archiv' => fn() => Archiv::dateienDerOrganisationLoeschen($orgId),
             'KI-Assistent-Anhänge' => fn() => AgentUpload::dateienDerOrganisationLoeschen($orgId),
             'KI-Assistent-Medien' => fn() => AgentMedien::dateienDerOrganisationLoeschen($orgId),
@@ -436,18 +438,12 @@ final class Plattform
     }
 
     /**
-     * Mail an den Administrator, wenn der Plattform-Administrator die freigeschalteten Apps geändert hat.
-     * $vorher und $nachher sind Listen von App-Schlüsseln (Apps::freigeschaltet()); $preise sind die geltenden Preise
-     * der Organisation (Apps::preiseFuer()). Sind die Apps gleich geblieben, wurden nur die Preise geändert.
-     * $kosten: Apps::kosten() der neuen Auswahl (Pakete mit Preisen) oder null. $abbestelltZum/$abbestellt: vorgemerkte
-     * Abbestellung (PaketWechsel) – Tag und Apps, die bis zum Vortag nutzbar bleiben. $kommend: Apps, die erst ab diesem
-     * Tag dazukommen (Wechsel zur bzw. von der Vereinsverwaltung). $zurueck: Apps, deren Vormerkung zurückgenommen ist.
-     * $preiseGeaendert: Wurden auch die Preise geändert? (wird bei Vormerkungen und Rücknahmen mit genannt).
+     * Mail an den Administrator, wenn der Plattform-Administrator das Paket oder die Preise geändert hat. $vorher und
+     * $nachher sind Listen von App-Schlüsseln (Apps::freigeschaltet()); sind sie gleich, wurden nur die Preise geändert.
+     * $kosten: Apps::kosten() des neuen Pakets (mit den geltenden Preisen) oder null.
      */
-    public static function appsMail(array $org, array $admin, array $vorher, array $nachher, string $anmeldeUrl, ?array $kosten = null,
-        ?string $abbestelltZum = null, array $abbestellt = [], array $zurueck = [], array $kommend = [], bool $preiseGeaendert = false): array
+    public static function appsMail(array $org, array $admin, array $vorher, array $nachher, string $anmeldeUrl, ?array $kosten = null): array
     {
-        $vorgemerkt = $abbestelltZum !== null && ($abbestellt !== [] || $kommend !== []);
         $neu = array_values(array_diff($nachher, $vorher));
         $weg = array_values(array_diff($vorher, $nachher));
         $angaben = [['Organisation', (string)$org['name']]];
@@ -458,64 +454,19 @@ final class Plattform
         if ($weg !== []) {
             $angaben[] = ['Nicht mehr verfügbar', implode(', ', Apps::namen($weg))];
         }
-        if ($vorgemerkt && $kommend !== []) {
-            $angaben[] = ['Neu ab dem ' . Kuendigung::datumText($abbestelltZum), implode(', ', Apps::namen($kommend))];
-        }
-        if ($vorgemerkt && $abbestellt !== []) {
-            $angaben[] = ['Abbestellt zum ' . Kuendigung::datumText($abbestelltZum), implode(', ', Apps::namen($abbestellt))];
-        }
-        if ($zurueck !== []) {
-            $zeilen = [];
-            if (($bleibt = array_values(array_intersect($zurueck, $nachher))) !== []) {
-                $zeilen[] = implode(', ', Apps::namen($bleibt)) . (count($bleibt) > 1 ? ' bleiben gebucht' : ' bleibt gebucht');
-            }
-            if (($doch = array_values(array_diff($zurueck, $nachher))) !== []) {
-                $zeilen[] = implode(', ', Apps::namen($doch)) . (count($doch) > 1 ? ' werden' : ' wird') . ' nicht freigeschaltet';
-            }
-            $angaben[] = ['Vorgemerkte Änderung zurückgenommen', implode("\n", $zeilen)];
-        }
         if ($kosten !== null) {
             $angaben = array_merge($angaben, Apps::kostenAngaben($kosten));
         }
         $angaben[] = ['Geändert am', date('d.m.Y, H:i') . ' Uhr'];
         $anfang = 'für Ihre Organisation „' . $org['name'] . '“ ';
-        $datenSatz = "\n\nDie Daten nicht mehr verfügbarer Apps bleiben vollständig und verschlüsselt erhalten und sind nach einer erneuten Freischaltung wieder sichtbar.";
-        if ($neu === [] && $weg === [] && !$vorgemerkt) {
-            $text = $zurueck !== []
-                ? $anfang . 'wurde eine vorgemerkte Änderung der Pakete und Apps der KI Business Suite zurückgenommen. Die vorgemerkte Änderung entfällt.'
-                    . ($preiseGeaendert ? ' Geänderte Preise gelten ab sofort.' : '')
-                : $anfang . 'wurden die monatlichen Preise Ihrer Apps der KI Business Suite geändert. Die Änderung gilt ab sofort für alle Benutzer Ihrer Organisation.';
+        if ($neu === [] && $weg === []) {
+            $text = $anfang . 'wurden die monatlichen Preise Ihrer Apps der KI Business Suite geändert. Die Änderung gilt ab sofort für alle Benutzer Ihrer Organisation.';
         } else {
-            $text = $anfang . 'wurden die freigeschalteten Apps der KI Business Suite geändert. ';
-            if (!$vorgemerkt) {
-                $text .= 'Die Änderung gilt ab sofort für alle Benutzer Ihrer Organisation.';
-            } else {
-                $ab = Kuendigung::datumText($abbestelltZum);
-                $saetze = [];
-                if ($neu !== []) {
-                    $saetze[] = 'Neu freigeschaltete Apps gelten ab sofort für alle Benutzer Ihrer Organisation.';
-                }
-                if ($kommend !== []) {
-                    $saetze[] = 'Die neuen Apps der geänderten Auswahl stehen ab dem ' . $ab . ' zur Verfügung.';
-                }
-                if ($abbestellt !== []) {
-                    $saetze[] = 'Abbestellte Apps bleiben bis zum ' . Kuendigung::datumText((new DateTimeImmutable($abbestelltZum))->modify('-1 day')->format('Y-m-d'))
-                        . ' nutzbar und entfallen ab dem ' . $ab . '.';
-                }
-                $text .= implode(' ', $saetze);
-            }
-            if ($preiseGeaendert) {
-                $text .= ' Geänderte Preise gelten ab sofort.';
-            }
-            if ($zurueck !== []) {
-                $text .= ' Eine frühere Vormerkung ist zurückgenommen.';
-            }
-            if ($weg !== [] || ($vorgemerkt && $abbestellt !== [])) {
-                $text .= $datenSatz;
-            }
+            $text = $anfang . 'wurden die freigeschalteten Apps der KI Business Suite geändert. Die Änderung gilt ab sofort für alle Benutzer Ihrer Organisation.'
+                . ($weg !== [] ? "\n\nDie Daten nicht mehr verfügbarer Apps bleiben vollständig und verschlüsselt erhalten und sind nach einer erneuten Freischaltung wieder sichtbar." : '');
         }
         return [
-            'betreff' => 'Ihre Pakete und Apps wurden geändert – KI Business Suite',
+            'betreff' => 'Ihr Paket und Ihre Apps wurden geändert – KI Business Suite',
             'anrede' => 'Guten Tag ' . $admin['name'] . ',',
             'text' => $text,
             'angaben' => $angaben,

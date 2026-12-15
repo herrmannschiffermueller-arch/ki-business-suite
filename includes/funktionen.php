@@ -286,11 +286,12 @@ function menueGruppen(array $org): array
         $fibu[] = ['GuV', 'fibu/guv.php', 'fibu', 'fibu/guv.php'];
     }
     $app = fn(string $schluessel, string $text) => [$text, $schluessel . '/index.php', $schluessel, null];
-    if (Apps::hatPaket($org['paket'] ?? null, 'verein')) {
-        // Mit Paket Vereinsverwaltung nur Übersicht, Pull-Down Vereinsverwaltung (alle Apps des Pakets, FIBU mit
-        // Bilanz/GuV bei Doppik, Archiv als Zusatz) und KI-Assistent – Finanzen, Vertrieb und Arbeit entfallen
+    $verein = Apps::hatPaket($org['paket'] ?? null, 'verein');
+    if ($verein) {
+        // Mit Paket Vereinsverwaltung: Pull-Down Vereinsverwaltung (FIBU mit Bilanz/GuV bei Doppik, Archiv und die
+        // übrigen Vereins-Apps; Wissen und Controlling stehen in ihren eigenen Gruppen) – Finanzen, Vertrieb, Arbeit entfallen
         $vereinApps = [];
-        foreach (Apps::PAKETE['verein'][2] as $a) {
+        foreach (array_diff(Apps::PAKETE['verein'][2], ['archiv', 'wissen'], Apps::NUR_FREIGABE) as $a) {
             array_push($vereinApps, ...($a === 'fibu' ? [...$fibu, $app('archiv', 'Archiv')] : [$app($a, Apps::SCHALTBAR[$a][0])]));
         }
         $gruppen = [['start', 'Übersicht', 'index.php', []], ['verein', Apps::PAKETE['verein'][0], null, $vereinApps]];
@@ -298,19 +299,19 @@ function menueGruppen(array $org): array
         $gruppen = [
             ['start', 'Übersicht', 'index.php', []],
             // Einkauf gehört zum Paket Finanzen und steht als Abschnitt (Überschrift ohne Link) im Pull-Down Finanzen
-            ['finanzen', 'Finanzen', null, [...$fibu, $app('archiv', 'Archiv'), $app('rechnungen', 'Rechnungen'), ['Einkauf', null, '', null], $app('lieferanten', 'Lieferanten'), $app('anfragen', 'Anfragen'), $app('ausschreibungen', 'Ausschreibungen'), $app('bestellungen', 'Bestellungen'), $app('eingangsrechnungen', 'Eingangsrechnungen'), $app('vertraege', 'Verträge'), $app('ausgaben', 'Ausgaben')]],
-            // Gruppen wie die Lizenzpakete: Finanzen, Vertrieb, Arbeit (agile Projekte liegen unter Projekte)
+            ['finanzen', 'Finanzen', null, [...$fibu, $app('rechnungen', 'Rechnungen'), ['Einkauf', null, '', null], $app('lieferanten', 'Lieferanten'), $app('anfragen', 'Anfragen'), $app('ausschreibungen', 'Ausschreibungen'), $app('bestellungen', 'Bestellungen'), $app('eingangsrechnungen', 'Eingangsrechnungen'), $app('vertraege', 'Verträge'), $app('ausgaben', 'Ausgaben')]],
+            // Gruppen nach Fachbereich: Finanzen, Vertrieb, Arbeit (agile Projekte liegen unter Projekte)
             ['vertrieb', 'Vertrieb', null, [$app('crm', 'CRM'), $app('kontakte', 'Kontakte'), $app('marketing', 'Marketing')]],
             ['arbeit', 'Arbeit', null, [$app('projekte', 'Projekte'), $app('fahrtenbuch', 'Fahrtenbuch'), $app('personal', 'Personal')]],
         ];
     }
-    // Wissen ist eine eigene Kategorie (Paket Wissen bzw. Zusatz zur Vereinsverwaltung); Kategorien und Einstellungen
+    // Wissen ist eine eigene Kategorie; Kategorien und Einstellungen
     // stehen als Unternavigation in der App, weil das Menü keine Rollen kennt
-    $gruppen[] = ['wissen', 'Wissen', null, [$app('wissen', 'Wissensdatenbank'), ['Zu prüfen', 'wissen/pruefen.php', 'wissen', 'wissen/pruefen.php']]];
-    // Controlling ist eine eigene Kategorie (Paket Controlling bzw. Zusatz zur Vereinsverwaltung)
+    $gruppen[] = ['wissen', 'Wissen', null, [$app('wissen', 'Wissensdatenbank'), ['Zu prüfen', 'wissen/pruefen.php', 'wissen', 'wissen/pruefen.php'], ...($verein ? [] : [$app('archiv', 'Archiv')])]];
+    // Controlling ist eine eigene Kategorie
     $gruppen[] = ['controlling', 'Controlling', null, array_map(fn($a) => $app($a, Apps::SCHALTBAR[$a][0]), Apps::NUR_FREIGABE)];
     // Werkzeuge: kleine Hilfsmittel, die in jeder Organisation enthalten sind (Apps::IMMER)
-    $gruppen[] = ['werkzeuge', 'Werkzeuge', null, [['Taschenrechner', 'werkzeuge/taschenrechner.php', 'taschenrechner', 'werkzeuge/taschenrechner.php'], ['Notizblock', 'notizen/index.php', 'notizen', 'notizen/index.php']]];
+    $gruppen[] = ['werkzeuge', 'Werkzeuge', null, [['Taschenrechner', 'werkzeuge/taschenrechner.php', 'taschenrechner', 'werkzeuge/taschenrechner.php'], ['Notizblock', 'notizen/index.php', 'notizen', 'notizen/index.php'], ['To-Do-Liste', 'todos/index.php', 'todos', 'todos/index.php']]];
     if (!Apps::hatPaket($org['paket'] ?? null, 'verein')) {
         $gruppen[] = ['workflows', 'Workflows', 'workflows/index.php', []];
     }

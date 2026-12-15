@@ -76,7 +76,7 @@ Mail::$abfangen = function (): void {
 [$orgTest] = testOrg($pdo, 'frist-test');
 Apps::testStarten($pdo, $orgTest);
 pruefe($orgs->nachId($orgTest)['vertrag_beginn'] === null, 'Im Testzeitraum noch kein Vertragsbeginn');
-KundeWerden::abschliessen($pdo, $orgTest, ['finanzen'], [], 'jaehrlich');
+KundeWerden::abschliessen($pdo, $orgTest, 'jaehrlich');
 pruefe($orgs->nachId($orgTest)['vertrag_beginn'] === date('Y-m-d'), '„Kunde werden“ setzt den Vertragsbeginn auf heute');
 $pdo->prepare("UPDATE kbs_organisationen SET vertrag_beginn = '2025-04-01' WHERE id = ?")->execute([$orgTest]);
 Apps::testBeenden($pdo, $orgTest);
@@ -86,7 +86,7 @@ pruefe($orgs->nachId($orgTest)['vertrag_beginn'] === '2025-04-01', 'Ein vorhande
 pruefe(Kuendigung::laufzeitBeginn(['vertrag_beginn' => '2026-01-10', 'laufzeit_beginn' => '2027-04-01']) === '2027-04-01'
     && Kuendigung::laufzeitBeginn(['vertrag_beginn' => '2026-01-10', 'laufzeit_beginn' => null]) === '2026-01-10', 'Laufzeitbeginn, sonst Vertragsbeginn');
 [$orgLauf] = testOrg($pdo, 'frist-lauf');
-Apps::paketeSpeichern($pdo, $orgLauf, ['finanzen']);
+Apps::paketeSpeichern($pdo, $orgLauf, ['komplett']);
 Apps::zahlungsweiseSpeichern($pdo, $orgLauf, 'jaehrlich');
 $pdo->prepare("UPDATE kbs_organisationen SET freigabe_status = 'freigegeben', testzeitraum = 0, vertrag_beginn = '2026-01-10', laufzeit_beginn = '2027-04-01' WHERE id = ?")
     ->execute([$orgLauf]);

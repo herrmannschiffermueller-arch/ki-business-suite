@@ -4,15 +4,14 @@ declare(strict_types=1);
 /**
  * Lizenzierung der Suite in Paketen und freigeschaltete Apps je Organisation.
  *
- * Gebucht werden nur noch Pakete (kbs_organisationen.paket, durch Komma getrennt, z. B. „finanzen,arbeit“):
- * Finanzen (FIBU, Archiv, Rechnungen), Vertrieb (CRM, Kontakte, Marketing), Arbeit (Projekte mit agilen Projekten,
- * Fahrtenbuch, Personal) – frei kombinierbar – und die Vereinsverwaltung, die abschließend ist (allein gebucht; nur das
- * Archiv ist als Zusatz dazubuchbar). Übersicht, Kommunikation, Einstellungen, der KI-Assistent und die Werkzeuge
- * (Taschenrechner, Notizblock) gehören immer dazu.
+ * Jede Organisation hat genau ein Paket (kbs_organisationen.paket), bestimmt durch ihre Rechtsform: eingetragene Vereine
+ * („e. V.“) die Vereinsverwaltung, alle anderen das Komplette Paket. Zusätzlich buchbare Apps gibt es nicht. Übersicht,
+ * Kommunikation, Einstellungen, der KI-Assistent und die Werkzeuge (Taschenrechner, Notizblock, To-Do-Liste) gehören
+ * immer dazu.
  *
- * Aus den Paketen ergeben sich die freigeschalteten Apps. Gespeichert werden zusätzlich die ABGESCHALTETEN Apps
- * (kbs_organisationen.apps_aus), abgeleitet aus Paketen und Zusatz (Apps::paketeSpeichern()); daran hängen die
- * Sperren je App (Menü, Seiten, KI-Assistent). Für einzelne Benutzer lassen sich Apps zusätzlich sperren (mitBenutzer()).
+ * Aus dem Paket ergeben sich die freigeschalteten Apps. Gespeichert werden zusätzlich die ABGESCHALTETEN Apps
+ * (kbs_organisationen.apps_aus, Apps::paketeSpeichern()); daran hängen die Sperren je App (Menü, Seiten, KI-Assistent).
+ * Für einzelne Benutzer lassen sich Apps zusätzlich sperren (mitBenutzer()).
  */
 final class Apps
 {
@@ -46,35 +45,28 @@ final class Apps
     public const IMMER = ['kommunikation' => ['Kommunikation', 'E-Mails lesen, schreiben und beantworten im Stil der Organisation – für jeden Benutzer freigeschaltet'],
         'webagent' => ['KI-Assistent', 'Assistent für die Daten der Organisation – in jeder Organisation freigeschaltet'],
         'taschenrechner' => ['Taschenrechner', 'Werkzeug zum Rechnen mit MwSt, Speicher und Verlauf – für jeden Benutzer freigeschaltet'],
-        'notizen' => ['Notizblock', 'Private Notizen mit Erinnerung und Anhängen – für jeden Benutzer freigeschaltet']];
+        'notizen' => ['Notizblock', 'Private Notizen mit Erinnerung und Anhängen – für jeden Benutzer freigeschaltet'],
+        'todos' => ['To-Do-Liste', 'Eigene Aufgaben mit Eisenhower, ALPEN-Tagesplan und Pomodoro – für jeden Benutzer freigeschaltet']];
 
     /** Lizenzpakete: Schlüssel => [Name, kurze Beschreibung, enthaltene Apps]. Preis je Paket (kbs_app_preise „paket_<schlüssel>“). */
     public const PAKETE = [
-        'finanzen' => ['Finanzen', 'FIBU mit EÜR oder doppelter Buchführung, revisionssicheres Archiv, Rechnungen und Einkauf (Lieferanten, Anfragen, Ausschreibungen, Bestellungen, Eingangsrechnungen, Verträge, Ausgaben).',
-            ['fibu', 'archiv', 'rechnungen', 'lieferanten', 'anfragen', 'ausschreibungen', 'bestellungen', 'eingangsrechnungen', 'vertraege', 'ausgaben']],
-        'vertrieb' => ['Vertrieb', 'CRM mit Verkaufschancen und Pipeline, Kontakte und E-Mail-Marketing per KI-Agent.',
-            ['crm', 'kontakte', 'marketing']],
-        'arbeit' => ['Arbeit', 'Projekt- und Portfoliomanagement mit agilen Projekten (Scrum, Kanban), Fahrtenbuch und Personal.',
-            ['projekte', 'agil', 'fahrtenbuch', 'personal']],
-        'controlling' => ['Controlling', 'Finanz-, Vertriebs- und Projektcontrolling mit Planwerten. Setzt das Paket Finanzen voraus; das Vertriebscontrolling braucht zusätzlich Vertrieb, das Projektcontrolling Arbeit.',
-            ['finanzcontrolling', 'vertriebscontrolling', 'projektcontrolling']],
-        'wissen' => ['Wissen', 'Wissensdatenbank mit Artikeln, Freigabe, Versionen und Prüf-Rhythmus, Dateien im Archiv und Suche. Mit jedem Paket kombinierbar, auch allein buchbar.',
-            ['wissen']],
-        'verein' => ['Vereinsverwaltung', 'Mitgliederverwaltung, FIBU, Kontakte, Projekte, Rechnungen und Personal – alles für Vereine in einem Paket.',
-            ['mitglieder', 'fibu', 'kontakte', 'projekte', 'rechnungen', 'personal']],
+        'komplett' => ['Komplettes Paket', 'Alle Apps der KI Business Suite: Finanzen mit Einkauf, Vertrieb, Projekte, Fahrtenbuch, Personal, Controlling, Archiv und Wissensdatenbank.',
+            ['fibu', 'archiv', 'rechnungen', 'lieferanten', 'anfragen', 'ausschreibungen', 'bestellungen', 'eingangsrechnungen', 'vertraege', 'ausgaben',
+                'crm', 'kontakte', 'marketing', 'projekte', 'agil', 'fahrtenbuch', 'personal', 'finanzcontrolling', 'vertriebscontrolling', 'projektcontrolling', 'wissen']],
+        'verein' => ['Vereinsverwaltung', 'Mitgliederverwaltung, FIBU, Kontakte, Projekte, Rechnungen, Personal, Archiv, Finanz- und Projektcontrolling und Wissensdatenbank – alles für Vereine in einem Paket.',
+            ['mitglieder', 'fibu', 'archiv', 'kontakte', 'projekte', 'rechnungen', 'personal', 'finanzcontrolling', 'projektcontrolling', 'wissen']],
     ];
-
-    /** Abschließende Pakete: nur allein buchbar, daneben keine weiteren Pakete. */
-    public const ALLEIN = ['verein'];
-
-    /**
-     * Apps, die zu einem Paket zusätzlich buchbar sind (Paket => Apps): nicht im Paketpreis enthalten, sondern mit eigenem
-     * Preis (kbs_app_preise, Schlüssel = App) berechnet – das Archiv zur Vereinsverwaltung.
-     */
-    public const PAKET_ZUSATZ = ['verein' => ['archiv', 'finanzcontrolling', 'projektcontrolling', 'wissen']];
 
     /** Apps, die es nur in einem bestimmten Paket gibt (App => Paket). */
     public const NUR_IM_PAKET = ['mitglieder' => 'verein'];
+    /** Rechtsform eingetragener Vereine: ihnen wird nur die Vereinsverwaltung angeboten, allen anderen das Komplette Paket. */
+    public const VEREIN_RECHTSFORM = 'e. V.';
+
+    /** Das Paket, das zu dieser Rechtsform gehört. */
+    public static function paketFuer(string $rechtsform): string
+    {
+        return $rechtsform === self::VEREIN_RECHTSFORM ? 'verein' : 'komplett';
+    }
 
     /** Apps, die zusätzlich eingeschaltet sein müssen (wirkt auch bei Sperren einzelner Benutzer). */
     public const BRAUCHT = ['agil' => ['projekte'], 'marketing' => ['kontakte'], 'ausgaben' => ['fibu'], 'finanzcontrolling' => ['fibu'],
@@ -91,20 +83,11 @@ final class Apps
 
     // ---------- Pakete ----------
 
-    /**
-     * Gültige Pakete aus einer Eingabe bzw. der Spalte paket (Liste oder „a,b“), Reihenfolge wie PAKETE. Enthält die
-     * Auswahl ein abschließendes Paket, bleibt nur dieses.
-     */
+    /** Das Paket aus einer Eingabe bzw. der Spalte paket als Liste: leer oder genau ein gültiger Schlüssel. */
     public static function pakete(string|array|null $wert): array
     {
         $liste = is_array($wert) ? array_map('strval', $wert) : array_map('trim', explode(',', (string)$wert));
-        $pakete = array_values(array_filter(array_keys(self::PAKETE), fn($p) => in_array($p, $liste, true)));
-        foreach (self::ALLEIN as $allein) {
-            if (in_array($allein, $pakete, true)) {
-                return [$allein];
-            }
-        }
-        return $pakete;
+        return array_slice(array_values(array_filter(array_keys(self::PAKETE), fn($p) => in_array($p, $liste, true))), 0, 1);
     }
 
     /** Hat die Organisation (bzw. die Auswahl) das Paket gebucht? */
@@ -119,20 +102,10 @@ final class Apps
         return isset(self::PAKETE[(string)$wert]) ? (string)$wert : null;
     }
 
-    /** Zusatz-Apps, die zu den Paketen buchbar sind. */
-    public static function zusatzMoeglich(array $pakete): array
+    /** Apps des Pakets (Reihenfolge wie SCHALTBAR). */
+    public static function appsDerPakete(array $pakete): array
     {
-        $moeglich = [];
-        foreach (self::pakete($pakete) as $p) {
-            $moeglich = array_merge($moeglich, self::PAKET_ZUSATZ[$p] ?? []);
-        }
-        return array_values(array_unique($moeglich));
-    }
-
-    /** Apps der Pakete samt gebuchter Zusatz-Apps (Reihenfolge wie SCHALTBAR). */
-    public static function appsDerPakete(array $pakete, array $zusatz = []): array
-    {
-        $apps = array_intersect(array_map('strval', $zusatz), self::zusatzMoeglich($pakete));
+        $apps = [];
         foreach (self::pakete($pakete) as $p) {
             $apps = array_merge($apps, self::PAKETE[$p][2]);
         }
@@ -140,66 +113,52 @@ final class Apps
     }
 
     /**
-     * Apps, die es mit diesen Paketen nicht gibt: mit einem abschließenden Paket (Vereinsverwaltung) alle Apps außerhalb
-     * des Pakets und seiner Zusatz-Apps (CRM, Agile Projekte, Marketing, Fahrtenbuch) – weder freigeschaltet noch berechnet,
-     * auch nicht im Testzeitraum. Sonst keine.
+     * Apps, die es mit diesem Paket nicht gibt: mit der Vereinsverwaltung alle außerhalb des Pakets (u. a. CRM, Marketing,
+     * Fahrtenbuch, Einkauf) – auch nicht im Testzeitraum. Sonst keine.
      */
     public static function paketOhne(string|array|null $pakete): array
     {
         $pakete = self::pakete($pakete);
-        if (array_intersect($pakete, self::ALLEIN) === []) {
-            return [];
-        }
-        return array_values(array_diff(array_keys(self::SCHALTBAR), self::appsDerPakete($pakete, self::zusatzMoeglich($pakete))));
+        return $pakete === ['verein'] ? array_values(array_diff(array_keys(self::SCHALTBAR), self::appsDerPakete($pakete))) : [];
     }
 
-    /** Gebuchte Zusatz-Apps einer Organisation (zu ihren Paketen buchbar und nicht abgeschaltet). */
-    public static function gebuchterZusatz(array $org): array
+    /** Bezeichnung eines Pakets: „Komplettes Paket“ bzw. „Paket Vereinsverwaltung“. */
+    public static function paketTitel(string $paket): string
     {
-        $aus = self::aus($org['apps_aus'] ?? '');
-        return array_values(array_filter(self::zusatzMoeglich(self::pakete($org['paket'] ?? null)), fn($a) => !in_array($a, $aus, true)));
+        return $paket === 'verein' ? 'Paket ' . self::PAKETE[$paket][0] : self::PAKETE[$paket][0];
     }
 
-    /** Anzeigename eines Pakets mit seinen Apps, z. B. „Paket Finanzen (FIBU, Archiv, Rechnungen)“. */
+    /** Anzeigename eines Pakets mit seinen Apps, z. B. „Paket Vereinsverwaltung (Mitglieder, FIBU, …)“. */
     public static function paketText(string $paket): string
     {
-        return 'Paket ' . self::PAKETE[$paket][0] . ' (' . implode(', ', self::namen(self::PAKETE[$paket][2])) . ')';
+        return self::paketTitel($paket) . ' (' . implode(', ', self::namen(self::PAKETE[$paket][2])) . ')';
     }
 
-    /** Namen mehrerer Pakete, z. B. „Finanzen, Arbeit“. */
+    /** Name des Pakets ('' ohne Paket). */
     public static function paketNamen(array $pakete): string
     {
         return implode(', ', array_map(fn($p) => self::PAKETE[$p][0], self::pakete($pakete)));
     }
 
     /**
-     * Auswahl aus Registrierung, „Kunde werden“, „Apps & Kosten“ und Plattform-Verwaltung prüfen: mindestens ein Paket,
-     * die Vereinsverwaltung nur allein, Zusatz nur zu seinem Paket. Gibt [Pakete, Zusatz] zurück.
+     * Auswahl aus der Plattform-Verwaltung prüfen: genau ein Paket.
+     * @return list<string>
      * @throws EingabeFehler
      */
-    public static function auswahlPruefen(array $pakete, array $zusatz = []): array
+    public static function auswahlPruefen(array $pakete): array
     {
         $roh = array_values(array_filter(array_keys(self::PAKETE), fn($p) => in_array($p, array_map('strval', $pakete), true)));
-        if ($roh === []) {
-            throw new EingabeFehler('Bitte wähle mindestens ein Paket aus, mit dem deine Organisation arbeiten möchte.');
+        if (count($roh) !== 1) {
+            throw new EingabeFehler('Bitte genau ein Paket auswählen.');
         }
-        foreach (self::ALLEIN as $allein) {
-            if (in_array($allein, $roh, true) && count($roh) > 1) {
-                throw new EingabeFehler('Das Paket „' . self::PAKETE[$allein][0] . '“ ist abschließend und lässt sich nicht mit anderen Paketen kombinieren.');
-            }
-        }
-        if (in_array('controlling', $roh, true) && !in_array('finanzen', $roh, true)) {
-            throw new EingabeFehler('Das Paket „Controlling“ wertet Zahlen aus der Buchhaltung und den Rechnungen aus – bitte zusätzlich das Paket „Finanzen“ wählen.');
-        }
-        $zusatz = array_values(array_intersect(self::zusatzMoeglich($roh), array_map('strval', $zusatz)));
-        return [$roh, $zusatz];
+        return $roh;
     }
 
     /**
-     * Speichert Pakete und Zusatz der Organisation und leitet daraus die abgeschalteten Apps ab.
+     * Speichert das Paket der Organisation und leitet daraus die abgeschalteten Apps ab.
      * Gibt [vorher an, nachher an] als App-Listen zurück (ohne Testzeitraum gerechnet).
      */
-    public static function paketeSpeichern(PDO $pdo, int $orgId, array $pakete, array $zusatz = []): array
+    public static function paketeSpeichern(PDO $pdo, int $orgId, array $pakete): array
     {
         $stmt = $pdo->prepare('SELECT apps_aus, paket FROM kbs_organisationen WHERE id = ?');
         $stmt->execute([$orgId]);
@@ -208,19 +167,18 @@ final class Apps
             throw new EingabeFehler('Die Organisation existiert nicht mehr.');
         }
         $pakete = self::pakete($pakete);
-        $apps = self::appsDerPakete($pakete, $zusatz);
+        $apps = self::appsDerPakete($pakete);
         $pdo->prepare('UPDATE kbs_organisationen SET paket = ?, apps_aus = ? WHERE id = ?')
-            ->execute([$pakete === [] ? null : implode(',', $pakete), self::wertAusAngehakt($apps), $orgId]);
+            ->execute([$pakete[0] ?? null, self::wertAusAngehakt($apps), $orgId]);
         WorkflowVorlagen::nachlegen($pdo, $orgId);
         return [self::freigeschaltet(['apps_aus' => (string)$alt['apps_aus'], 'paket' => $alt['paket']]),
-            self::freigeschaltet(['apps_aus' => self::wertAusAngehakt($apps), 'paket' => $pakete === [] ? null : implode(',', $pakete)])];
+            self::freigeschaltet(['apps_aus' => self::wertAusAngehakt($apps), 'paket' => $pakete[0] ?? null])];
     }
 
     /** Umfang des Testzeitraums als Text: „alle Apps“ bzw. mit Vereinsverwaltung „die Apps des Pakets Vereinsverwaltung“. */
     public static function testUmfang(string|array|null $pakete): string
     {
-        $allein = array_values(array_intersect(self::pakete($pakete), self::ALLEIN));
-        return $allein === [] ? 'alle Apps' : 'die Apps des Pakets ' . self::PAKETE[$allein[0]][0];
+        return self::pakete($pakete) === ['verein'] ? 'die Apps des Pakets ' . self::PAKETE['verein'][0] : 'alle Apps';
     }
 
     // ---------- Freischaltung ----------
@@ -254,13 +212,10 @@ final class Apps
             return false;
         }
         if (self::imTestmodus($org)) {
-            // Testzeitraum: alle Apps (mit Vereinsverwaltung nur deren Apps, ohne Zusatz); danach alle aus
-            if (in_array($app, self::zusatzMoeglich($pakete), true)) {
-                return false;
-            }
+            // Testzeitraum: alle Apps des Pakets (andere sind oben schon ausgeschlossen); nach Ablauf alle aus
             return !self::testAbgelaufen($org);
         }
-        // Apps eines gebuchten Pakets sind immer an, übrige nur, wenn sie nicht abgeschaltet sind (Zusatz)
+        // Apps eines gebuchten Pakets sind immer an, übrige nur, wenn sie nicht abgeschaltet sind
         if (!in_array($app, self::appsDerPakete($pakete), true) && in_array($app, self::aus($org['apps_aus'] ?? ''), true)) {
             return false;
         }
@@ -323,7 +278,7 @@ final class Apps
     /** Alle verfügbaren Apps einer Organisation als Text für Mails: Übersicht, …, KI-Assistent, Einstellungen. */
     public static function verfuegbarText(array $apps): string
     {
-        return implode(', ', ['Übersicht', ...self::namen($apps), self::IMMER['kommunikation'][0], self::IMMER['webagent'][0], self::IMMER['taschenrechner'][0], self::IMMER['notizen'][0], 'Einstellungen']);
+        return implode(', ', ['Übersicht', ...self::namen($apps), self::IMMER['kommunikation'][0], self::IMMER['webagent'][0], self::IMMER['taschenrechner'][0], self::IMMER['notizen'][0], self::IMMER['todos'][0], 'Einstellungen']);
     }
 
     // ---------- Kostenloser Testzeitraum (kbs_organisationen.testzeitraum) ----------
@@ -364,15 +319,11 @@ final class Apps
         return date('d.m.Y', self::testBis($org) ?? (($jetzt ?? time()) + self::TEST_TAGE * 86400));
     }
 
-    /**
-     * Testzeitraum bei der Registrierung: alle Apps an. Ein abschließendes Paket (Vereinsverwaltung) lässt sich
-     * vormerken – dann gibt es im Test nur dessen Apps; andere Pakete werden erst nach dem Test gewählt.
-     */
+    /** Testzeitraum bei der Registrierung: vorgemerkt ist das Paket der Rechtsform; dessen Apps sind sofort frei. */
     public static function testStarten(PDO $pdo, int $orgId, array $pakete = []): void
     {
-        $vorgemerkt = array_values(array_intersect(self::pakete($pakete), self::ALLEIN));
         $pdo->prepare("UPDATE kbs_organisationen SET testzeitraum = 1, apps_aus = '', paket = ? WHERE id = ?")
-            ->execute([$vorgemerkt === [] ? null : implode(',', $vorgemerkt), $orgId]);
+            ->execute([self::pakete($pakete)[0] ?? null, $orgId]);
         WorkflowVorlagen::nachlegen($pdo, $orgId);
     }
 
@@ -402,22 +353,17 @@ final class Apps
         return 'paket_' . $paket;
     }
 
-    /** Alles mit Preis: Preis-Schlüssel => Bezeichnung (die vier Pakete und die Zusatz-Apps). */
+    /** Alles mit Preis: Preis-Schlüssel => Bezeichnung (die beiden Pakete). */
     public static function preisPositionen(): array
     {
         $liste = [];
-        foreach (self::PAKETE as $p => [$name]) {
-            $liste[self::paketPreisSchluessel($p)] = 'Paket ' . $name;
-        }
-        foreach (self::PAKET_ZUSATZ as $p => $apps) {
-            foreach ($apps as $a) {
-                $liste[$a] = self::SCHALTBAR[$a][0] . ' (Zusatz zum Paket ' . self::PAKETE[$p][0] . ')';
-            }
+        foreach (array_keys(self::PAKETE) as $p) {
+            $liste[self::paketPreisSchluessel($p)] = self::paketTitel($p);
         }
         return $liste;
     }
 
-    /** Preise je Paket und Zusatz in Cent (Tabelle kbs_app_preise); fehlende Einträge kosten 0. */
+    /** Preise je Paket in Cent (Tabelle kbs_app_preise); fehlende Einträge kosten 0. */
     public static function preise(PDO $pdo): array
     {
         $preise = array_fill_keys(array_keys(self::preisPositionen()), 0);
@@ -512,14 +458,13 @@ final class Apps
     }
 
     /**
-     * Monatliche Kosten für Pakete und Zusatz: Positionen ([Preis-Schlüssel, Bezeichnung, Cent]), netto, USt und brutto
-     * in Cent. 'pakete' und 'zusatz' enthalten die bereinigte Auswahl, 'auswahl' die sich ergebenden Apps.
-     * @return array{apps: list<array{0:string,1:string,2:int}>, netto:int, ust:int, brutto:int, pakete:list<string>, zusatz:list<string>, auswahl:list<string>}
+     * Monatliche Kosten des Pakets: Positionen ([Preis-Schlüssel, Bezeichnung, Cent]), netto, USt und brutto in Cent.
+     * 'auswahl' sind die sich ergebenden Apps.
+     * @return array{apps: list<array{0:string,1:string,2:int}>, netto:int, ust:int, brutto:int, pakete:list<string>, auswahl:list<string>}
      */
-    public static function kosten(array $preise, array $pakete, array $zusatz = []): array
+    public static function kosten(array $preise, array $pakete): array
     {
         $pakete = self::pakete($pakete);
-        $zusatz = array_values(array_intersect(self::zusatzMoeglich($pakete), array_map('strval', $zusatz)));
         $liste = [];
         $netto = 0;
         foreach ($pakete as $p) {
@@ -527,20 +472,15 @@ final class Apps
             $liste[] = [self::paketPreisSchluessel($p), self::paketText($p), $preis];
             $netto += $preis;
         }
-        foreach ($zusatz as $a) {
-            $preis = (int)($preise[$a] ?? 0);
-            $liste[] = [$a, self::SCHALTBAR[$a][0] . ' (Zusatz)', $preis];
-            $netto += $preis;
-        }
         $ust = (int)round($netto * self::UST_SATZ / 100);
-        return ['apps' => $liste, 'netto' => $netto, 'ust' => $ust, 'brutto' => $netto + $ust, 'pakete' => $pakete, 'zusatz' => $zusatz,
-            'auswahl' => self::appsDerPakete($pakete, $zusatz)];
+        return ['apps' => $liste, 'netto' => $netto, 'ust' => $ust, 'brutto' => $netto + $ust, 'pakete' => $pakete,
+            'auswahl' => self::appsDerPakete($pakete)];
     }
 
-    /** Kosten einer Organisation mit ihren geltenden Preisen, gebuchten Paketen und gebuchtem Zusatz. */
+    /** Kosten einer Organisation mit ihren geltenden Preisen und ihrem Paket. */
     public static function kostenFuerOrg(array $preise, array $org): array
     {
-        return self::kosten(self::preiseFuer($preise, $org), self::pakete($org['paket'] ?? null), self::gebuchterZusatz($org));
+        return self::kosten(self::preiseFuer($preise, $org), self::pakete($org['paket'] ?? null));
     }
 
     /** Hinweis neben jedem Jahresbetrag. */
@@ -549,7 +489,7 @@ final class Apps
         return 'inkl. ' . AbrechnungPlan::RABATT_PROZENT . ' % Jahresrabatt';
     }
 
-    /** Angaben-Zeilen für Mails: gebuchte Pakete mit Preis und monatliche Kosten. */
+    /** Angaben-Zeilen für Mails: gebuchtes Paket mit Preis und monatliche Kosten. */
     public static function kostenAngaben(array $kosten): array
     {
         if (!empty($kosten['test'])) {
@@ -558,7 +498,7 @@ final class Apps
         $positionen = $kosten['apps'] === [] ? 'keine'
             : implode("\n", array_map(fn($a) => $a[1] . ': ' . self::preisText($a[2]), $kosten['apps']));
         $angaben = [
-            ['Gebuchte Pakete', $positionen],
+            ['Gebuchtes Paket', $positionen],
             ['Monatliche Kosten', self::preisText($kosten['netto']) . ' zzgl. ' . self::UST_SATZ . ' % USt (' . self::preisText($kosten['ust']) . ')'
                 . "\n= " . self::preisText($kosten['brutto']) . ' brutto pro Monat'],
         ];
@@ -601,26 +541,4 @@ final class Apps
         return ['zahlungsweise' => $zw, 'monate' => $monate, 'rabatt' => $betrag['rabatt'], 'netto' => $netto, 'ust' => $ust, 'brutto' => $netto + $ust];
     }
 
-    // ---------- Umstellung von Einzel-Apps auf Pakete (Db::nachruesten) ----------
-
-    /**
-     * Pakete aus den bisher freigeschalteten Apps einer Organisation: ein Paket gilt als gebucht, wenn mindestens eine
-     * seiner Apps freigeschaltet war (niemand verliert eine App). Vereine behalten die Vereinsverwaltung und das Archiv.
-     * Gibt [Pakete, Zusatz] zurück.
-     */
-    public static function paketeAusApps(array $org): array
-    {
-        $an = array_diff(array_keys(self::SCHALTBAR), self::aus($org['apps_aus'] ?? ''));
-        if (self::hatPaket($org['paket'] ?? null, 'verein')) {
-            return [['verein'], in_array('archiv', $an, true) ? ['archiv'] : []];
-        }
-        $pakete = [];
-        foreach (self::PAKETE as $p => [, , $apps]) {
-            // Controlling und Wissen gab es zur Zeit der Einzel-Apps noch nicht – sie werden nie aus ihnen abgeleitet
-            if (!in_array($p, ['controlling', 'wissen'], true) && !in_array($p, self::ALLEIN, true) && array_intersect($apps, $an) !== []) {
-                $pakete[] = $p;
-            }
-        }
-        return [$pakete, []];
-    }
 }

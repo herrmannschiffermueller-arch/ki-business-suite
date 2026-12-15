@@ -51,14 +51,14 @@ pruefe(Kommunikation::konten($orgZeile(), $fremdAdmin, $pdo) === [], 'Benutzer e
 // Übernahme des früheren IMAP-Servers aus den persönlichen Zugängen
 [$alt, $altAdmin] = testOrg($pdo, 'komm-alt');
 MarketingMail::postfachSpeichern($pdo, $alt, $smtp);
-AgentBausteine::setzen($pdo, $alt, ['mail']);
+testSchalter($pdo, $alt, ['mail']);
 AgentBausteine::mailSpeichern($pdo, $alt, $altAdmin, ['imap_host' => '93.184.215.14']);
 Db::imapUebernehmen($pdo);
 pruefe((MarketingMail::postfach($orgs->nachId($alt))['imap_host'] ?? '') === '93.184.215.14', 'Vorhandener IMAP-Server wird übernommen');
 
 // Menü und Freischaltung
 pruefe(isset(Apps::IMMER['kommunikation']), 'Immer enthalten');
-foreach (['finanzen', 'verein', ''] as $paket) {
+foreach (['komplett', 'verein', ''] as $paket) {
     $schluessel = array_column(menueGruppen(['paket' => $paket, 'fibu_modus' => null]), 0);
     pruefe(in_array('kommunikation', $schluessel, true), "Menüpunkt mit Paket „{$paket}“");
 }
@@ -69,8 +69,9 @@ $leiste = seitenleisteHtml([$kommGruppe, ['webagent', 'KI-Assistent', 'webagent/
 $obenTeil = explode('border-t border-linie', $leiste)[0];
 pruefe(str_contains($obenTeil, '>Kommunikation</span>') && str_contains($obenTeil, 'kommunikation/index.php') && str_contains($obenTeil, 'kommunikation/konnektoren.php')
     && strpos($obenTeil, 'Kommunikation') < strpos($obenTeil, 'KI-Assistent'), 'Seitenleiste: Gruppe bleibt oben vor dem KI-Assistenten');
-pruefe(str_contains($obenTeil, '<details class="group" data-bleibt open>'), 'Seitenleiste: auf einer Seite der Gruppe offen');
-pruefe(str_contains(seitenleisteHtml([$kommGruppe], 'start'), '<details class="group" data-bleibt>'), 'Seitenleiste: sonst zugeklappt');
+pruefe(str_contains($obenTeil, '<details class="group" data-bleibt open data-zur-uebersicht="' . e(url('index.php')) . '">'), 'Seitenleiste: auf einer Seite der Gruppe offen');
+pruefe(str_contains(seitenleisteHtml([$kommGruppe], 'start'), '<details class="group" data-bleibt data-zur-uebersicht="' . e(url('index.php')) . '">'), 'Seitenleiste: sonst zugeklappt');
+pruefe(preg_match('/<details class="group\/kon"[^>]*data-zur-uebersicht/', $leiste) === 0, 'Seitenleiste: die Unterklappe „Konnektoren“ führt nicht zur Übersicht');
 $vorher = $_SERVER['SCRIPT_FILENAME'] ?? '';
 $_SERVER['SCRIPT_FILENAME'] = KBS_WURZEL . '/kommunikation/konnektoren.php';
 pruefe(!menueAktiv($kommGruppe[3][0], 'kommunikation') && menueAktiv($kommGruppe[3][1], 'kommunikation'), 'Auf „Konnektoren“ ist nur dieser Eintrag aktiv');
@@ -166,7 +167,7 @@ pruefe(count($gesendet) === 1 && str_contains($gesendet[0], 'Cc: chef@kunde.test
 Postfachzugriff::$versandFunktion = null;
 pruefe(str_contains(Kommunikation::vorschauHtml($n['design']), 'Gern, das Angebot folgt.') && !str_contains(Kommunikation::vorschauHtml($n['design']), 'cid:'), 'Vorschau');
 
-// HSC-SA-Design nur für den Besitzer in der eigenen Organisation
+// Auch in der Organisation des Betreibers gilt die gemeinsame Vorlage
 // Die Betreiber-Kennung kann schon ein anderer Test tragen: für diese Prüfung kurz freimachen
 $kennung = (string)$orgs->nachId($alt)['kennung'];
 $suche = $pdo->prepare('SELECT id FROM kbs_organisationen WHERE kennung = ?');
@@ -179,7 +180,7 @@ if ($inhaber) {
 $setze->execute([KBS_EIGENE_ORG, $alt]);
 $neuEingabe = ['art' => 'neu', 'an' => 'x@y.test', 'betreff' => 'Hallo', 'text' => 'Hallo!'];
 $hsc = Kommunikation::nachricht($orgs->nachId($alt), (new Benutzer($pdo, $alt))->nachId($altAdmin), $konto, $neuEingabe, null, $pdo);
-pruefe(str_contains($hsc['design']['html'], 'Schiffermüller'), 'Eigene Organisation, Besitzer: HSC-SA-Design');
+pruefe(!str_contains($hsc['design']['html'], 'Schiffermüller') && !isset($hsc['design']['bilder']['hsc-logo']), 'Betreiber-Organisation: keine Sondervorlage');
 $setze->execute([$kennung, $alt]);
 if ($inhaber) {
     $setze->execute([KBS_EIGENE_ORG, $inhaber]);
@@ -209,3 +210,10 @@ $kontakte->speichern(null, ['typ' => 'person', 'vorname' => 'Paula', 'nachname' 
 $kontakte->speichern(null, ['typ' => 'person', 'vorname' => 'Paul', 'nachname' => 'Ohnemail']);
 pruefe(Kommunikation::vorschlaege($pdo, $org, 'Paul') === [['name' => 'Paula Vorschlag', 'adresse' => 'paula@kunde.test']], 'Vorschläge nur mit E-Mail');
 pruefe(Kommunikation::vorschlaege($pdo, $org, 'P') === [] && Kommunikation::vorschlaege($pdo, $fremd, 'Paul') === [], 'Erst ab zwei Zeichen, nie aus fremden Organisationen');
+
+// Rechnungsmail: Empfänger dem Kontakt zuordnen
+$paulaId = Kommunikation::kontaktZuAdressen($pdo, $org, ['niemand@kunde.test', 'PAULA@kunde.test']);
+pruefe($paulaId !== null && (new Kontakte($pdo, $org))->nachId($paulaId) !== null, 'Kontakt zur ersten passenden Adresse, Groß-/Kleinschreibung egal');
+pruefe(Kommunikation::kontaktZuAdressen($pdo, $org, ['aula@kunde.test']) === null, 'Teiltreffer zählen nicht');
+pruefe(Kommunikation::kontaktZuAdressen($pdo, $fremd, ['paula@kunde.test']) === null, 'Nie aus fremden Organisationen');
+pruefe(array_key_exists('geschaeft', Kommunikation::MAILARTEN) && array_key_exists('rechnung', Kommunikation::MAILARTEN), 'Beide Mailarten');

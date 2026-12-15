@@ -7,7 +7,7 @@ Agent::schluesselSpeichern($pdo, $org, 'mistral', 'mistral-web-schluessel-1', 'm
 Agent::modusSetzen($pdo, $org, 'ki');
 
 pruefe(AgentWeb::fuer($laden()) === null, 'Ohne Freischaltung keine Websuche');
-AgentBausteine::setzen($pdo, $org, ['websuche']);
+testSchalter($pdo, $org, ['websuche']);
 pruefe(AgentWeb::fuer($laden()) !== null, 'Freigeschaltete Websuche gilt für die Organisation');
 pruefe(AgentWeb::fuer(['agent_modus' => 'lokal'] + $laden()) === null, 'Im lokalen Modus keine Websuche');
 pruefe(!in_array('websuche', AgentBausteine::PERSOENLICH, true), 'Websuche ist kein persönlicher Zugang');
@@ -107,7 +107,7 @@ $letzte = end($anfragen)['messages'];
 pruefe($r['freigabe'] === null && ($letzte[count($letzte) - 1]['content'][0]['is_error'] ?? false) === true, 'Interne Adresse: Fehler statt Freigabe');
 
 // Ohne Baustein keine Werkzeuge und keine Ausführung
-AgentBausteine::setzen($pdo, $org, []);
+testSchalter($pdo, $org, []);
 $anfragen = [];
 $antworten = [$auf('websuche', ['suchbegriff' => 'x'], 'w7'), $fertig];
 $abrufe = [];
@@ -115,7 +115,7 @@ $agent->frage('Such');
 pruefe(!in_array('websuche', array_column($anfragen[0]['tools'], 'name'), true) && str_contains($anfragen[0]['system'], 'keinen Zugang zum Internet') && $abrufe === [], 'Ohne Baustein weder Werkzeug noch Abruf');
 
 // ---------- Verlauf: kaputte Zeichen in Ergebnissen aus dem Netz ----------
-AgentBausteine::setzen($pdo, $org, ['websuche']);
+testSchalter($pdo, $org, ['websuche']);
 $agent->verlaufLoeschen();
 // Suchtreffer, dessen Adresse ein Zeichen in Latin-1 trägt (%FC statt %C3%BC)
 AgentWeb::$http = fn(string $url, string $ip): array => ['status' => 200, 'ziel' => '', 'typ' => 'text/html',

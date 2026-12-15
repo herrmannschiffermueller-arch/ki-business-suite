@@ -175,8 +175,8 @@ final class PlattformAbrechnung
     }
 
     /**
-     * Zeiträume einer Organisation. Pakete, Zahlungsweise, Anker und Abrechnungsbeginn gelten je Zeitraum mit dem Stand
-     * an seinem ersten Tag (PaketWechsel::stand()); ein vorgemerkter Wechsel der Zahlungsweise teilt die Zeit in zwei
+     * Zeiträume einer Organisation. Zahlungsweise, Anker und Abrechnungsbeginn gelten je Zeitraum mit dem Stand an
+     * seinem ersten Tag (PaketWechsel::stand()), das Paket mit dem aktuellen; ein vorgemerkter Wechsel der Zahlungsweise teilt die Zeit in zwei
      * Abschnitte (bei offener Kündigung verfällt er).
      */
     private function planenFuer(array $org, array $preise, string $heute): int
@@ -266,7 +266,7 @@ final class PlattformAbrechnung
 
     /**
      * Gutschriften nach der Kündigung eines Jahresvertrags (alle Organisationen bzw. nur $orgId), ab dem Tag nach dem
-     * Vertragsende: je Kündigung, die nicht zurückgenommen ist, und je Jahres- bzw. Zusatzzeile mit gestellter, nicht
+     * Vertragsende: je Kündigung, die nicht zurückgenommen ist, und je Jahreszeile mit gestellter, nicht
      * stornierter Rechnung, deren Zeitraum nach dem Vertragsende endet, eine Zeile „gutschrift:<Zeilen-Id>:k<Kündigungs-Id>“
      * über die Restmonate (AbrechnungPlan::restMonate()) zum berechneten Preis: netto × Restmonate / Monate, kaufmännisch
      * gerundet. Positionen der Zeile: [['erstattung', Text der Gutschrift, Betrag]] (eingefroren für Wiederholungen).
@@ -285,7 +285,7 @@ final class PlattformAbrechnung
         // Gesperrt wird eine Zeile durch jede Gutschrift-Zeile zu ihr (gleiche Ursprungsrechnung), die noch nicht gestellt
         // ist oder deren Gutschrift nicht storniert ist – so gibt es nie zwei gültige Gutschriften zu einer Zeile.
         $stmt = $this->pdo->prepare("SELECT p.*, k.vertragsende, k.id AS kuendigung_id FROM kbs_kuendigungen k
-            JOIN kbs_plattform_abrechnungen p ON p.kunde_org_id = k.organisation_id AND p.art IN ('jahr', 'zusatz') AND p.rechnung_id IS NOT NULL
+            JOIN kbs_plattform_abrechnungen p ON p.kunde_org_id = k.organisation_id AND p.art = 'jahr' AND p.rechnung_id IS NOT NULL
                 AND p.zeitraum_bis > k.vertragsende AND p.monate > 0
             JOIN kbs_rechnungen r ON r.id = p.rechnung_id AND r.status IN ('offen', 'bezahlt')
             WHERE k.status <> 'zurueckgenommen' AND k.vertragsende < ?" . ($orgId !== null ? ' AND k.organisation_id = ?' : '') . "
@@ -308,10 +308,10 @@ final class PlattformAbrechnung
                 if ($rest <= 0) {
                     continue;
                 }
-                // Erstatteter Zeitraum: die letzten $rest Monate des Rasters (bei Zusatzzeilen ohne die gratis Resttage)
+                // Erstatteter Zeitraum: die letzten $rest Monate des Rasters
                 $start = new DateTimeImmutable((string)$z['zeitraum_von']);
                 $von = Kuendigung::plusMonate($start, $monate - $rest)->format('Y-m-d');
-                $bis = $z['art'] === 'jahr' ? (string)$z['zeitraum_bis'] : Kuendigung::plusMonate($start, $monate)->modify('-1 day')->format('Y-m-d');
+                $bis = (string)$z['zeitraum_bis'];
                 $netto = (int)round((int)$z['netto_cent'] * $rest / $monate);
                 $text = 'Anteilige Erstattung, ' . $rest . ' von ' . $monate . ' Monaten (' . Kuendigung::datumText($von) . ' – ' . Kuendigung::datumText($bis) . ')';
                 $einfuegen->execute([(int)$z['kunde_org_id'], (string)$z['org_kennung'], 'gutschrift:' . $z['id'] . ':k' . $z['kuendigung_id'], $von, $bis, $rest,
@@ -327,85 +327,6 @@ final class PlattformAbrechnung
             }
         }
         return $neu;
-    }
-
-    // ---------------------------------------------------------------- Zusatzrechnung
-
-    /**
-     * Zusatzrechnung eines Jahreskunden für sofort dazugebuchte Positionen ($schluessel = Preis-Schlüssel): je Schlüssel
-     * eine Zeile „zusatz:<Schlüssel>:<von>“ über die vollen Monate vom nächsten 1. (am 1.: ab heute) bis zum
-     * Laufzeitende, mit Jahresrabatt; 0 € → „entfaellt“. Nichts, wenn die Abrechnung nicht eingeschaltet ist, für
-     * Monatskunden, den Betreiber, im Testzeitraum, bei 0 vollen Monaten und wenn der Zeitraum vor dem Start der
-     * Abrechnung bzw. dem Vertragsbeginn läge. Außerhalb einer Transaktion werden die neuen Zeilen gleich ausgeführt
-     * (Fehler protokolliert, der tägliche Lauf wiederholt sie); in einer Transaktion nur angelegt – dann nach dem Commit
-     * nachholen() aufrufen.
-     */
-    public function zusatzPlanen(int $orgId, array $schluessel, ?string $heute = null): void
-    {
-        if (!$this->aktiv() || $schluessel === []) {
-            return;
-        }
-        $heute ??= date('Y-m-d');
-        $stmt = $this->pdo->prepare('SELECT * FROM kbs_organisationen WHERE id = ?');
-        $stmt->execute([$orgId]);
-        $org = $stmt->fetch();
-        if (!$org || $org['kennung'] === KBS_EIGENE_ORG || Apps::imTestmodus($org)) {
-            return;
-        }
-        $st = PaketWechsel::stand($org, $heute);
-        if (Apps::zahlungsweise($st['zahlungsweise'] ?? null) !== 'jaehrlich') {
-            return;
-        }
-        $beginn = Kuendigung::beginn($org);
-        $von = AbrechnungPlan::ersterAb($heute);
-        $bis = AbrechnungPlan::laufzeit((string)($st['laufzeit_beginn'] ?? '') ?: $beginn, $heute)['bis'];
-        $monate = AbrechnungPlan::volleMonate($von, $bis);
-        if ($monate <= 0 || $von < max($this->abrechnungAb, (string)($st['abrechnung_ab'] ?? ''), $beginn)) {
-            return;
-        }
-        $positionen = array_column(Apps::kostenFuerOrg(Apps::preise($this->pdo), $st)['apps'], null, 0);
-        $einfuegen = $this->pdo->prepare("INSERT IGNORE INTO kbs_plattform_abrechnungen (kunde_org_id, org_kennung, art, schluessel, zeitraum_von,
-            zeitraum_bis, monate, positionen, netto_cent, status) VALUES (?, ?, 'zusatz', ?, ?, ?, ?, ?, ?, ?)");
-        $ausfuehren = [];
-        foreach (array_unique($schluessel) as $s) {
-            if (!isset($positionen[$s])) {
-                continue;
-            }
-            $pos = [$positionen[$s]];
-            $netto = AbrechnungPlan::betrag($pos, $monate, true)['netto'];
-            $einfuegen->execute([$orgId, (string)$org['kennung'], 'zusatz:' . $s . ':' . $von, $von, $bis, $monate,
-                json_encode($pos, JSON_UNESCAPED_UNICODE), $netto, $netto > 0 ? 'offen' : 'entfaellt']);
-            if ($einfuegen->rowCount() > 0 && $netto > 0) {
-                $ausfuehren[] = (int)$this->pdo->lastInsertId();
-            }
-        }
-        if ($this->pdo->inTransaction()) {
-            return;
-        }
-        foreach ($ausfuehren as $id) {
-            try {
-                $this->ausfuehren($id, false, $heute);
-            } catch (Throwable $ex) {
-                KundeWerden::protokoll('Plattform-Abrechnung ' . $id . ' (Zusatzrechnung): ' . $ex->getMessage());
-            }
-        }
-    }
-
-    /**
-     * Nach einer Änderung (z. B. PaketWechsel::aendern() in der Transaktion des Aufrufers): lauf() für diese
-     * Organisation, damit eine Zusatzrechnung gleich entsteht. Wirft nie (Fehler protokolliert, der tägliche Lauf holt
-     * nach); ohne eingeschaltete Abrechnung nichts. Nie in einer Transaktion aufrufen.
-     */
-    public static function nachholen(PDO $pdo, int $orgId, ?string $heute = null): void
-    {
-        try {
-            $abrechnung = new self($pdo);
-            if ($abrechnung->aktiv()) {
-                $abrechnung->lauf($orgId, $heute);
-            }
-        } catch (Throwable $ex) {
-            KundeWerden::protokoll('Plattform-Abrechnung: Nachholen für Organisation ' . $orgId . ' – ' . $ex->getMessage());
-        }
     }
 
     // ---------------------------------------------------------------- Ausführen
@@ -510,6 +431,12 @@ final class PlattformAbrechnung
             'gruss' => 'Viele Grüße',
             'absender' => 'Deine KI Business Suite',
         ];
+    }
+
+    /** Rechnungspositionen fassen 255 Zeichen: passt die App-Liste nicht, steht nur der Paketname da. */
+    private static function positionsText(string $bezeichnung): string
+    {
+        return mb_strlen($bezeichnung) <= 255 ? $bezeichnung : explode(' (', $bezeichnung)[0];
     }
 
     /**
@@ -637,15 +564,14 @@ final class PlattformAbrechnung
 
             $positionen = json_decode((string)$z['positionen'], true);
             $monate = (int)$z['monate'];
-            $zusatz = $z['art'] === 'zusatz';
-            $jaehrlich = $z['art'] === 'jahr' || $zusatz; // Jahresrabatt auch auf Zusatzrechnungen
+            $jaehrlich = $z['art'] === 'jahr';
             $betrag = is_array($positionen) ? AbrechnungPlan::betrag($positionen, $monate, $jaehrlich) : null;
             if ($betrag === null || $betrag['netto'] !== (int)$z['netto_cent'] || $betrag['netto'] <= 0) {
                 throw new RuntimeException('Die gespeicherten Positionen passen nicht zum Betrag der Abrechnung.');
             }
             $zeilen = [];
             foreach ($positionen as [, $bezeichnung, $cent]) {
-                $zeilen[] = ['text' => (string)$bezeichnung, 'menge' => (string)$monate, 'einheit' => $monate === 1 ? 'Monat' : 'Monate',
+                $zeilen[] = ['text' => self::positionsText((string)$bezeichnung), 'menge' => (string)$monate, 'einheit' => $monate === 1 ? 'Monat' : 'Monate',
                     'einzelpreis' => (int)$cent, 'ust_satz' => Apps::UST_SATZ];
             }
             if ($betrag['rabatt'] > 0) {
@@ -658,13 +584,9 @@ final class PlattformAbrechnung
                 'datum' => $heute,
                 'faellig_tage' => RegistrierungsRechnung::ZAHLUNGSZIEL_TAGE,
                 'leistungsdatum' => $zeitraum,
-                'betreff' => 'KI Business Suite – ' . ($zusatz ? 'Zusatzbuchung für ' . $monate . ($monate === 1 ? ' Monat' : ' Monate')
-                    : ($jaehrlich ? 'Pakete für 12 Monate' : 'Pakete für einen Monat')),
-                'einleitung' => $zusatz
-                    ? 'für die zusätzlich gebuchten Leistungen der KI Business Suite (Organisations-ID ' . $org['kennung'] . ') berechnen wir Ihnen bei '
-                        . 'jährlicher Zahlungsweise anteilig die vollen Monate bis zum Ende der laufenden Laufzeit, Leistungszeitraum ' . $zeitraum . ':'
-                    : 'für die Nutzung der KI Business Suite (Organisations-ID ' . $org['kennung'] . ') berechnen wir Ihnen bei '
-                        . ($jaehrlich ? 'jährlicher' : 'monatlicher') . ' Zahlungsweise für den Leistungszeitraum ' . $zeitraum . ':',
+                'betreff' => 'KI Business Suite – ' . ($jaehrlich ? 'Paket für 12 Monate' : 'Paket für einen Monat'),
+                'einleitung' => 'für die Nutzung der KI Business Suite (Organisations-ID ' . $org['kennung'] . ') berechnen wir Ihnen bei '
+                    . ($jaehrlich ? 'jährlicher' : 'monatlicher') . ' Zahlungsweise für den Leistungszeitraum ' . $zeitraum . ':',
             ], $zeilen);
             $this->pdo->prepare("UPDATE kbs_plattform_abrechnungen SET rechnung_id = ?, status = 'erstellt' WHERE id = ?")->execute([$rechnungId, $id]);
             $rechnungen->stellen($rechnungId);

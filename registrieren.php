@@ -12,11 +12,7 @@ $eingegangen = null;
 $kennungNeu = '';
 $kostenNeu = null;
 $preise = Apps::preise(db());
-// Gewählte Pakete und Zusatz (nach einem Fehler beim Absenden bleibt die Auswahl erhalten)
-$paketeEingabe = istPost() ? array_values(array_filter((array)($_POST['pakete'] ?? []), 'is_string')) : [];
-$paketeGewaehlt = Apps::pakete($paketeEingabe);
-$zusatzGewaehlt = istPost() ? array_values(array_intersect(Apps::zusatzMoeglich($paketeGewaehlt), array_filter((array)($_POST['zusatz'] ?? []), 'is_string'))) : [];
-// Kostenloser Testzeitraum: alle Apps für 30 Tage (die Vereinsverwaltung lässt sich vormerken), dann ist keine Auswahl nötig
+// Kostenloser Testzeitraum: die Apps des Pakets für 30 Tage
 $test = istPost() && !empty($_POST['test']);
 $zahlungsweise = Apps::zahlungsweise(istPost() ? (string)($_POST['zahlungsweise'] ?? '') : 'monatlich');
 $w = array_merge(array_fill_keys(array_keys(Organisationen::FELDER), ''), [
@@ -38,9 +34,6 @@ if (istPost()) {
             throw new EingabeFehler('Bitte akzeptieren Sie die Allgemeinen Geschäftsbedingungen – ohne Zustimmung ist keine Registrierung möglich.');
         }
         Captcha::pruefen(db(), $_POST);
-        if (!$test) {
-            [$paketeGewaehlt, $zusatzGewaehlt] = Apps::auswahlPruefen($paketeEingabe, $zusatzGewaehlt);
-        }
         Organisationen::pruefen($w);
         $admin = ['name' => $w['admin_name'], 'email' => $w['admin_email'], 'benutzername' => $w['benutzername'],
             'passwort' => (string)($_POST['passwort'] ?? ''), 'passwort2' => (string)($_POST['passwort2'] ?? '')];
@@ -50,10 +43,12 @@ if (istPost()) {
             throw new EingabeFehler('Für das Thema „Aus dem Logo“ bitte ein Logo hochladen.');
         }
         [$orgId] = (new Organisationen(db()))->registrieren($w, $admin, $logo, true);
+        // Das Paket ergibt sich aus der Rechtsform
+        $paket = [Apps::paketFuer($w['rechtsform'])];
         if ($test) {
-            Apps::testStarten(db(), $orgId, $paketeGewaehlt);
+            Apps::testStarten(db(), $orgId, $paket);
         } else {
-            Apps::paketeSpeichern(db(), $orgId, $paketeGewaehlt, $zusatzGewaehlt);
+            Apps::paketeSpeichern(db(), $orgId, $paket);
             Apps::zahlungsweiseSpeichern(db(), $orgId, $zahlungsweise);
         }
         $schluessel = Freigabe::schluesselErzeugen(db(), $orgId);
@@ -126,11 +121,11 @@ eingangKopf('Organisation registrieren', array_key_exists($w['thema'], Themen::T
       <?php if ($kostenNeu !== null && !empty($kostenNeu['test'])): ?>
         <div class="mt-5 rounded-xl border border-linie px-5 py-4">
           <p class="text-xs font-semibold uppercase tracking-[0.14em] text-leise">Kostenloser Testzeitraum</p>
-          <p class="mt-1 text-sm text-text"><?= Apps::TEST_TAGE ?> Tage ab der Freischaltung, <?= e(Apps::testUmfang($kostenNeu['pakete'] ?? null)) ?> freigeschaltet. Danach wählen Sie die Pakete, mit denen Ihre Organisation weiterarbeitet.</p>
+          <p class="mt-1 text-sm text-text"><?= Apps::TEST_TAGE ?> Tage ab der Freischaltung, <?= e(Apps::testUmfang($kostenNeu['pakete'] ?? null)) ?> freigeschaltet. Danach wählen Sie unter „Kunde werden“ die Zahlungsweise, damit Ihre Organisation weiterarbeiten kann.</p>
         </div>
       <?php elseif ($kostenNeu !== null): ?>
         <div class="mt-5">
-          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-leise">Ihre Pakete</p>
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-leise">Ihr Paket</p>
           <ul class="mt-2 divide-y divide-linie rounded-xl border border-linie text-sm">
             <?php foreach ($kostenNeu['apps'] as [, $appName, $cent]): ?>
               <li class="flex justify-between gap-4 px-4 py-2"><span><?= e($appName) ?></span><span class="tabular-nums"><?= e(Apps::preisText($cent)) ?></span></li>
@@ -197,17 +192,19 @@ eingangKopf('Organisation registrieren', array_key_exists($w['thema'], Themen::T
       </fieldset>
 
       <fieldset id="app-auswahl" data-ust="<?= Apps::UST_SATZ ?>">
-        <legend class="mb-2 flex items-baseline gap-3 font-kopf text-xl font-semibold text-tinte"><span class="text-sm font-medium text-akzent-lesbar">4</span> Pakete</legend>
-        <p class="mb-4 text-sm text-leise">Wählen Sie die Pakete, mit denen Ihre Organisation arbeiten möchte – Finanzen, Vertrieb und Arbeit lassen sich beliebig kombinieren –, das Paket für Vereine oder testen Sie zuerst alles kostenlos. Preise pro Paket und Monat, netto zzgl. <?= Apps::UST_SATZ ?> % USt.</p>
+        <legend class="mb-2 flex items-baseline gap-3 font-kopf text-xl font-semibold text-tinte"><span class="text-sm font-medium text-akzent-lesbar">4</span> Ihr Paket</legend>
+        <p class="mb-4 text-sm text-leise">Das Paket richtet sich nach der Rechtsform: Eingetragene Vereine erhalten die Vereinsverwaltung, alle anderen das Komplette Paket. Sie buchen es direkt oder testen es zuerst kostenlos. Preis pro Monat, netto zzgl. <?= Apps::UST_SATZ ?> % USt.</p>
         <label class="app-karte mb-5 flex cursor-pointer items-start gap-3 rounded-xl border border-linie bg-flaeche p-4 hover:border-akzent/60 has-[:checked]:border-akzent has-[:checked]:bg-akzent-hauch/40">
           <input type="checkbox" name="test" value="1" id="app-test" class="mt-0.5 size-4 shrink-0 accent-akzent"<?= $test ? ' checked' : '' ?>>
           <span class="min-w-0 flex-1">
             <span class="flex items-baseline justify-between gap-3"><span class="font-medium text-tinte">Kostenloser Testzeitraum</span><span class="shrink-0 text-sm font-medium tabular-nums text-tinte">0,00 €<span class="text-xs font-normal text-leise"> / <?= Apps::TEST_TAGE ?> Tage</span></span></span>
-            <span class="mt-0.5 block text-xs leading-snug text-leise"><?= Apps::TEST_TAGE ?> Tage ab der Freischaltung mit allen Apps (Vereine können die Vereinsverwaltung vormerken). Danach wählen Sie die Pakete, mit denen Sie weiterarbeiten; bis dahin sind die Apps gesperrt, Ihre Daten bleiben erhalten.</span>
+            <span class="mt-0.5 block text-xs leading-snug text-leise"><?= Apps::TEST_TAGE ?> Tage ab der Freischaltung mit allen Apps Ihres Pakets. Danach wählen Sie unter „Kunde werden“ die Zahlungsweise; bis dahin sind die Apps gesperrt, Ihre Daten bleiben erhalten.</span>
           </span>
         </label>
         <?php $zwTexte = ['monatlich' => 'Jeden Monat am 1. für den laufenden Monat; ein angebrochener erster Monat ist kostenfrei.',
                           'jaehrlich' => 'Einmal im Jahr für 12 Monate im Voraus, mit ' . AbrechnungPlan::RABATT_PROZENT . ' % Jahresrabatt; die erste Rechnung kommt mit der Freischaltung.'];
+              $paket = Apps::paketFuer($w['rechtsform']);
+              $alleKarten = true;
               require __DIR__ . '/includes/paket-auswahl.php'; ?>
       </fieldset>
 

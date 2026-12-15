@@ -43,7 +43,7 @@ $zeile = fn(string $label, string $wert) => $wert === '' ? '' : '<div class="gri
     <section class="karte">
       <div class="karte-inhalt">
         <div class="flex items-center gap-3">
-          <span class="grid size-12 shrink-0 place-items-center <?= $k['typ'] === 'firma' ? 'rounded-lg' : 'rounded-full' ?> bg-akzent-hauch font-kopf text-lg font-semibold text-akzent-lesbar"><?= e(initialen(Kontakte::name($k))) ?></span>
+          <?= KontaktFoto::html($k, Kontakte::name($k), 'size-12 bg-akzent-hauch font-kopf text-lg font-semibold text-akzent-lesbar') ?>
           <div class="min-w-0">
             <p class="font-kopf text-lg font-semibold text-tinte"><?= e(Kontakte::name($k)) ?></p>
             <p class="text-sm text-leise"><?= e($k['typ'] === 'firma' ? 'Firma' : trim($k['position'] . ($firma ? ' bei ' . $firma['firmenname'] : ''))) ?></p>

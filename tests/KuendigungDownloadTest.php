@@ -31,7 +31,7 @@ $gekuendigt = function (string $kuerzel) use ($pdo, $orgs, $k, $pw, &$meine): ar
     [$org, $adminId] = testOrg($pdo, $kuerzel);
     $meine[] = $org;
     $pdo->prepare("UPDATE kbs_organisationen SET freigegeben_am = '2026-01-10 09:00:00' WHERE id = ?")->execute([$org]);
-    Apps::paketeSpeichern($pdo, $org, ['finanzen']);
+    Apps::paketeSpeichern($pdo, $org, ['komplett']);
     $kennung = (string)$orgs->nachId($org)['kennung'];
     $k->kuendigen($org, ['id' => $adminId], $pw, $kennung, strtotime('2026-12-05 10:00:00'));
     return [$org, $adminId, $kennung];

@@ -35,18 +35,18 @@ $zeile = function (int $org, string $schluessel) use ($pdo): ?array {
     return $stmt->fetch() ?: null;
 };
 
-// Betreiber-Organisation mit Anschrift, Steuernummer, EÜR und Paket Finanzen
+// Betreiber-Organisation mit Anschrift, Steuernummer, EÜR und Komplettes Paket
 [$betreiber] = testOrg($pdo, 'pa-betr', 'euer', ['steuernummer' => '203/999/11111', 'iban' => 'DE89370400440532013000']);
 $pdo->prepare('UPDATE kbs_organisationen SET kennung = ? WHERE id = ?')->execute([KBS_EIGENE_ORG, $betreiber]);
-Apps::paketeSpeichern($pdo, $betreiber, ['finanzen']);
+Apps::paketeSpeichern($pdo, $betreiber, ['komplett']);
 $rechnungen = new Rechnungen($pdo, $betreiber);
 $anzahlRechnungen = fn(): int => (int)$pdo->query("SELECT COUNT(*) FROM kbs_rechnungen WHERE org_id = $betreiber")->fetchColumn();
 $zaehler = fn(): int => (int)$pdo->query("SELECT COALESCE(SUM(letzte_nummer), 0) FROM kbs_zaehler WHERE org_id = $betreiber AND bereich = 'rechnung'")->fetchColumn();
 
-Apps::preiseSpeichern($pdo, ['paket_finanzen' => '30,00']);
+Apps::preiseSpeichern($pdo, ['paket_komplett' => '30,00']);
 
 /** Kunden-Organisation mit Paketen, Zahlungsweise und Vertragsbeginn. */
-$kunde = function (string $kuerzel, string $zahlungsweise, string $beginn, array $pakete = ['finanzen'], array $extra = []) use ($pdo): int {
+$kunde = function (string $kuerzel, string $zahlungsweise, string $beginn, array $pakete = ['komplett'], array $extra = []) use ($pdo): int {
     [$org] = testOrg($pdo, $kuerzel, null, $extra);
     Apps::paketeSpeichern($pdo, $org, $pakete);
     Apps::zahlungsweiseSpeichern($pdo, $org, $zahlungsweise);
@@ -75,6 +75,7 @@ $pos = $r['positionen'];
 pruefe(count($pos) === 2 && (float)$pos[0]['menge'] === 12.0 && Geld::ausDb($pos[0]['einzelpreis']) === 3000
     && $pos[1]['text'] === 'Rabatt jährliche Zahlung 5 %' && (float)$pos[1]['menge'] === 1.0 && Geld::ausDb($pos[1]['einzelpreis']) === -1800,
     'Positionen: Paket 12 × 30,00 €, Rabatt 1 × −18,00 €');
+pruefe($pos[0]['text'] === 'Komplettes Paket', 'Zu lange App-Liste: die Position nennt nur das Paket');
 $adminJahr = KundeWerden::admin($pdo, $jaehrlich);
 $mails = $an($adminJahr['email']);
 pruefe(count($mails) === 1 && $mails[0][1]['von'] === Mail::noreply() && $mails[0][1]['cc'] === [Freigabe::empfaenger()],
@@ -116,11 +117,11 @@ pruefe($erg['versendet'] === 1 && $zeile($monatlich, 'monat:2027-05-01')['status
 pruefe($zeilen($wartend) === [] && $zeilen($test) === [] && $zeilen($betreiber) === [], 'Wartend, Testzeitraum, Betreiber: keine Zeile');
 
 // ---------- Preis 0 ----------
-$null = $kunde('pa-null', 'monatlich', '2027-05-10', ['wissen']);
+$null = $kunde('pa-null', 'monatlich', '2027-05-10', ['verein']);
 $erg = $a->lauf($null, '2027-06-01');
 $z = $zeile($null, 'monat:2027-06-01');
 pruefe($erg['geplant'] === 1 && $erg['versendet'] === 0 && $z['status'] === 'entfaellt' && $z['rechnung_id'] === null, 'Preis 0: Zeile „entfaellt“, keine Rechnung');
-Apps::orgPreiseSpeichern($pdo, $null, ['paket_wissen' => '10,00']);
+Apps::orgPreiseSpeichern($pdo, $null, ['paket_verein' => '10,00']);
 $erg = $a->lauf($null, '2027-06-02');
 pruefe($erg['geplant'] === 0 && $erg['versendet'] === 0 && $zeile($null, 'monat:2027-06-01')['status'] === 'entfaellt', 'Preis nachträglich gesetzt: für Juni weiterhin keine Rechnung');
 
@@ -215,7 +216,7 @@ pruefe($anzahlRechnungen() === $rVorher && $zaehler() === $zVorher && (int)$pdo-
 pruefe($a->lauf($roll, '2027-11-02')['versendet'] === 1 && $zaehler() === $zVorher + 1, 'Nächster Lauf: Rechnung mit der nächsten freien Nummer');
 
 // ---------- Monat in einer vorhandenen Jahreszeile, Beginn am 1. ----------
-$wechsel = $kunde('pa-wech', 'monatlich', '2027-01-01', ['wissen']);
+$wechsel = $kunde('pa-wech', 'monatlich', '2027-01-01', ['verein']);
 $pdo->prepare("INSERT INTO kbs_plattform_abrechnungen (kunde_org_id, org_kennung, art, schluessel, zeitraum_von, zeitraum_bis, monate, status)
     VALUES (?, '', 'jahr', 'jahr:2027-03-01', '2027-03-01', '2028-02-29', 12, 'entfaellt')")->execute([$wechsel]);
 $a->lauf($wechsel, '2027-05-01');
@@ -259,18 +260,14 @@ pruefe($nz !== null && $nz['nummer'] === null && $nz['zahlstatus'] === '', 'Entf
 pruefe(array_filter($a->liste(), fn($l) => $l['status'] === 'entfaellt') === [], 'Liste für die Verwaltung: entfallene Zeilen ausgeblendet');
 
 // ---------- Gutschrift nach Kündigung eines Jahresvertrags ----------
-Apps::preiseSpeichern($pdo, ['paket_finanzen' => '30,00', 'paket_vertrieb' => '10,00']);
+Apps::preiseSpeichern($pdo, ['paket_komplett' => '30,00']);
 $gutschriften = fn(int $org): array => array_values(array_filter($zeilen($org), fn($z) => $z['art'] === 'gutschrift'));
 $kuendigungen = new Kuendigung($pdo);
-/** Jahreskunde ab 12.01.2027 mit Jahresrechnung, optional Zusatzrechnung „Vertrieb“ (gebucht am $zusatzAm), gekündigt am 20.05.2027 zum $ende. */
-$gekuendigt = function (string $kuerzel, string $ende, ?string $zusatzAm = null) use ($pdo, $kunde, $a, $kuendigungen): int {
+/** Jahreskunde ab 12.01.2027 mit Jahresrechnung, gekündigt am 20.05.2027 zum $ende. */
+$gekuendigt = function (string $kuerzel, string $ende) use ($kunde, $a, $kuendigungen): int {
     $org = $kunde($kuerzel, 'jaehrlich', '2027-01-12');
     $a->lauf($org, '2027-01-12');
     $kuendigungen->erfassen($org, '2027-05-20', $ende, 'Sonderkündigung (Test)', strtotime('2027-05-20 10:00:00'));
-    if ($zusatzAm !== null) {
-        Apps::paketeSpeichern($pdo, $org, ['finanzen', 'vertrieb']);
-        $a->zusatzPlanen($org, ['paket_vertrieb'], $zusatzAm);
-    }
     return $org;
 };
 
@@ -309,18 +306,13 @@ $rechnungen->stornieren((int)$zeile($g3, 'jahr:2027-01-12')['rechnung_id']);
 $a->lauf($g3, '2027-07-01');
 pruefe($gutschriften($g3) === [], 'Stornierte Ursprungsrechnung: keine Gutschrift');
 
-$g4 = $gekuendigt('pa-gut4', '2027-06-30', '2027-03-15');
-$zusG4 = $zeile($g4, 'zusatz:paket_vertrieb:2027-04-01');
-pruefe($zusG4 !== null && $zusG4['status'] === 'versendet' && (int)$zusG4['monate'] === 9 && (int)$zusG4['netto_cent'] === 8550, 'Zusatzrechnung 9 Monate, 85,50 € netto');
+$g4 = $gekuendigt('pa-gut4', '2027-06-30');
 $rechnungen->bezahlt((int)$zeile($g4, 'jahr:2027-01-12')['rechnung_id'], '2027-02-01', (new Euer($pdo, $betreiber))->kontoSpeichern(null, 'Bank Gutschrift', 'bank', '0'));
 $post = [];
 $a->lauf($g4, '2027-07-01');
 $gs = array_column($gutschriften($g4), null, 'bezug_rechnung_id');
 $gJahr = $gs[(int)$zeile($g4, 'jahr:2027-01-12')['rechnung_id']] ?? null;
-$gZus = $gs[(int)$zusG4['rechnung_id']] ?? null;
-pruefe(count($gs) === 2 && (int)$gJahr['netto_cent'] === 17100 && (int)$gZus['monate'] === 6 && (int)$gZus['netto_cent'] === 5700
-    && $gZus['zeitraum_von'] === '2027-07-01' && $gZus['zeitraum_bis'] === '2027-12-31' && $gZus['schluessel'] === 'gutschrift:' . $zusG4['id'] . ':k' . $kuendigungen->laufende($g4)['id'],
-    'Mit Zusatzrechnung: zweite Gutschrift über 6 von 9 Monaten, 57,00 € netto (01.07. – 31.12.2027)');
+pruefe(count($gs) === 1 && (int)$gJahr['netto_cent'] === 17100, 'Bezahlter Jahreskunde: eine Gutschrift über 6 Restmonate');
 $grJahr = $rechnungen->nachId((int)$gJahr['rechnung_id']);
 pruefe($grJahr['status'] === 'offen' && (int)$grJahr['verrechnet'] === 0 && $gJahr['status'] === 'versendet', 'Bezahlte Ursprungsrechnung: Gutschrift offen zur Auszahlung');
 $mailG4 = array_values(array_filter($an(KundeWerden::admin($pdo, $g4)['email']), fn($p) => $p[1]['betreff'] === 'Gutschrift ' . $grJahr['nummer'] . ' – KI Business Suite'));
@@ -330,18 +322,10 @@ $g5 = $gekuendigt('pa-gut5', '2028-01-11');
 $a->lauf($g5, '2028-01-12');
 pruefe($gutschriften($g5) === [] && $zeile($g5, 'jahr:2028-01-12') === null, 'Vertragsende = Laufzeitende: keine Gutschrift, keine neue Jahresrechnung');
 
-$g6 = $gekuendigt('pa-gut6', '2027-06-05', '2027-03-15');
+$g6 = $gekuendigt('pa-gut6', '2027-06-05');
 $a->lauf($g6, '2027-06-06');
 $gs = array_column($gutschriften($g6), 'netto_cent', 'monate');
-pruefe(count($gs) === 2 && (int)($gs[7] ?? 0) === 19950 && (int)($gs[6] ?? 0) === 5700, 'Vertragsende mitten im Monat: Jahr 7 Restmonate (199,50 €), Zusatz 6 von 9 (57,00 €)');
-
-$g7 = $gekuendigt('pa-gut7', '2027-06-05', '2027-06-02');
-$zusG7 = $zeile($g7, 'zusatz:paket_vertrieb:2027-07-01');
-pruefe($zusG7 !== null && (int)$zusG7['monate'] === 6 && (int)$zusG7['netto_cent'] === 5700 && $zusG7['status'] === 'versendet', 'Zusatzrechnung ab 01.07.2027, 6 Monate');
-$a->lauf($g7, '2027-06-06');
-$gZus = $zeile($g7, 'gutschrift:' . $zusG7['id'] . ':k' . $kuendigungen->laufende($g7)['id']);
-pruefe($gZus !== null && (int)$gZus['monate'] === 6 && (int)$gZus['netto_cent'] === 5700 && $gZus['status'] === 'versendet',
-    'Vertragsende vor dem Beginn der Zusatzzeile: volle Gutschrift (6 von 6 Monaten), nicht mehr');
+pruefe(count($gs) === 1 && (int)($gs[7] ?? 0) === 19950, 'Vertragsende mitten im Monat: 7 Restmonate (199,50 €)');
 
 // ---------- Liste: Zahlstatus von Gutschriften, Fehler zuerst, höchstens $max Zeilen ----------
 $listeZeile = fn(int $id, ?string $heute = null): ?array => array_values(array_filter($a->liste(0, false, $heute), fn($l) => (int)$l['id'] === $id))[0] ?? null;
@@ -398,8 +382,8 @@ $post = [];
 $hinweis = $kuendigungen->stoppen((int)$kG4['id']);
 $nummernG4 = array_map($gsNummer, $gutschriften($g4));
 sort($nummernG4);
-pruefe(count($nummernG4) === 2 && str_starts_with($hinweis, 'Zu dieser Kündigung wurden bereits Gutschriften (' . implode(', ', $nummernG4) . ') erstellt.'),
-    'Löschung stoppen nach zwei Gutschriften: Warnung nennt beide – ' . $hinweis);
+pruefe(count($nummernG4) === 1 && str_starts_with($hinweis, 'Zu dieser Kündigung wurde bereits eine Gutschrift (' . $nummernG4[0] . ') erstellt.'),
+    'Löschung stoppen nach der Gutschrift: Warnung nennt sie – ' . $hinweis);
 pruefe(str_contains($an(Freigabe::empfaenger())[0][1]['text'] ?? '', $hinweis), 'Löschung stoppen: Warnung in der Nachricht an den Betreiber');
 pruefe(!str_contains(json_encode($an(KundeWerden::admin($pdo, $g4)['email'])), 'stornieren'), 'Der Kunde bekommt die Warnung nicht');
 
@@ -407,7 +391,7 @@ pruefe(!str_contains(json_encode($an(KundeWerden::admin($pdo, $g4)['email'])), '
 // Gültige Gutschriften zu g4 stehen noch (Löschung gestoppt, nicht storniert): eine neue Kündigung bekommt keine weitere
 $kuendigungen->erfassen($g4, '2027-09-05', '2027-09-30', 'Erneute Kündigung (Test)', strtotime('2027-09-05 10:00:00'));
 $a->lauf($g4, '2027-10-01');
-pruefe(count($gutschriften($g4)) === 2, 'Gültige Gutschriften zu den Zeilen: neue Kündigung erzeugt keine zweite Gutschrift');
+pruefe(count($gutschriften($g4)) === 1, 'Gültige Gutschriften zu den Zeilen: neue Kündigung erzeugt keine zweite Gutschrift');
 pruefe($kuendigungen->zuruecknehmen($g4, null) === '', 'Rücknahme der neuen Kündigung: keine Warnung (die Gutschriften gehören zur früheren Kündigung)');
 
 $g10 = $gekuendigt('pa-gut10', '2027-06-30');
@@ -492,7 +476,7 @@ pruefe($gutschriften($g9) === [], 'Kündigung zurückgenommen: geplante Gutschri
 /** Organisation ohne vertrag_beginn, registriert am $erstellt, freigeschaltet am $frei (Start der Abrechnung: 01.01.2027). */
 $altReg = function (string $kuerzel, string $zahlungsweise, string $frei, string $erstellt = '2026-12-20 09:00:00') use ($pdo): int {
     [$org] = testOrg($pdo, $kuerzel);
-    Apps::paketeSpeichern($pdo, $org, ['finanzen']);
+    Apps::paketeSpeichern($pdo, $org, ['komplett']);
     Apps::zahlungsweiseSpeichern($pdo, $org, $zahlungsweise);
     $pdo->prepare("UPDATE kbs_organisationen SET vertrag_beginn = NULL, freigabe_status = 'freigegeben', freigegeben_am = ?, erstellt_am = ? WHERE id = ?")
         ->execute([$frei . ' 10:00:00', $erstellt, $org]);
@@ -529,19 +513,11 @@ $v5 = $altReg('pa-alt5', 'jaehrlich', '2027-02-10', '2027-01-05 09:00:00');
 $a->lauf($v5, '2027-02-10');
 pruefe($schluessel($v5) === ['jahr:2027-02-10'], 'Registriert nach dem Start: Jahresrechnung bei der Freischaltung');
 
-// Zusatzbuchung im bezahlten Jahr wird berechnet (wie bei Bestandskunden); Kündigung: Gutschrift nur zur Zusatzrechnung
+// Kündigung im bezahlten Jahr: keine Gutschrift zum außerhalb bezahlten Jahr
 $v6 = $altReg('pa-alt6', 'jaehrlich', '2027-02-10');
-Apps::paketeSpeichern($pdo, $v6, ['finanzen', 'vertrieb']);
-$a->zusatzPlanen($v6, ['paket_vertrieb'], '2027-05-15');
-$zusV6 = $zeile($v6, 'zusatz:paket_vertrieb:2027-06-01');
-pruefe($zusV6 !== null && $zusV6['status'] === 'versendet' && (int)$zusV6['monate'] === 8 && (int)$zusV6['netto_cent'] === 7600,
-    'Alt registriert, Zusatzbuchung im bezahlten Jahr: Zusatzrechnung über 8 Monate (76,00 €)');
 $kuendigungen->erfassen($v6, '2027-06-10', '2027-08-31', 'Sonderkündigung (Test)', strtotime('2027-06-10 10:00:00'));
 $a->lauf($v6, '2027-09-01');
-$gs = $gutschriften($v6);
-pruefe(count($gs) === 1 && (int)$gs[0]['bezug_rechnung_id'] === (int)$zusV6['rechnung_id'] && (int)$gs[0]['monate'] === 5 && (int)$gs[0]['netto_cent'] === 4750,
-    'Kündigung im bezahlten Jahr: Gutschrift nur zur Zusatzrechnung (5 von 8 Monaten), keine zum außerhalb bezahlten Jahr');
-pruefe(array_filter($zeilen($v6), fn($z) => $z['art'] === 'jahr') === [], 'Kündigung im bezahlten Jahr: keine Jahreszeile');
+pruefe($zeilen($v6) === [], 'Kündigung im bezahlten Jahr: keine Jahreszeile und keine Gutschrift');
 
 // Wechsel monatlich → jährlich im bezahlten Monat: die Jahresrechnung zum Stichtag kommt (wie bei Bestandskunden)
 $v7 = $altReg('pa-alt7', 'monatlich', '2027-02-15');
@@ -550,7 +526,7 @@ $a->lauf($v7, '2027-03-01');
 pruefe($schluessel($v7) === ['jahr:2027-03-01'], 'Alt registriert, Wechsel auf jährlich zum 01.03.: Jahresrechnung zum Stichtag');
 
 // ---------- „Löschung stoppen“: Die gesperrte Zeit wird nicht berechnet ----------
-Apps::preiseSpeichern($pdo, ['paket_finanzen' => '30,00']);
+Apps::preiseSpeichern($pdo, ['paket_komplett' => '30,00']);
 /** Kündigt zum $ende, beendet den Vertrag, lässt den Cron laufen und stoppt am $stopp die Löschung. */
 $gestoppt = function (int $org, string $ende, string $stopp) use ($pdo, $a, $kuendigungen): void {
     $kuendigungen->erfassen($org, substr($ende, 0, 8) . '01', $ende, 'Kündigung (Test)', strtotime(substr($ende, 0, 8) . '01 10:00:00'));

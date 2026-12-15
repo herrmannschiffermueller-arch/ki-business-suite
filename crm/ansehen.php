@@ -78,6 +78,7 @@ $phasen = array_keys(Crm::PHASEN);
       <div class="flex justify-between gap-4 px-5 py-3"><dt class="text-leise">Nächster Schritt</dt><dd class="text-right"><?= e($c['naechster_schritt'] ?: '–') ?><?= $c['naechster_schritt_am'] ? '<br><span class="text-xs text-leise">' . datumDe($c['naechster_schritt_am']) . '</span>' : '' ?></dd></div>
       <div class="flex justify-between px-5 py-3"><dt class="text-leise">Angebot erstellt</dt><dd><?= $c['angebot_erstellt'] ? 'Ja' : 'Nein' ?></dd></div>
       <div class="flex justify-between px-5 py-3"><dt class="text-leise">Unterlagen erstellt</dt><dd><?= $c['unterlagen_erstellt'] ? 'Ja' : 'Nein' ?></dd></div>
+      <div class="flex justify-between px-5 py-3"><dt class="text-leise">Lokation</dt><dd><?= e(Crm::LOKATIONEN[$c['lokation'] ?? ''] ?? '–') ?></dd></div>
       <div class="flex justify-between px-5 py-3"><dt class="text-leise">Reise gebucht</dt><dd><?= e(Crm::REISE[$c['reise']] ?? 'Nein') ?></dd></div>
       <div class="flex justify-between px-5 py-3"><dt class="text-leise">Unterkunft gebucht</dt><dd><?= $c['unterkunft_gebucht'] ? 'Ja' : 'Nein' ?></dd></div>
       <div class="flex justify-between px-5 py-3"><dt class="text-leise">Verantwortlich</dt><dd><?= e((string)($c['verantwortlich'] ?? '–')) ?></dd></div>

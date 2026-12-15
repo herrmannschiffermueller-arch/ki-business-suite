@@ -9,7 +9,7 @@ declare(strict_types=1);
  */
 final class AbrechnungPlan
 {
-    /** Rabatt auf den Nettobetrag jeder Jahres- und Zusatzrechnung. */
+    /** Rabatt auf den Nettobetrag jeder Jahresrechnung. */
     public const RABATT_PROZENT = 5;
 
     /** Der 1. des Folgemonats, auch wenn $datum selbst ein 1. ist. */
@@ -40,7 +40,7 @@ final class AbrechnungPlan
      * Restmonate eines berechneten Zeitraums nach dem Vertragsende (Gutschrift bei Kündigung): gezählt auf dem Raster,
      * nach dem der Zeitraum berechnet wurde (Monat k beginnt am $von + k Monate, k < $monate). Ein Monat, der am oder
      * vor dem Vertragsende beginnt, gilt als genutzt (angebrochene Monate werden nicht erstattet); endet der Vertrag vor
-     * dem Zeitraum, sind es alle $monate – nie mehr, auch wenn der Zeitraum gratis Resttage hat (Zusatzrechnung).
+     * dem Zeitraum, sind es alle $monate – nie mehr, auch wenn der Zeitraum gratis Resttage hat.
      */
     public static function restMonate(string $von, int $monate, string $vertragsende): int
     {

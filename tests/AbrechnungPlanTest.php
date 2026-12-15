@@ -25,8 +25,8 @@ pruefe($A::untergrenze('2026-12-01', '2026-11-20', 'monatlich', true) === '2026-
 pruefe($A::monatsBeginne('2026-12-20', '2027-02-15') === ['2027-01-01', '2027-02-01'], 'Monate, auch nachgeholt');
 pruefe($A::monatsBeginne('2027-03-01', '2027-03-01') === ['2027-03-01'], 'Beginn am 1. wird berechnet');
 pruefe($A::jahresBeginne('2025-03-10', '2026-12-01', '2027-03-10') === ['2027-03-10'], 'Jahrestage ab Untergrenze');
-pruefe($A::betrag([['paket_finanzen', 'Paket Finanzen', 3000]], 12, true) === ['summe' => 36000, 'rabatt' => 1800, 'netto' => 34200], 'Jahresbetrag mit 5 %');
-pruefe($A::betrag([['paket_finanzen', 'Paket Finanzen', 3000]], 1, false) === ['summe' => 3000, 'rabatt' => 0, 'netto' => 3000], 'Monatsbetrag');
+pruefe($A::betrag([['paket_finanzen', 'Komplettes Paket', 3000]], 12, true) === ['summe' => 36000, 'rabatt' => 1800, 'netto' => 34200], 'Jahresbetrag mit 5 %');
+pruefe($A::betrag([['paket_finanzen', 'Komplettes Paket', 3000]], 1, false) === ['summe' => 3000, 'rabatt' => 0, 'netto' => 3000], 'Monatsbetrag');
 pruefe((int)Db::get()->query("SELECT COUNT(*) FROM kbs_plattform_abrechnungen")->fetchColumn() === 0, 'Tabelle vorhanden');
 // Restmonate für die Gutschrift: auf dem Monatsraster des berechneten Zeitraums, angebrochene Monate gelten als genutzt
 pruefe($A::restMonate('2027-01-12', 12, '2027-06-30') === 6 && $A::restMonate('2027-01-12', 12, '2027-06-05') === 7, 'Restmonate eines Jahreszeitraums');

@@ -4,7 +4,7 @@ $pdo = Db::get();
 $d = __DIR__ . '/dateien/wissen/';
 $orgs = new Organisationen($pdo);
 [$org, $admin] = testOrg($pdo, 'wiss-ki');
-Apps::paketeSpeichern($pdo, $org, ['wissen']);
+Apps::paketeSpeichern($pdo, $org, ['komplett']);
 $wA = new Wissen($pdo, $org, $admin);
 $lies = fn(string $n) => (string)file_get_contents($d . $n);
 $idx = new WissenIndex($pdo, $org);

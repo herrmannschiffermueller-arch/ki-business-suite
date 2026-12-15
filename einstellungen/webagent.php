@@ -8,6 +8,12 @@ if (istPost()) {
     csrfPruefen();
     $anbieter = (string)($_POST['anbieter'] ?? '');
     try {
+        if (isset($_POST['schalter'])) {
+            AgentBausteine::schalten(db(), $ich['org_id'], $ich['benutzer_id'], array_filter((array)($_POST['an'] ?? []), 'is_string'));
+            flash('Gespeichert.');
+            header('Location: ' . url('einstellungen/webagent.php') . '#bausteine', true, 303);
+            exit;
+        }
         if (isset($_POST['persoenlich'])) {
             $was = (string)$_POST['persoenlich'];
             if ($was === 'uebernehmen') {
@@ -147,10 +153,23 @@ $eigeneOrg = AgentBausteine::eigeneOrg($org);
       <label class="thema-karte block cursor-pointer rounded-xl border border-linie bg-flaeche p-4">
         <input type="radio" name="modus" value="ki" class="sr-only" <?= !$lokal || $vorgemerkt ? 'checked' : '' ?>>
         <span class="block font-medium text-tinte">Mit KI-Modell</span>
-        <span class="mt-1 block text-xs leading-snug text-leise">Versteht Fragen in eigenen Worten, fasst zusammen und legt nach Freigabe Aufgaben und Notizen an. <?= $bereit ? 'Nutzt die unten eingerichteten Anbieter; das Modell wählt jeder im Chat.' : 'Auswählen und speichern, dann unten Anbieter, Schlüssel und Modelle einrichten – danach ist es eingeschaltet.' ?></span>
+        <span class="mt-1 block text-xs leading-snug text-leise">Versteht Fragen in eigenen Worten, fasst zusammen und legt nach Freigabe Aufgaben, Notizen und To-dos an. <?= $bereit ? 'Nutzt die unten eingerichteten Anbieter; das Modell wählt jeder im Chat.' : 'Auswählen und speichern, dann unten Anbieter, Schlüssel und Modelle einrichten – danach ist es eingeschaltet.' ?></span>
       </label>
     </div>
     <div class="flex justify-end"><button class="btn btn-primaer">Arbeitsweise speichern</button></div>
+  </form>
+</section>
+<section class="karte mb-6 max-w-3xl scroll-mt-24" id="bausteine">
+  <div class="karte-kopf"><h2 class="karte-titel">Websuche und Postfächer</h2></div>
+  <form method="post" class="karte-inhalt space-y-4"><?= csrfFeld() ?>
+    <p class="max-w-[65ch] text-sm text-leise">Beides ist aus, bis ein Administrator es einschaltet, und wirkt nur mit der Arbeitsweise „Mit KI-Modell“.</p>
+    <?php foreach (AgentBausteine::SCHALTER as $kennung => [$sName, $sText]): ?>
+      <label class="flex cursor-pointer items-start gap-3">
+        <input type="checkbox" role="switch" class="mt-0.5" name="an[]" value="<?= e($kennung) ?>" aria-describedby="schalter-<?= e($kennung) ?>"<?= AgentBausteine::eingeschaltet($org, $kennung) ? ' checked' : '' ?>>
+        <span><span class="block text-sm font-medium text-tinte"><?= e($sName) ?></span><span class="block max-w-[60ch] text-sm text-leise" id="schalter-<?= e($kennung) ?>"><?= e($sText) ?></span></span>
+      </label>
+    <?php endforeach; ?>
+    <div class="flex justify-end"><button name="schalter" value="1" class="btn btn-primaer">Speichern</button></div>
   </form>
 </section>
 
@@ -175,12 +194,10 @@ $eigeneOrg = AgentBausteine::eigeneOrg($org);
 <section class="karte max-w-3xl scroll-mt-24" id="ki-anbieter">
   <div class="karte-kopf"><h2 class="karte-titel">KI-Anbieter <span class="font-normal text-leise">(nur für „Mit KI-Modell“)</span></h2><?= $bereit ? '<span class="badge badge-plus">' . count($eingerichtet) . ' eingerichtet</span>' : '<span class="badge badge-warn">fehlt</span>' ?></div>
   <div class="karte-inhalt space-y-4">
-    <p class="text-sm text-leise">Ihr könnt mehrere Anbieter gleichzeitig einrichten; im KI-Assistenten stehen nur die angekreuzten Modelle der Anbieter zur Auswahl, deren API-Schlüssel gilt. Zugelassen sind nur Modelle, die <strong class="font-medium text-text">Open-Weight</strong> sind oder <strong class="font-medium text-text">in der EU betrieben</strong> werden. Die Anfragen laufen mit den Schlüsseln deiner Organisation, die Kosten über euer Konto beim jeweiligen Anbieter. Schlüssel werden verschlüsselt gespeichert und nie wieder vollständig angezeigt.</p>
-    <?php if ($eigeneOrg): ?><p class="text-sm text-leise">Nur für eure Organisation kommen zwei Anbieter außerhalb dieser Regel hinzu: Claude direkt bei Anthropic und Venice.</p><?php endif; ?>
-    <?php if ($altClaude && $eigeneOrg): ?>
+    <p class="text-sm text-leise">Ihr könnt mehrere Anbieter gleichzeitig einrichten; im KI-Assistenten stehen nur die angekreuzten Modelle der Anbieter zur Auswahl, deren API-Schlüssel gilt. Zugelassen sind nur Modelle, die <strong class="font-medium text-text">Open-Weight</strong> sind oder <strong class="font-medium text-text">in der EU betrieben</strong> werden – Ausnahmen mit Verarbeitung in den USA: Claude direkt bei Anthropic sowie Bild und Video über Venice. Die Anfragen laufen mit den Schlüsseln deiner Organisation, die Kosten über euer Konto beim jeweiligen Anbieter. Schlüssel werden verschlüsselt gespeichert und nie wieder vollständig angezeigt.</p>
+    <?php if ($eigeneOrg): ?><p class="text-sm text-leise">Nur für eure Organisation bietet Venice zusätzlich Chat-Modelle und weitere Videomodelle.</p><?php endif; ?>
+    <?php if ($altClaude): ?>
       <div class="hinweis hinweis-fehler" role="alert">Der bisher hinterlegte direkte Claude-Zugang wird nicht übernommen. Bitte den Schlüssel unten unter „Claude direkt bei Anthropic“ neu eintragen.</div>
-    <?php elseif ($altClaude): ?>
-      <div class="hinweis hinweis-fehler" role="alert">Der bisher hinterlegte direkte Claude-Zugang (Anthropic-API, Verarbeitung in den USA) wird nicht mehr unterstützt. Claude ist weiter möglich – über Amazon Bedrock in einer EU-Region. Bitte einen der folgenden Anbieter einrichten.</div>
     <?php endif; ?>
 
     <?php foreach (KiAnbieter::fuerOrg($org) as $kennung => [$name, $url, $hinweis]):
@@ -188,9 +205,9 @@ $eigeneOrg = AgentBausteine::eigeneOrg($org);
         $mitSchluessel = $z !== null && $z['schluessel'] !== null;
         $abgelehnt = $mitSchluessel && $z['abgelehnt'];
         $gespeichert = $z['modelle'] ?? [];
-        $angekreuzt = $z !== null ? $gespeichert : KiModelle::vorgaben($kennung);
+        $angekreuzt = $z !== null ? $gespeichert : KiModelle::vorgaben($kennung, $org);
         $katalog = in_array($kennung, ['bedrock', 'anthropic', 'venice'], true); // feste Modellliste
-        $kandidaten = array_values(array_unique([...KiModelle::vorgaben($kennung), ...$gespeichert, ...($katalog ? [] : (array)($geladen[$kennung] ?? []))]));
+        $kandidaten = array_values(array_unique([...KiModelle::vorgaben($kennung, $org), ...$gespeichert, ...($katalog ? [] : (array)($geladen[$kennung] ?? []))]));
         $offen = $z !== null || isset($geladen[$kennung]);
         ?>
       <details id="anbieter-<?= e($kennung) ?>" class="group scroll-mt-24 rounded-xl border border-linie bg-flaeche" <?= $offen ? 'open' : '' ?>>
@@ -256,22 +273,21 @@ $eigeneOrg = AgentBausteine::eigeneOrg($org);
     <?php endforeach; ?>
   </div>
 </section>
-<?php $aktiv = AgentBausteine::aktiv($org);
-$bausteine = array_values(array_intersect($aktiv, AgentBausteine::PERSOENLICH));
-$besitzer = $bausteine !== [] ? AgentBausteine::besitzer($org) : null;
+<?php $besitzer = AgentBausteine::besitzer($org);
+$mitMail = AgentBausteine::eingeschaltet($org, 'mail');
+$mitSuche = AgentBausteine::eingeschaltet($org, 'websuche');
 $meine = $besitzer === $ich['benutzer_id'];
 $persoenlich = $meine ? AgentBausteine::zugaenge($org) : []; ?>
-<?php if ($bausteine !== [] && $besitzer !== null && !$meine): ?>
+<?php if ($besitzer !== null && !$meine): ?>
 <section class="karte mt-6 max-w-3xl scroll-mt-24" id="postfaecher">
   <div class="karte-kopf"><h2 class="karte-titel">Persönliche Zugänge</h2></div>
   <form method="post" class="karte-inhalt space-y-3"><?= csrfFeld() ?>
-    <p class="text-sm text-text">Die persönlichen Zugänge (<?= e(implode(', ', array_map(fn($b) => AgentBausteine::LISTE[$b][0], $bausteine))) ?>) gehören <strong class="font-medium"><?= e((string)((new Benutzer(db(), $ich['org_id']))->nachId($besitzer)['name'] ?? 'einem anderen Benutzer')) ?></strong>. Nur diese Person kann sie nutzen und sehen.</p>
+    <p class="text-sm text-text">Die persönlichen Zugänge (<?= e(implode(', ', array_map(fn($b) => AgentBausteine::LISTE[$b][0], AgentBausteine::PERSOENLICH))) ?>) gehören <strong class="font-medium"><?= e((string)((new Benutzer(db(), $ich['org_id']))->nachId($besitzer)['name'] ?? 'einem anderen Benutzer')) ?></strong>. Nur diese Person kann sie nutzen und sehen.</p>
     <div class="flex justify-end"><button name="persoenlich" value="uebernehmen" class="btn btn-gefahr" data-bestaetigen="Zugänge übernehmen? Alle gespeicherten persönlichen Zugänge werden dabei gelöscht.">Übernehmen (Angaben werden gelöscht)</button></div>
   </form>
 </section>
 <?php else: ?>
-<?php if (in_array('mail', $bausteine, true)):
-    $firma = MarketingMail::postfach($org);
+<?php $firma = MarketingMail::postfach($org);
     $hatImap = isset($persoenlich['imap_host']); ?>
 <section class="karte mt-6 max-w-3xl scroll-mt-24" id="postfaecher">
   <div class="karte-kopf"><h2 class="karte-titel">Postfach der Organisation <span class="font-normal text-leise">(im KI-Assistenten)</span></h2><?= $hatImap ? '<span class="badge badge-plus">eingerichtet</span>' : '' ?></div>
@@ -291,9 +307,7 @@ $persoenlich = $meine ? AgentBausteine::zugaenge($org) : []; ?>
       </div>
     </form>
 </section>
-<?php endif; ?>
-<?php if (in_array('elevenlabs', $bausteine, true)):
-    $hatStimme = isset($persoenlich['elevenlabs']); ?>
+<?php $hatStimme = isset($persoenlich['elevenlabs']); ?>
 <section class="karte mt-6 max-w-3xl scroll-mt-24" id="elevenlabs">
   <div class="karte-kopf"><h2 class="karte-titel">ElevenLabs-Stimmen <span class="font-normal text-leise">(persönlich)</span></h2><?= $hatStimme ? '<span class="badge badge-plus">eingerichtet</span>' : '' ?></div>
   <form method="post" class="karte-inhalt space-y-4"><?= csrfFeld() ?>
@@ -313,22 +327,19 @@ $persoenlich = $meine ? AgentBausteine::zugaenge($org) : []; ?>
   </form>
 </section>
 <?php endif; ?>
-<?php endif; ?>
-<?php if (array_intersect(['mail', 'google'], $bausteine) !== []): ?>
 <p class="mt-6 max-w-3xl text-sm text-leise">Gmail und die Google-Apps verbindest du unter <a class="text-akzent-lesbar underline" href="<?= e(url('kommunikation/konnektoren.php')) ?>">Kommunikation → Konnektoren</a>.</p>
-<?php endif; ?>
 <section class="karte mt-6 max-w-3xl">
   <div class="karte-kopf"><h2 class="karte-titel">Was der KI-Assistent darf</h2></div>
   <ul class="karte-inhalt list-disc space-y-1.5 pl-9 text-sm">
     <li>Lokal (Standard): Stichwortsuche und Übersichten ohne KI-Modell – liest nur, ändert nichts.</li>
     <li>Lesen: Kontakte, CRM, Rechnungen, Projekte und Kennzahlen der FIBU – nur die Daten eurer Organisation.</li>
-    <li>Mit KI-Modell zusätzlich, nur nach Freigabe im Browser: Aufgaben in Projekten anlegen, Notizen an Kontakte hängen.</li>
-    <?php if (in_array('mail', $bausteine, true)): ?><li>Postfächer (nur für den Besitzer der Zugänge): Mails suchen und lesen, Anhänge zum Herunterladen anzeigen; senden (auch mit Anhängen) und in den Papierkorb legen nur nach Freigabe.</li><?php endif; ?>
-    <?php if (in_array('google', $bausteine, true)): ?><li>Google (nur für den Besitzer der Zugänge): Kalender, Meet, Drive und weitere Apps lesen – nur die unter Kommunikation → Konnektoren freigegebenen; ändern nur nach Freigabe.</li><?php endif; ?>
-    <?php if (in_array('elevenlabs', $bausteine, true)): ?><li>ElevenLabs (nur für den Besitzer der Zugänge): Antworten mit ElevenLabs-Stimmen vorlesen; der Text geht dafür an ElevenLabs.</li><?php endif; ?>
-    <?php if (in_array('websuche', $aktiv, true)): ?><li>Websuche (für alle Benutzer, mit KI-Modell): im Internet suchen und öffentliche Webseiten lesen; Adressen, die weder aus der Suche noch aus der Frage stammen, nur nach Freigabe.</li><?php endif; ?>
-    <li>Keine Buchungen, keine Rechnungen, keine Änderungen an Stammdaten<?= in_array('mail', $bausteine, true) ? '' : ', kein Mailversand' ?><?= in_array('websuche', $aktiv, true) ? '' : ', keine Websuche' ?>.</li>
-    <li>KI-Modelle nur von Anbietern mit Open-Weight-Modellen oder Betrieb in der EU<?= $eigeneOrg ? ' – Ausnahme für eure Organisation: Claude direkt bei Anthropic (USA) und Venice (nur Chat und Websuche, ohne eure Daten)' : '' ?>. Jeder Benutzer wählt sein Modell im Chat und hat seinen eigenen Gesprächsverlauf.</li>
+    <li>Mit KI-Modell zusätzlich, nur nach Freigabe im Browser: Aufgaben in Projekten anlegen, Notizen an Kontakte hängen, Aufgaben auf die eigene To-Do-Liste setzen.</li>
+    <li>Postfächer (Gmail und Postfach der Organisation nur für den Besitzer der Zugänge<?= $mitMail ? ', das eigene Firmenpostfach für jeden Benutzer' : '' ?>): Mails suchen und lesen, Anhänge zum Herunterladen anzeigen; senden (auch mit Anhängen) und in den Papierkorb legen nur nach Freigabe.</li>
+    <li>Google (nur für den Besitzer der Zugänge): Kalender, Meet, Drive und weitere Apps lesen – nur die unter Kommunikation → Konnektoren freigegebenen; ändern nur nach Freigabe.</li>
+    <li>ElevenLabs (nur für den Besitzer der Zugänge): Antworten mit ElevenLabs-Stimmen vorlesen; der Text geht dafür an ElevenLabs.</li>
+    <?php if ($mitSuche): ?><li>Websuche (für alle Benutzer, mit KI-Modell): im Internet suchen und öffentliche Webseiten lesen; Adressen, die weder aus der Suche noch aus der Frage stammen, nur nach Freigabe.</li><?php endif; ?>
+    <li>Keine Buchungen, keine Rechnungen, keine Änderungen an Stammdaten<?= $mitSuche ? '' : ', keine Websuche' ?>.</li>
+    <li>KI-Modelle nur von Anbietern mit Open-Weight-Modellen oder Betrieb in der EU – Ausnahme: Claude direkt bei Anthropic (USA) und Venice (USA; <?= $eigeneOrg ? 'Chat, Websuche, Bild und Video' : 'Bild und Video' ?>, ohne eure Daten). Jeder Benutzer wählt sein Modell im Chat und hat seinen eigenen Gesprächsverlauf.</li>
   </ul>
 </section>
 <?php require __DIR__ . '/../includes/fuss.php';

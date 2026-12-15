@@ -3,8 +3,9 @@ declare(strict_types=1);
 
 /**
  * Zugelassene KI-Anbieter für den KI-Assistenten. Regel: Das Modell ist Open-Weight oder wird in der EU betrieben.
- * Ausnahme nur für die Organisation des Betreibers (KBS_EIGENE_ORG): Claude direkt bei Anthropic und Venice (EIGENE).
- * Venice sieht nie Daten der Organisation: nur Chat und Websuche (nurChat).
+ * Ausnahme für alle Organisationen: Claude direkt bei Anthropic (USA, eigener Schlüssel der Organisation).
+ * Venice (USA) gibt es für alle mit den Medienmodellen GPT Image und Kling; Chat und weitere Videomodelle von Venice
+ * nur für die Organisation des Betreibers (KBS_EIGENE_ORG, EIGENE). Venice sieht nie Daten der Organisation (nurChat).
  * Fast alle sprechen die OpenAI-kompatible Chat-Completions-Schnittstelle mit Werkzeugaufrufen (KiClient);
  * Claude über Amazon Bedrock in einer EU-Region läuft über die Messages-API von Anthropic (BedrockClaude).
  * OpenRouter ist nur mit Open-Weight-Modellen zugelassen (Modellliste und Speichern filtern danach) und leitet jede Anfrage
@@ -32,17 +33,20 @@ final class KiAnbieter
         'bedrock' => ['Claude über Amazon Bedrock (EU-Region)', '',
             'Claude-Modelle von Anthropic, betrieben von AWS in Irland oder Stockholm – die Anfragen bleiben in der gewählten Region. Als Schlüssel dient ein Amazon-Bedrock-API-Schlüssel; den Modellzugriff in der AWS-Konsole freischalten.',
             'anthropic.claude-opus-5-5'],
+        'anthropic' => ['Claude direkt bei Anthropic (USA)', '',
+            'Claude über die API von Anthropic mit eurem eigenen Schlüssel; die Daten werden in den USA verarbeitet, also nicht in der EU. Mit dem Baustein „Websuche“ sucht Claude mit der Websuche von Anthropic. Vertrag und Auftragsverarbeitung schließt ihr mit Anthropic – für personenbezogene Daten bitte vorher prüfen, ob das für euch passt.',
+            'claude-opus-5-5'],
+        'venice' => ['Venice.ai', 'https://api.venice.ai/api/v1',
+            'Bilder mit GPT Image 2.6 und Videos mit Kling 4.0 Flash, mit eurem eigenen Venice-Schlüssel. Venice bekommt nur die Beschreibung und beim Video das Startbild – keine Daten der Organisation. Venice ist ein Anbieter aus den USA; für Bilder mit erkennbaren Personen bitte vorher prüfen, ob das für euch passt. Für „Mit KI-Modell“ braucht ihr zusätzlich einen Anbieter für den Chat.',
+            'gpt-image-2-6-flare'],
         'eigen' => ['Eigener Server (Ollama, vLLM o. Ä.)', '',
             'Für selbst betriebene Open-Weight-Modelle mit OpenAI-kompatibler Schnittstelle. Adresse mit https:// und /v1, öffentlich erreichbar (keine internen Adressen).', ''],
     ];
 
-    /** Zusätzliche Anbieter nur für die Organisation des Betreibers (AgentBausteine::eigeneOrg), Aufbau wie LISTE. */
+    /** Für die Organisation des Betreibers (AgentBausteine::eigeneOrg) erweiterte Fassung eines Anbieters, Aufbau wie LISTE. */
     public const EIGENE = [
-        'anthropic' => ['Claude direkt bei Anthropic (USA)', '',
-            'Claude über die API von Anthropic, Verarbeitung in den USA; mit dem Baustein „Websuche“ sucht Claude mit der Websuche von Anthropic. Nur für eure Organisation.',
-            'claude-opus-5-5'],
         'venice' => ['Venice.ai – Chat, Websuche, Bild und Video', 'https://api.venice.ai/api/v1',
-            'Wenig gefilterte Chat-Modelle sowie Bild- und Videoerzeugung über Venice. Venice bekommt nie Daten der Organisation, Mails oder Google und ist nie Standardmodell; für Bild und Video gehen nur die Beschreibung und das Startbild dorthin. Nur für eure Organisation.',
+            'Wenig gefilterte Chat-Modelle sowie Bild- und Videoerzeugung über Venice. Venice bekommt nie Daten der Organisation, Mails oder Google und ist nie Standardmodell; für Bild und Video gehen nur die Beschreibung und das Startbild dorthin. Chat-Modelle sowie Seedance und HappyWan gibt es nur für eure Organisation.',
             'glm-5-3-flash-uncensored'],
     ];
 
@@ -53,17 +57,29 @@ final class KiAnbieter
         self::BILD_MODELL => 'GPT Image 2.6 Flare – Bild (kostet Venice-Guthaben)',
         self::VIDEO_MODELL => 'Seedance 2.5 Flash – Video aus Startbild (kostet Venice-Guthaben)',
         self::HAPPYWAN_MODELL => 'HappyWan – Video aus Startbild (kostet Venice-Guthaben)',
+        self::KLING_MODELL => 'Kling 4.0 Flash – Video aus Startbild (kostet Venice-Guthaben)',
     ];
+
+    /** Venice-Modelle, die jede Organisation wählen kann; die übrigen nur die des Betreibers. */
+    private const VENICE_FUER_ALLE = [self::BILD_MODELL, self::KLING_MODELL];
+
+    /** Die für diese Organisation zugelassenen Venice-Modelle (Modell-ID => Bezeichnung). */
+    public static function veniceModelle(array $org): array
+    {
+        return AgentBausteine::eigeneOrg($org) ? self::VENICE_MODELLE : array_intersect_key(self::VENICE_MODELLE, array_flip(self::VENICE_FUER_ALLE));
+    }
 
     public const BILD_MODELL = 'gpt-image-2-6-flare';
     /** Standard-Videomodell; gilt auch für Aufträge aus der Zeit vor der Modellwahl. */
     public const VIDEO_MODELL = 'seedance-2-5-flash-image-to-video-basic';
     public const HAPPYWAN_MODELL = 'happywan-image-to-video';
+    public const KLING_MODELL = 'kling-v4-flash-image-to-video';
 
     /** Videomodelle (Bild zu Video) bei Venice: Modell-ID => Kurzname für Freigabe und Meldungen. */
     public const VIDEO_MODELLE = [
         self::VIDEO_MODELL => 'Seedance',
         self::HAPPYWAN_MODELL => 'HappyWan',
+        self::KLING_MODELL => 'Kling',
     ];
 
     /** 'bild' oder 'video' bei den Medienmodellen von Venice (Modellname ohne Anbieter), sonst null. */
@@ -71,7 +87,7 @@ final class KiAnbieter
     {
         return match ($modell) {
             self::BILD_MODELL => 'bild',
-            self::VIDEO_MODELL, self::HAPPYWAN_MODELL => 'video',
+            self::VIDEO_MODELL, self::HAPPYWAN_MODELL, self::KLING_MODELL => 'video',
             default => null,
         };
     }
@@ -104,7 +120,7 @@ final class KiAnbieter
     /** Die für diese Organisation zugelassenen Anbieter. */
     public static function fuerOrg(array $org): array
     {
-        return AgentBausteine::eigeneOrg($org) ? self::LISTE + self::EIGENE : self::LISTE;
+        return AgentBausteine::eigeneOrg($org) ? array_replace(self::LISTE, self::EIGENE) : self::LISTE;
     }
 
     /**

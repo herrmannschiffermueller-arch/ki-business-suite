@@ -64,6 +64,7 @@ $aehnlich = $gelesen ? $lieferanten->aehnliche((string)$w['firmenname'], (string
 
 $titel = $alt === null ? 'Neuer Lieferant' : $alt['firmenname'] . ' bearbeiten';
 $app = 'lieferanten';
+$zusatzSkripte = ['js/spracheingabe.js'];
 require __DIR__ . '/../includes/kopf.php';
 $feld = fn(string $name, string $label, string $typ = 'text', string $extra = ''): string =>
     '<div><label class="label" for="f-' . $name . '">' . e($label) . '</label><input class="input" id="f-' . $name . '" name="' . $name . '" type="' . $typ . '" value="' . e((string)($w[$name] ?? '')) . '" maxlength="' . (Kontakte::FELDER[$name] ?? 255) . '" ' . $extra . '></div>';
@@ -92,18 +93,18 @@ $feld = fn(string $name, string $label, string $typ = 'text', string $extra = ''
 <form method="post" class="karte max-w-3xl">
   <?= csrfFeld() ?><input type="hidden" name="datei" value="<?= (int)$dateiId ?>">
   <div class="karte-inhalt grid gap-4 sm:grid-cols-6">
-    <div class="sm:col-span-4"><?= $feld('firmenname', 'Firmenname *', 'text', 'required autofocus') ?></div>
+    <div class="sm:col-span-4"><?= $feld('firmenname', 'Firmenname *', 'text', 'required autofocus data-sprache="text"') ?></div>
     <div class="sm:col-span-2"><label class="label" for="f-liefnr">Lieferantennummer</label><input class="input" id="f-liefnr" type="text"<?= $alt === null ? ' placeholder="wird automatisch vergeben" disabled' : ' name="lieferantennummer" maxlength="20" required value="' . e((string)$w['lieferantennummer']) . '"' ?>></div>
     <div class="sm:col-span-2"><?= $feld('email', 'E-Mail', 'email') ?></div>
     <div class="sm:col-span-2"><?= $feld('telefon', 'Telefon', 'tel') ?></div>
     <div class="sm:col-span-2"><?= $feld('fax', 'Faxnummer', 'tel') ?></div>
-    <div class="sm:col-span-6"><?= $feld('strasse', 'Straße und Hausnummer') ?></div>
+    <div class="sm:col-span-6"><?= $feld('strasse', 'Straße und Hausnummer', 'text', 'data-sprache="text"') ?></div>
     <div class="sm:col-span-2"><?= $feld('plz', 'PLZ') ?></div>
-    <div class="sm:col-span-4"><?= $feld('ort', 'Ort') ?></div>
+    <div class="sm:col-span-4"><?= $feld('ort', 'Ort', 'text', 'data-sprache="text"') ?></div>
     <div class="sm:col-span-3"><div><label class="label" for="f-land">Land</label><?= Laender::auswahl((string)$w['land']) ?></div></div>
     <div class="sm:col-span-3"><?= $feld('ust_id', 'USt-IdNr.') ?></div>
     <div class="sm:col-span-6"><?= $feld('website', 'Website', 'text', 'inputmode="url"') ?></div>
-    <div class="sm:col-span-6"><label class="label" for="f-notiz">Notiz</label><textarea class="input" id="f-notiz" name="notiz" rows="3" maxlength="5000"><?= e((string)$w['notiz']) ?></textarea></div>
+    <div class="sm:col-span-6"><label class="label" for="f-notiz">Notiz</label><textarea class="input" id="f-notiz" name="notiz" rows="3" maxlength="5000" data-sprache="text"><?= e((string)$w['notiz']) ?></textarea></div>
   </div>
   <div class="flex justify-end gap-3 border-t border-linie px-5 py-4">
     <a class="btn btn-rand" href="<?= e($alt === null ? url('lieferanten/index.php') : url('lieferanten/ansehen.php', ['id' => $id])) ?>">Abbrechen</a>

@@ -75,7 +75,7 @@ $anhaengeFrei = $mailFrei && !$lokal;
 AgentUpload::aufraeumen(db());
 // Bild und Video (Venice): Anzeige im Verlauf, Startbild nur mit eingerichtetem Videomodell
 $ablage = new AgentMedien(db(), $ich['org'], $ich['benutzer_id'], new VeniceMedien(''));
-$medienFrei = AgentBausteine::eigeneOrg($ich['org']);
+$medienFrei = isset(KiModelle::zugaenge($ich['org_id'], db())['venice']);
 $videoFrei = $medienFrei && !$lokal && KiAnbieter::videoErlaubt($ich['org_id']);
 AgentMedien::aufraeumen(db());
 $startbild = $videoFrei ? $ablage->startbild() : null;
