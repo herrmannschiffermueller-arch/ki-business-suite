@@ -1,5 +1,5 @@
 <?php
-// Wissensdatenbank: Text aus Anhängen auslesen (TXT, CSV, DOCX, XLSX, PDF), Grenzen, nie ein Fehler
+// Wissensdatenbank: Text aus Anhängen auslesen (TXT, MD, CSV, DOCX, ODT, XLSX, PDF), Grenzen, nie ein Fehler
 $d = __DIR__ . '/dateien/wissen/';
 $lies = fn(string $n) => (string)file_get_contents($d . $n);
 $text = fn(string $n, string $mime) => WissenText::auslesen($lies($n), $mime, $n);
@@ -17,6 +17,17 @@ pruefe(str_contains($pdf, 'Brandschutzordnung für alle Mitarbeiter') && str_con
 $cid = (string)$text('probe-cid.pdf', 'application/pdf');
 pruefe(str_contains($cid, 'Wissen') && str_contains($cid, 'abcd') && str_contains($cid, 'üe'), 'PDF mit ToUnicode-Zuordnung und Objektstrom gelesen: ' . json_encode($cid, JSON_UNESCAPED_UNICODE));
 
+// Markdown, ODT, Seitenmarken
+$md = (string)$text('probe.md', 'text/markdown');
+pruefe(str_contains($md, 'Reisekostenrichtlinie') && str_contains($md, '14 Tagen'), 'MD gelesen');
+pruefe(str_contains((string)WissenText::auslesen($lies('probe.md'), 'application/octet-stream', 'x.md'), 'Reisekosten'), 'MD auch nur an der Endung erkannt');
+$odt = (string)$text('probe.odt', 'application/vnd.oasis.opendocument.text');
+pruefe(str_contains($odt, 'Dienstreiseantrag') && str_contains($odt, 'Abteilungsleitung & die') && str_contains($odt, 'Buchhaltung') && !str_contains($odt, '<text:') && str_contains($odt, "\n"), 'ODT: Absätze, Entitäten, Leerzeichen, keine Tags');
+pruefe(WissenText::auslesen('PK garbage', 'application/vnd.oasis.opendocument.text', 'x.odt') === null, 'Kaputtes ODT: null');
+$ohneMarken = (string)WissenText::auslesen($lies('probe-seiten.pdf'), 'application/pdf', 'probe-seiten.pdf');
+$mitMarken = (string)WissenText::auslesen($lies('probe-seiten.pdf'), 'application/pdf', 'probe-seiten.pdf', true);
+pruefe(!str_contains($ohneMarken, "\f") && str_contains($ohneMarken, 'Zweite Seite') && substr_count($mitMarken, "\f") === 2, 'PDF: Seitenmarken nur auf Wunsch, drei Seiten ergeben zwei Seitenvorschübe');
+pruefe(explode("\f", $mitMarken)[1] !== '' && str_contains(explode("\f", $mitMarken)[1], 'Kündigungsfrist'), 'PDF: zweite Seite enthält ihren Text');
 pruefe($text('kaputt.pdf', 'application/pdf') === null, 'Kaputtes PDF: null');
 pruefe($text('leer.txt', 'text/plain') === null, 'Leere Datei: null');
 pruefe($text('scan.png', 'image/png') === null, 'Scan (Bild): null');

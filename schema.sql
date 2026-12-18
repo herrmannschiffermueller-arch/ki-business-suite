@@ -146,6 +146,7 @@ CREATE TABLE IF NOT EXISTS kbs_kontakte (
   `position` TEXT NOT NULL,
   kontakt_rolle VARCHAR(20) NOT NULL DEFAULT '',
   `email` TEXT NOT NULL,
+  `rechnungsmail` TEXT NULL,                  -- nur bei Rolle Rechnungskontakt: dorthin gehen Rechnungen
   `telefon` TEXT NOT NULL,
   `mobil` TEXT NOT NULL,
   `fax` TEXT NULL,
@@ -260,6 +261,7 @@ CREATE TABLE IF NOT EXISTS kbs_projekte (
   kontakt_id INT UNSIGNED NULL DEFAULT NULL,
   bereich_id INT UNSIGNED NULL DEFAULT NULL,
   leitung_id INT UNSIGNED NULL DEFAULT NULL,
+  leitung_mitarbeiter_id INT UNSIGNED NULL DEFAULT NULL,  -- Projektleitung aus dem Personal ohne Benutzerkonto
   projektart ENUM('kunde','intern','gefoerdert') NOT NULL DEFAULT 'kunde',
   `foerdergeber` TEXT NULL,
   status ENUM('geplant','aktiv','pausiert','abgeschlossen') NOT NULL DEFAULT 'geplant',
@@ -1498,7 +1500,7 @@ CREATE TABLE IF NOT EXISTS kbs_loeschprotokoll (
   organisation_id INT UNSIGNED NOT NULL,
   kennung VARCHAR(40) NOT NULL,
   org_name TEXT NOT NULL,
-  art ENUM('testkonto','altbestand') NOT NULL,
+  art ENUM('testkonto','altbestand','manuell') NOT NULL,
   test_bis DATETIME NULL DEFAULT NULL,
   geloescht_am DATETIME NOT NULL,
   geloescht_durch VARCHAR(60) NOT NULL,
@@ -1511,7 +1513,8 @@ CREATE TABLE IF NOT EXISTS kbs_wissen_kategorien (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   org_id INT UNSIGNED NOT NULL,
   `name` TEXT NOT NULL,
-  sichtbarkeit ENUM('alle','admin') NOT NULL DEFAULT 'alle',
+  sichtbarkeit ENUM('alle','admin','app') NOT NULL DEFAULT 'alle',
+  sichtbar_app VARCHAR(30) NULL DEFAULT NULL,   -- bei „app“: Schlüssel der App, deren Nutzer die Kategorie sehen (Apps::SCHALTBAR)
   sortierung INT NOT NULL DEFAULT 0,
   angelegt_am DATETIME NOT NULL,
   PRIMARY KEY (id),
@@ -1600,8 +1603,58 @@ CREATE TABLE IF NOT EXISTS kbs_wissen_index (
 CREATE TABLE IF NOT EXISTS kbs_wissen_einstellungen (
   org_id INT UNSIGNED NOT NULL,
   ki_erkennung ENUM('aus','manuell','automatisch') NOT NULL DEFAULT 'aus',
+  ki_antwort TINYINT(1) NOT NULL DEFAULT 0,       -- 1 = Antworten der Dokumentensuche formuliert das KI-Modell (Textstellen gehen dorthin)
   PRIMARY KEY (org_id),
   CONSTRAINT fk_kbs_wissen_einst_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Dokumentensuche: hochgeladene Dokumente (Datei liegt im Archiv), ihre Abschnitte (Text verschlüsselt) und der Abschnittsindex
+CREATE TABLE IF NOT EXISTS kbs_wissen_dokumente (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  kategorie_id INT UNSIGNED NOT NULL,
+  archiv_id INT UNSIGNED NOT NULL,
+  eigene_datei TINYINT(1) NOT NULL DEFAULT 1,   -- 1 = Datei wurde für die Dokumentensuche abgelegt, 0 = Verweis auf einen Archiveintrag
+  status ENUM('wartet','wird_gelesen','fertig','fehler') NOT NULL DEFAULT 'wartet',
+  `meldung` TEXT NULL,
+  seiten INT UNSIGNED NOT NULL DEFAULT 0,
+  abschnitte INT UNSIGNED NOT NULL DEFAULT 0,
+  bytes BIGINT UNSIGNED NOT NULL DEFAULT 0,     -- Abschnittstext plus Index, zählt für das Limit der Organisation
+  angelegt_am DATETIME NOT NULL,
+  angelegt_von INT UNSIGNED NULL DEFAULT NULL,
+  gelesen_am DATETIME NULL DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_kbs_wissen_dok_archiv (org_id, archiv_id),
+  KEY idx_kbs_wissen_dok_status (org_id, status),
+  KEY idx_kbs_wissen_dok_kategorie (org_id, kategorie_id),
+  CONSTRAINT fk_kbs_wissen_dok_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kbs_wissen_abschnitte (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  quelle ENUM('dokument','artikel') NOT NULL DEFAULT 'dokument',
+  dokument_id INT UNSIGNED NULL DEFAULT NULL,
+  fassung_id INT UNSIGNED NULL DEFAULT NULL,    -- bei Artikeln: die veröffentlichte Fassung
+  nummer INT UNSIGNED NOT NULL,                 -- Reihenfolge innerhalb von Dokument oder Fassung
+  seite INT UNSIGNED NULL DEFAULT NULL,
+  `text` MEDIUMTEXT NOT NULL,                   -- verschlüsselt (Tresor)
+  PRIMARY KEY (id),
+  KEY idx_kbs_wissen_abs_dok (dokument_id, nummer),
+  KEY idx_kbs_wissen_abs_fassung (fassung_id, nummer),
+  KEY idx_kbs_wissen_abs_org (org_id),
+  CONSTRAINT fk_kbs_wissen_abs_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- wie kbs_wissen_index: gehashte Wörter (HMAC mit dem Schlüssel der Organisation, 12 Byte), kein Klartext
+CREATE TABLE IF NOT EXISTS kbs_wissen_abschnitt_index (
+  org_id INT UNSIGNED NOT NULL,
+  abschnitt_id INT UNSIGNED NOT NULL,
+  token BINARY(12) NOT NULL,
+  gewicht TINYINT UNSIGNED NOT NULL,
+  KEY idx_kbs_wissen_absix_token (org_id, token),
+  KEY idx_kbs_wissen_absix_abschnitt (abschnitt_id),
+  CONSTRAINT fk_kbs_wissen_absix_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Protokoll der Wissensdatenbank (bleibt nach dem Löschen eines Artikels, nur mit Artikelnummer)
@@ -1820,4 +1873,55 @@ CREATE TABLE IF NOT EXISTS kbs_todo_einstellungen (
   PRIMARY KEY (org_id, benutzer_id),
   CONSTRAINT fk_kbs_todo_einst_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
   CONSTRAINT fk_kbs_todo_einst_benutzer FOREIGN KEY (benutzer_id) REFERENCES kbs_benutzer (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------- FIBU: Anlagenverzeichnis und Abschreibungen (Doppik, lib/Anlagen.php) ----------
+-- Bezeichnung und Beträge verschlüsselt (Tresor). Je Anlage, Jahr und Art höchstens ein Eintrag (UNIQUE) – keine Doppelbuchung.
+CREATE TABLE IF NOT EXISTS kbs_dp_anlagen (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  nummer VARCHAR(20) NOT NULL,
+  `bezeichnung` TEXT NOT NULL,
+  `betrag` TEXT NOT NULL,                      -- Anschaffungskosten
+  datum DATE NOT NULL,                         -- Anschaffung
+  methode ENUM('linear','degressiv','gwg','sammel') NOT NULL,
+  nd TINYINT UNSIGNED NOT NULL,                -- Nutzungsdauer in Jahren
+  anlage_konto VARCHAR(5) NOT NULL,
+  afa_konto VARCHAR(5) NOT NULL,
+  abgang_am DATE NULL DEFAULT NULL,
+  erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_kbs_dp_anlagen_nummer (org_id, nummer),
+  CONSTRAINT fk_kbs_dp_anlagen_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kbs_dp_anlagen_buchungen (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  anlage_id INT UNSIGNED NOT NULL,
+  jahr SMALLINT UNSIGNED NOT NULL,
+  art ENUM('afa','abgang','erloes') NOT NULL,
+  buchung_id INT UNSIGNED NOT NULL,
+  `betrag` TEXT NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_kbs_dp_anlagen_b (anlage_id, jahr, art),
+  KEY idx_kbs_dp_anlagen_b_buchung (buchung_id),
+  CONSTRAINT fk_kbs_dp_anlagen_b_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_dp_anlagen_b_anlage FOREIGN KEY (anlage_id) REFERENCES kbs_dp_anlagen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_dp_anlagen_b_buchung FOREIGN KEY (buchung_id) REFERENCES kbs_dp_buchungen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Übersicht „Meine Woche“: je Benutzer der gewählte Kalender; Adresse und Zwischenspeicher verschlüsselt.
+CREATE TABLE IF NOT EXISTS kbs_kalender (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  benutzer_id INT UNSIGNED NOT NULL,
+  quelle ENUM('ical','google','outlook') NOT NULL DEFAULT 'ical',
+  `adresse` TEXT NULL,
+  `zwischenspeicher` MEDIUMTEXT NULL,
+  stand DATETIME NULL DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_kbs_kalender_benutzer (org_id, benutzer_id),
+  CONSTRAINT fk_kbs_kalender_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_kalender_benutzer FOREIGN KEY (benutzer_id) REFERENCES kbs_benutzer (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

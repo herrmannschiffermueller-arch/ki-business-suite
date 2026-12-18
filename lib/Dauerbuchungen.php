@@ -11,7 +11,7 @@ declare(strict_types=1);
  *   auch wenn der Cron (bin/dauerbuchungen.php) und das Nachholen beim Öffnen der FIBU gleichzeitig laufen.
  * - Ein Fehler (Konto gelöscht, Geschäftsjahr gesperrt …) stoppt nur diese Vorlage: der Termin bleibt offen, der Grund steht
  *   in letzter_fehler, die Administratoren bekommen eine Mail (nur wenn der Grund neu ist).
- * - Änderungen gelten nur für noch nicht gebuchte Termine; Beenden statt Löschen, gelöscht wird nur ohne gebuchten Termin.
+ * - Änderungen gelten nur für noch nicht gebuchte Termine (der erste Termin ist änderbar, solange nichts gebucht ist); Beenden statt Löschen, gelöscht wird nur ohne gebuchten Termin.
  */
 final class Dauerbuchungen
 {
@@ -76,6 +76,52 @@ final class Dauerbuchungen
             FROM kbs_dauerbuchungen d WHERE d.id = ? AND d.org_id = ?');
         $stmt->execute([$id, $this->orgId]);
         return $stmt->fetch() ?: null;
+    }
+
+    /**
+     * Die Spalte „Buchung“ der Liste als Text, Zeilen mit \n getrennt. Maßgeblich ist der Modus der Vorlage, nicht der
+     * Organisation: nach einem Wechsel zwischen EÜR und doppelter Buchführung gibt es Vorlagen beider Arten.
+     */
+    public function kontierung(array $d): string
+    {
+        if ($d['modus'] === 'euer') {
+            $euer = new Euer($this->pdo, $this->orgId);
+            $kat = $euer->kategorie((int)$d['kategorie_id']);
+            $konto = $euer->konto((int)$d['konto_id']);
+            return ($d['typ'] === 'einnahme' ? 'Einnahme' : 'Ausgabe') . ' · ' . ($kat['name'] ?? '–') . "\n" . ($konto['name'] ?? '–');
+        }
+        $konten = new DpKonten($this->pdo, $this->orgId);
+        $name = function (string $nummer) use ($konten): string {
+            $k = $konten->nachNummer($nummer);
+            return $nummer . ($k ? ' ' . $k['bezeichnung'] : '');
+        };
+        $ust = (string)$d['ust_schluessel'];
+        return 'Soll ' . $name((string)$d['soll_konto']) . "\n" . 'Haben ' . $name((string)$d['haben_konto'])
+            . ($ust !== '' ? ' · ' . (DpBuchungen::UST_BEZEICHNUNG[$ust] ?? $ust) : '');
+    }
+
+    /**
+     * Summen der aktiven Vorlagen für die Zeile unter der Liste, in Cent brutto. Unterschiedliche Intervalle werden auf das Jahr
+     * hochgerechnet, der Monatswert ist ein Zwölftel davon. Einnahmen und Ausgaben (EÜR) getrennt; Vorlagen der doppelten
+     * Buchführung haben keine Richtung und stehen unter „Buchungen“.
+     * @return array<string,array{anzahl:int, monat:int, jahr:int, gebucht:int}> nur die vorkommenden Gruppen
+     */
+    public static function summen(array $liste): array
+    {
+        $summen = ['Einnahmen' => null, 'Ausgaben' => null, 'Buchungen' => null];
+        foreach ($liste as $d) {
+            if ($d['status'] !== 'aktiv') {
+                continue;
+            }
+            $gruppe = $d['modus'] !== 'euer' ? 'Buchungen' : ($d['typ'] === 'einnahme' ? 'Einnahmen' : 'Ausgaben');
+            $s = $summen[$gruppe] ?? ['anzahl' => 0, 'monat' => 0, 'jahr' => 0, 'gebucht' => 0];
+            $s['anzahl']++;
+            $s['jahr'] += (int)Geld::ausDb((string)$d['brutto']) * intdiv(12, self::INTERVALLE[$d['intervall']][1]);
+            $s['monat'] = (int)round($s['jahr'] / 12);
+            $s['gebucht'] += (int)$d['gebucht'];
+            $summen[$gruppe] = $s;
+        }
+        return array_filter($summen);
     }
 
     /** Die gebuchten Termine einer Vorlage, neueste zuerst. */
@@ -215,16 +261,29 @@ final class Dauerbuchungen
         return (int)$this->pdo->lastInsertId();
     }
 
-    /** Ändert die Vorlage; der Start bleibt, der nächste Termin bleibt. Gilt nur für noch nicht gebuchte Termine. */
-    public function aendern(int $id, array $d): void
+    /**
+     * Ändert die Vorlage. Der erste Termin lässt sich nur ändern, solange nichts gebucht ist; sonst bleiben Start und nächster
+     * Termin. Liegt ein neuer Start in der Vergangenheit, gilt $rueckwirkend wie beim Anlegen.
+     */
+    public function aendern(int $id, array $d, bool $rueckwirkend = false, ?string $heute = null): void
     {
+        $heute ??= date('Y-m-d');
         $alt = $this->nachId($id) ?? throw new EingabeFehler('Dauerbuchung nicht gefunden.');
-        $d['start_am'] = $alt['start_am'];
+        if ((int)$alt['gebucht'] > 0 || trim((string)($d['start_am'] ?? '')) === '') {
+            $d['start_am'] = $alt['start_am'];
+        }
         $w = $this->pruefen($d);
-        unset($w['start_am']);
+        $naechster = (string)$alt['naechster_termin'];
+        if ($w['start_am'] === $alt['start_am']) {
+            unset($w['start_am']);
+        } else {
+            $naechster = $w['start_am'] < $heute && !$rueckwirkend ? self::ersterTerminAb($w['start_am'], $w['intervall'], $heute) : $w['start_am'];
+            $w['anker_tag'] = (int)substr($w['start_am'], 8, 2);
+            $w['naechster_termin'] = $naechster;
+        }
         $w['letzter_fehler'] = null;
         // Ein neues Ende vor dem nächsten Termin beendet die Dauerbuchung; ein späteres Ende nimmt eine ausgelaufene wieder auf
-        $w['status'] = $w['ende_am'] !== null && $alt['naechster_termin'] > $w['ende_am'] ? 'beendet' : 'aktiv';
+        $w['status'] = $w['ende_am'] !== null && $naechster > $w['ende_am'] ? 'beendet' : 'aktiv';
         $w = Tresor::werteZu($this->orgId, 'kbs_dauerbuchungen', $w);
         $sets = implode(', ', array_map(fn($s) => "`$s` = ?", array_keys($w)));
         $this->pdo->prepare("UPDATE kbs_dauerbuchungen SET $sets WHERE id = ? AND org_id = ?")->execute([...array_values($w), $id, $this->orgId]);
@@ -335,7 +394,7 @@ final class Dauerbuchungen
     {
         [$modus, $klein] = $this->modus();
         if ($d['modus'] !== $modus) {
-            throw new RuntimeException('Die Dauerbuchung wurde im Modus „' . ($d['modus'] === 'euer' ? 'EÜR' : 'doppelte Buchführung') . '“ angelegt, die FIBU läuft jetzt anders. Bitte beenden und neu anlegen.');
+            throw new RuntimeException('Die Dauerbuchung wurde im Modus „' . ($d['modus'] === 'euer' ? 'EÜR' : 'doppelte Buchführung') . '“ angelegt, die FIBU läuft jetzt anders. Bitte bearbeiten, die Konten neu wählen und speichern.');
         }
         $this->pdo->beginTransaction();
         try {

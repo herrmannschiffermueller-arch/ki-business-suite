@@ -7,7 +7,7 @@ $ich = anmeldungPflicht();
 $proj = new Projekte(db(), $ich['org_id']);
 $kontakte = new Kontakte(db(), $ich['org_id']);
 $bereiche = (new ProjektPlanung(db(), $ich['org_id']))->bereichAuswahl();
-$benutzer = array_column(array_filter((new Benutzer(db(), $ich['org_id']))->liste(), fn($b) => (int)$b['aktiv'] === 1), 'name', 'id');
+$personen = $proj->leitungAuswahl();
 
 $id = (int)($_GET['id'] ?? 0);
 $p = $id > 0 ? $proj->nachId($id) : null;
@@ -23,8 +23,11 @@ $w = $p ? array_merge($p, ['budget' => Geld::format($p['budget_cent']), 'kosten_
         'ampel_gesamt' => 'gruen', 'ampel_termine' => 'gruen', 'ampel_kosten' => 'gruen', 'ampel_qualitaet' => 'gruen', 'bedeutung' => 3, 'risiko' => 3,
         'beschreibung' => ''];
 // Bereits gewählte, inzwischen inaktive Projektleitung weiter anzeigen
-if ($p && $p['leitung_id'] && !isset($benutzer[$p['leitung_id']])) {
-    $benutzer[$p['leitung_id']] = (string)$p['leitung'] . ' (inaktiv)';
+if ($p && $p['leitung_mitarbeiter_id']) {
+    $w['leitung_id'] = 'm:' . $p['leitung_mitarbeiter_id'];
+}
+if ($p && $p['leitung'] && !isset($personen[$w['leitung_id']])) {
+    $personen[$w['leitung_id']] = (string)$p['leitung'] . ' (inaktiv)';
 }
 $fehler = '';
 if (istPost()) {
@@ -57,6 +60,7 @@ $titel = $p ? 'Projekt bearbeiten' : 'Neues Projekt';
 $app = 'projekte';
 $unterNav = ppmUnterNav();
 $unter = $p ? '' : 'liste';
+$zusatzSkripte = ['js/spracheingabe.js'];
 require __DIR__ . '/../includes/kopf.php';
 $feld = fn(string $name) => e((string)($w[$name] ?? ''));
 ?>
@@ -68,15 +72,15 @@ $feld = fn(string $name) => e((string)($w[$name] ?? ''));
     <div class="karte-kopf"><h2 class="karte-titel">Stammdaten</h2></div>
     <div class="karte-inhalt grid gap-4 sm:grid-cols-3">
       <div><label class="label" for="kuerzel">Kürzel</label><input class="input uppercase" id="kuerzel" name="kuerzel" value="<?= $feld('kuerzel') ?>" maxlength="20" pattern="[A-Za-z0-9][A-Za-z0-9.\-]{0,19}" placeholder="<?= e($proj->naechstesKuerzel()) ?>"><p class="hilfe">Leer lassen für die nächste freie Nummer.</p></div>
-      <div class="sm:col-span-2"><label class="label" for="name">Projektname *</label><input class="input" id="name" name="name" value="<?= $feld('name') ?>" maxlength="150" required<?= $p ? '' : ' autofocus' ?>></div>
+      <div class="sm:col-span-2"><label class="label" for="name">Projektname *</label><input class="input" id="name" name="name" data-sprache="text" value="<?= $feld('name') ?>" maxlength="150" required<?= $p ? '' : ' autofocus' ?>></div>
       <div><label class="label" for="projektart">Projektart</label><select class="select" id="projektart" name="projektart"><?= optionen(Projekte::PROJEKTARTEN, (string)$w['projektart']) ?></select></div>
       <div><label class="label" for="kontakt">Kunde</label><select class="select" id="kontakt" name="kontakt_id"><option value="">– kein Kunde –</option><?= optionen($kontakte->auswahl(), $w['kontakt_id']) ?></select></div>
       <div><label class="label" for="foerdergeber">Fördergeber / Auftraggeber</label><input class="input" id="foerdergeber" name="foerdergeber" value="<?= $feld('foerdergeber') ?>" maxlength="120" placeholder="z. B. BMBF, EU, Land"></div>
       <div><label class="label" for="bereich">Geschäftsfeld</label><select class="select" id="bereich" name="bereich_id"><option value="">– keines –</option><?= optionen($bereiche, $w['bereich_id']) ?></select>
         <?php if ($bereiche === []): ?><p class="hilfe"><a class="text-akzent-lesbar underline" href="<?= e(url('projekte/bereiche.php')) ?>">Geschäftsfelder anlegen</a></p><?php endif; ?></div>
-      <div><label class="label" for="leitung">Projektleitung</label><select class="select" id="leitung" name="leitung_id"><option value="">– niemand –</option><?= optionen($benutzer, $w['leitung_id']) ?></select></div>
+      <div><label class="label" for="leitung">Projektleitung</label><select class="select" id="leitung" name="leitung_id"><option value="">– niemand –</option><?= optionen($personen, $w['leitung_id']) ?></select></div>
       <div><label class="label" for="prioritaet">Priorität</label><select class="select" id="prioritaet" name="prioritaet"><?= optionen(Projekte::PROJEKT_PRIORITAETEN, (string)$w['prioritaet']) ?></select></div>
-      <div class="sm:col-span-3"><label class="label" for="beschreibung">Beschreibung</label><textarea class="textarea" id="beschreibung" name="beschreibung" maxlength="10000"><?= $feld('beschreibung') ?></textarea></div>
+      <div class="sm:col-span-3"><label class="label" for="beschreibung">Beschreibung</label><textarea class="textarea" id="beschreibung" name="beschreibung" maxlength="10000" data-sprache="text"><?= $feld('beschreibung') ?></textarea></div>
     </div>
   </fieldset>
 

@@ -14,17 +14,20 @@ final class WissenPdf
     /** @var array<int, ?array{laenge:int, karte:array<string,string>}> */
     private array $cmaps = [];
     private int $entpackt = 0;
+    /** Zwischen den Seiten: Leerzeile, mit $seitenmarken ein Seitenvorschub (\f), an dem sich Seiten zählen lassen. */
+    private string $seitenTrenner = "\n\n";
 
     private function __construct(private float $ende)
     {
     }
 
-    public static function text(string $pdf, float $ende): ?string
+    public static function text(string $pdf, float $ende, bool $seitenmarken = false): ?string
     {
         if (!str_contains(substr($pdf, 0, 1024), '%PDF')) {
             return null;
         }
         $p = new self($ende);
+        $p->seitenTrenner = $seitenmarken ? "\f" : "\n\n";
         $p->lesen($pdf);
         if ($p->objekte === [] || preg_match('#/Encrypt\b#', substr($pdf, -4096)) === 1) {
             return null;
@@ -157,7 +160,7 @@ final class WissenPdf
                 $aus[] = $this->inhalt($inhalt, $schriften);
             }
         }
-        return implode("\n\n", $aus);
+        return implode($this->seitenTrenner, $aus);
     }
 
     /** Erste geschachtelte Wörterbuch-Klammer „<< … >>“ nach $pos. */

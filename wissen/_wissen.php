@@ -6,7 +6,7 @@ $ich = anmeldungPflicht();
 $app = 'wissen';
 $istAdmin = $ich['benutzer']['rolle'] === 'admin';
 $wissen = new Wissen(db(), $ich['org_id'], $ich['benutzer_id']);
-$unterNav = [['Artikel & Suche', 'wissen/index.php', 'suche'], ['Zu prüfen', 'wissen/pruefen.php', 'pruefen']];
+$unterNav = [['Artikel & Suche', 'wissen/index.php', 'suche'], ['Fragen', 'wissen/fragen.php', 'fragen'], ['Dokumente', 'wissen/dokumente.php', 'dokumente'], ['Zu prüfen', 'wissen/pruefen.php', 'pruefen']];
 if ($istAdmin) {
     $unterNav[] = ['Kategorien', 'wissen/kategorien.php', 'kategorien'];
     $unterNav[] = ['Einstellungen', 'wissen/einstellungen.php', 'einstellungen'];

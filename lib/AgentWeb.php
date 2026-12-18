@@ -246,6 +246,29 @@ final class AgentWeb
         throw new EingabeFehler('Die Seite leitet zu oft weiter.');
     }
 
+    /**
+     * Lädt eine Datei von einer öffentlichen Adresse (Kalender-Adresse der Übersicht): dieselben Schutzregeln wie
+     * seite_lesen, jede Weiterleitung wird geprüft. @throws EingabeFehler
+     */
+    public static function datei(string $adresse, int $maxBytes): string
+    {
+        for ($sprung = 0; $sprung <= self::MAX_WEITERLEITUNGEN; $sprung++) {
+            $antwort = self::holen($adresse, $maxBytes);
+            if ($antwort['status'] >= 300 && $antwort['status'] < 400) {
+                $adresse = self::weiter($adresse, $antwort['ziel']);
+                continue;
+            }
+            if ($antwort['status'] !== 200) {
+                throw new EingabeFehler($antwort['status'] === 0 ? 'Die Adresse ist nicht erreichbar.' : "Die Adresse konnte nicht abgerufen werden (HTTP {$antwort['status']}).");
+            }
+            if (strlen($antwort['body']) >= $maxBytes) {
+                throw new EingabeFehler('Die Datei ist zu groß (höchstens ' . intdiv($maxBytes, 1048576) . ' MB).');
+            }
+            return $antwort['body'];
+        }
+        throw new EingabeFehler('Die Adresse leitet zu oft weiter.');
+    }
+
     /** Ziel einer Weiterleitung; geprüft wird es erst beim nächsten Abruf. */
     private static function weiter(string $von, string $ziel): string
     {
@@ -263,13 +286,13 @@ final class AgentWeb
         return $t['scheme'] . '://' . $t['host'] . $pfad;
     }
 
-    private static function holen(string $adresse): array
+    private static function holen(string $adresse, int $maxBytes = self::MAX_BYTES): array
     {
         $ip = self::ziel($adresse);
-        return self::$http !== null ? (self::$http)($adresse, $ip) : self::senden($adresse, $ip);
+        return self::$http !== null ? (self::$http)($adresse, $ip) : self::senden($adresse, $ip, $maxBytes);
     }
 
-    private static function senden(string $adresse, string $ip): array
+    private static function senden(string $adresse, string $ip, int $maxBytes): array
     {
         $t = parse_url($adresse);
         $port = strtolower($t['scheme']) === 'https' ? 443 : 80;
@@ -284,11 +307,11 @@ final class AgentWeb
             CURLOPT_CONNECTTIMEOUT => 8,
             CURLOPT_ENCODING => '',
             CURLOPT_USERAGENT => self::USER_AGENT,
-            CURLOPT_HTTPHEADER => ['accept: text/html,text/plain;q=0.9', 'accept-language: de,en;q=0.7'],
-            // Nach 1 MB abbrechen (Rückgabe kleiner als das Stück beendet die Übertragung)
-            CURLOPT_WRITEFUNCTION => static function ($ch, string $stueck) use (&$body): int {
-                $body .= substr($stueck, 0, self::MAX_BYTES - strlen($body));
-                return strlen($body) < self::MAX_BYTES ? strlen($stueck) : 0;
+            CURLOPT_HTTPHEADER => ['accept: text/html,text/calendar,text/plain;q=0.9,*/*;q=0.5', 'accept-language: de,en;q=0.7'],
+            // Ab der Höchstgröße abbrechen (Rückgabe kleiner als das Stück beendet die Übertragung)
+            CURLOPT_WRITEFUNCTION => static function ($ch, string $stueck) use (&$body, $maxBytes): int {
+                $body .= substr($stueck, 0, $maxBytes - strlen($body));
+                return strlen($body) < $maxBytes ? strlen($stueck) : 0;
             },
         ]);
         $ok = curl_exec($ch);
@@ -296,6 +319,6 @@ final class AgentWeb
         $typ = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
         $ziel = (string)curl_getinfo($ch, CURLINFO_REDIRECT_URL);
         curl_close($ch);
-        return ['status' => $ok === false && strlen($body) < self::MAX_BYTES ? 0 : $status, 'ziel' => $ziel, 'typ' => $typ, 'body' => $body];
+        return ['status' => $ok === false && strlen($body) < $maxBytes ? 0 : $status, 'ziel' => $ziel, 'typ' => $typ, 'body' => $body];
     }
 }

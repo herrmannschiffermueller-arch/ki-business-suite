@@ -16,6 +16,10 @@ const DB_SSL_CA = '';
 // Testdatenbank (wird von tests/run.php jedes Mal neu aufgebaut, nie die echte Datenbank eintragen)
 const TEST_DB_NAME = 'ki_business_suite_test';
 
+// Organisations-ID der eigenen Organisation des Betreibers (steht in der Plattform-Verwaltung bei der Organisation).
+// Nach jedem Neuaufbau der Datenbank neu eintragen. Ohne Eintrag gilt KBS-631218.
+// const KBS_EIGENE_ORG = 'KBS-000000';
+
 // Geheimer Schlüssel (64 Hex-Zeichen) für Captcha-Signaturen und die Verschlüsselung der KI-Schlüssel.
 // Erzeugen: php -r "echo bin2hex(random_bytes(32));"   Nach dem Einsatz nicht mehr ändern!
 const APP_SCHLUESSEL = 'bitte-ersetzen';

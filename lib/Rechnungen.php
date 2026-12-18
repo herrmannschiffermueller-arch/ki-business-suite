@@ -668,21 +668,52 @@ final class Rechnungen
     public const PLATZHALTER_NUMMER = '[Rechnungsnummer]';
 
     /**
-     * Vorschlag für die Rechnungsmail: an (E-Mail des Ansprechpartners der Verkaufschance, sonst des Kontakts),
-     * an_name, betreff, text. Die Rechnungsnummer steht als Platzhalter drin, solange die Rechnung ein Entwurf ist.
+     * Der Kontakt, dessen Rechnungsmail für diese Rechnung gilt, oder null. Die erste ausgefüllte gewinnt: Kontakt der Rechnung,
+     * Ansprechpartner der Verkaufschance, deren Firma, Personen dieser Firma mit Rolle Rechnungskontakt (nach Name).
+     */
+    private function rechnungskontakt(Kontakte $kontakte, ?array $kontakt, ?array $ansprechpartner): ?array
+    {
+        $gilt = static fn(?array $k): bool => $k !== null && ($k['kontakt_rolle'] ?? '') === 'rechnungskontakt' && trim((string)$k['rechnungsmail']) !== '';
+        foreach ([$kontakt, $ansprechpartner] as $k) {
+            if ($gilt($k)) {
+                return $k;
+            }
+        }
+        $basis = $kontakt ?? $ansprechpartner;
+        if ($basis === null) {
+            return null;
+        }
+        $firmaId = $basis['typ'] === 'firma' ? (int)$basis['id'] : (int)($basis['firma_id'] ?? 0);
+        if ($firmaId === 0) {
+            return null;
+        }
+        foreach ([$kontakte->nachId($firmaId), ...$kontakte->personenDerFirma($firmaId)] as $k) {
+            if ($gilt($k)) {
+                return $k;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Vorschlag für die Rechnungsmail: an (Rechnungsmail eines Rechnungskontakts, sonst E-Mail des Ansprechpartners der
+     * Verkaufschance, sonst des Kontakts), an_name, betreff, text. Die Rechnungsnummer steht als Platzhalter drin, solange die Rechnung ein Entwurf ist.
      */
     public function mailVorgabe(array $r): array
     {
         $kontakte = new Kontakte($this->pdo, $this->orgId);
-        $empfaenger = null;
+        $kontakt = !empty($r['kontakt_id']) ? $kontakte->nachId((int)$r['kontakt_id']) : null;
+        $ap = null;
         if (!empty($r['chance_id'])) {
             $c = (new Crm($this->pdo, $this->orgId))->nachId((int)$r['chance_id']);
             $ap = !empty($c['ansprechpartner_id']) ? $kontakte->nachId((int)$c['ansprechpartner_id']) : null;
-            $empfaenger = $ap !== null && trim((string)$ap['email']) !== '' ? $ap : null;
         }
-        if ($empfaenger === null && !empty($r['kontakt_id'])) {
-            $k = $kontakte->nachId((int)$r['kontakt_id']);
-            $empfaenger = $k !== null && trim((string)$k['email']) !== '' ? $k : null;
+        $empfaenger = $this->rechnungskontakt($kontakte, $kontakt, $ap);
+        if ($empfaenger !== null) {
+            $empfaenger['email'] = $empfaenger['rechnungsmail'];
+        } else {
+            $mitMail = static fn(?array $k): ?array => $k !== null && trim((string)$k['email']) !== '' ? $k : null;
+            $empfaenger = $mitMail($ap) ?? $mitMail($kontakt);
         }
         $org = $this->org();
         $nummer = $r['nummer'] ?? self::PLATZHALTER_NUMMER;

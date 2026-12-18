@@ -10,7 +10,7 @@ declare(strict_types=1);
 
 $ich = anmeldungPflicht();
 $org = $ich['org'];
-$benutzer = $ich['benutzer'];
+$kopfBenutzer = $ich['benutzer'];
 $app = $app ?? 'start';
 $unterNav = $unterNav ?? [];
 $unter = $unter ?? '';
@@ -20,7 +20,7 @@ $zusatzSkripte = $zusatzSkripte ?? [];
 $kopfHatLogo = Logo::pfad($org['logo_datei']) !== null;
 $kopfMenue = menue();
 // Verbundene Konnektoren erscheinen im Menü fett, nicht verbundene grau
-$kopfVerbunden = Konnektoren::verbunden(db(), $org, (int)$ich['benutzer_id'], $benutzer['rolle'] === 'admin');
+$kopfVerbunden = Konnektoren::verbunden(db(), $org, (int)$ich['benutzer_id'], $kopfBenutzer['rolle'] === 'admin');
 $kopfOhneTitel = $eigeneUeberschrift ?? false;
 require_once __DIR__ . '/seitenleiste.php';
 ?><!doctype html>
@@ -52,8 +52,8 @@ require_once __DIR__ . '/seitenleiste.php';
     <div class="ml-auto hidden items-center gap-1 lg:flex">
       <a href="<?= e(url('support.php')) ?>" class="nav-link flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium no-underline"<?= $app === 'support' ? ' aria-current="page"' : '' ?> title="Support: Telefon <?= e(Support::TELEFON) ?> oder Formular" aria-label="Support"><?= supportSymbol() ?><span class="hidden xl:inline">Support</span></a>
       <a href="<?= e(url('einstellungen/index.php')) ?>" class="nav-link flex h-9 items-center gap-2 rounded-md px-2 text-sm no-underline"<?= $app === 'einstellungen' ? ' aria-current="page"' : '' ?> title="Einstellungen und Profil">
-        <?= profilbildHtml($benutzer, 'size-7 bg-white/15 text-xs ring-2 ring-white/25') ?>
-        <span class="max-w-[9rem] truncate"><?= e($benutzer['name']) ?></span>
+        <?= profilbildHtml($kopfBenutzer, 'size-7 bg-white/15 text-xs ring-2 ring-white/25') ?>
+        <span class="max-w-[9rem] truncate"><?= e($kopfBenutzer['name']) ?></span>
       </a>
       <form method="post" action="<?= e(url('abmelden.php')) ?>" class="flex items-center">
         <?= csrfFeld() ?>
@@ -63,7 +63,7 @@ require_once __DIR__ . '/seitenleiste.php';
     <details class="relative ml-auto flex items-center lg:hidden">
       <summary class="flex h-9 cursor-pointer list-none items-center gap-2 self-center rounded-md px-3 text-sm font-medium hover:bg-white/10" aria-label="Menü öffnen">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menü
-        <?= profilbildHtml($benutzer, 'ml-1 size-7 bg-white/15 text-xs ring-2 ring-white/25') ?>
+        <?= profilbildHtml($kopfBenutzer, 'ml-1 size-7 bg-white/15 text-xs ring-2 ring-white/25') ?>
       </summary>
       <div class="absolute right-0 top-12 max-h-[calc(100vh-4rem)] w-64 overflow-y-auto rounded-xl bg-flaeche p-2 text-text shadow-xl ring-1 ring-linie">
         <?php foreach ($kopfMenue as [$kopfSchluessel, $kopfText, $kopfPfad, $kopfEintraege]): ?>
@@ -125,9 +125,9 @@ require_once __DIR__ . '/seitenleiste.php';
 <main id="inhalt" class="mx-auto max-w-[1400px] px-4 py-6 sm:px-6">
 <?php if (Apps::imTestmodus($org)): $kopfTestRest = Apps::testTageRest($org); ?>
   <?php if (Apps::testAbgelaufen($org)): ?>
-    <div class="hinweis hinweis-fehler mb-5" role="alert">Der kostenlose Testzeitraum ist am <?= e(Apps::testBisText($org)) ?> abgelaufen. Die Apps sind gesperrt, eure Daten bleiben erhalten. <?= $benutzer['rolle'] === 'admin' ? 'Wählt jetzt die gewünschten Apps und die Zahlungsweise, dann sind sie sofort wieder freigeschaltet. <a href="' . e(url('einstellungen/kunde-werden.php')) . '" class="font-semibold underline underline-offset-2">Jetzt Kunde werden</a>' : 'Bitte wende dich an den Administrator eurer Organisation, um Kunde zu werden.' ?></div>
+    <div class="hinweis hinweis-fehler mb-5" role="alert">Der kostenlose Testzeitraum ist am <?= e(Apps::testBisText($org)) ?> abgelaufen. Die Apps sind gesperrt, eure Daten bleiben erhalten. <?= $kopfBenutzer['rolle'] === 'admin' ? 'Wählt jetzt die gewünschten Apps und die Zahlungsweise, dann sind sie sofort wieder freigeschaltet. <a href="' . e(url('einstellungen/kunde-werden.php')) . '" class="font-semibold underline underline-offset-2">Jetzt Kunde werden</a>' : 'Bitte wende dich an den Administrator eurer Organisation, um Kunde zu werden.' ?></div>
   <?php else: ?>
-    <div class="mb-5 rounded-lg border border-akzent/40 bg-akzent-hauch/60 px-4 py-2.5 text-sm text-text" role="status"><strong class="font-medium">Kostenloser Testzeitraum:</strong> noch <?= (int)$kopfTestRest ?> <?= $kopfTestRest === 1 ? 'Tag' : 'Tage' ?> (bis <?= e(Apps::testBisText($org)) ?>), <?= e(Apps::testUmfang($org['paket'] ?? null)) ?> freigeschaltet.<?php if ($benutzer['rolle'] === 'admin'): ?> <a href="<?= e(url('einstellungen/kunde-werden.php')) ?>" class="font-medium text-akzent-lesbar underline underline-offset-2">Schon überzeugt? Jetzt Kunde werden</a><?php endif; ?></div>
+    <div class="mb-5 rounded-lg border border-akzent/40 bg-akzent-hauch/60 px-4 py-2.5 text-sm text-text" role="status"><strong class="font-medium">Kostenloser Testzeitraum:</strong> noch <?= (int)$kopfTestRest ?> <?= $kopfTestRest === 1 ? 'Tag' : 'Tage' ?> (bis <?= e(Apps::testBisText($org)) ?>), <?= e(Apps::testUmfang($org['paket'] ?? null)) ?> freigeschaltet.<?php if ($kopfBenutzer['rolle'] === 'admin'): ?> <a href="<?= e(url('einstellungen/kunde-werden.php')) ?>" class="font-medium text-akzent-lesbar underline underline-offset-2">Schon überzeugt? Jetzt Kunde werden</a><?php endif; ?></div>
   <?php endif; ?>
 <?php endif; ?>
 <?php foreach (flashHolen() as $kopfFlash): ?>

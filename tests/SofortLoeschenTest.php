@@ -1,6 +1,6 @@
 <?php
-// Sofort-Löschen in der Plattform-Verwaltung: nur Registrierungen, abgelaufene Testkonten und Konten ohne Pakete;
-// Protokoll und Betreiber-Mail, alles andere wird auch bei direktem Aufruf abgelehnt
+// Löschen in der Plattform-Verwaltung: Registrierungen, abgelaufene Testkonten und Konten ohne Pakete mit „LÖSCHEN“,
+// jede andere Organisation (außer der des Betreibers) mit Organisations-ID und Haken „Daten exportiert“
 $pdo = Db::get();
 $pl = new Plattform($pdo);
 $protokoll = new Loeschprotokoll($pdo);
@@ -36,23 +36,52 @@ $abgelehnt = function (int $org, string $teil, string $text) use ($pl, $jetzt, $
     pruefe($da($org), $text . ' – nichts gelöscht');
 };
 
+$kennung = fn(int $org): string => (string)$pl->organisation($org)['kennung'];
 $vertrag = $neu('sl-vertrag', [], ['komplett']);
-$abgelehnt($vertrag, 'Kündigung erfassen', 'Vertragskunde abgelehnt');
-$abgelehnt($neu('sl-vgesperrt', ['freigabe_status' => 'gesperrt'], ['komplett']), 'Kündigung erfassen', 'Gesperrter Vertragskunde abgelehnt');
-$laufend = $neu('sl-testlaeuft', ['testzeitraum' => 1, 'freigegeben_am' => '2026-12-01 09:00:00']);
-$abgelehnt($laufend, 'nur sperren', 'Laufender Test abgelehnt');
-$abgelehnt($neu('sl-testgesperrt', ['testzeitraum' => 1, 'freigegeben_am' => '2026-12-01 09:00:00', 'freigabe_status' => 'gesperrt']), 'nur sperren', 'Gesperrter laufender Test abgelehnt');
+$pdo->prepare('UPDATE kbs_organisationen SET kennung = CONCAT(?, id) WHERE kennung = ?')->execute(['ALT-', KBS_EIGENE_ORG]);
+erwarteFehler(fn() => $pl->sofortLoeschen($vertrag, $kennung($vertrag), 'b', $jetzt, true), 'KBS_EIGENE_ORG', 'Ohne Betreiber-Organisation kein manuelles Löschen');
+pruefe($da($vertrag), 'Ohne Betreiber-Organisation – nichts gelöscht');
+$betreiberOrg = $neu('sl-betreiber');
+$pdo->prepare('UPDATE kbs_organisationen SET kennung = ? WHERE id = ?')->execute([KBS_EIGENE_ORG, $betreiberOrg]);
+$abgelehnt($betreiberOrg, 'Betreiber-Organisation', 'Betreiber-Organisation nie');
+
+pruefe(Plattform::sofortLoeschbar($pl->organisation($vertrag), null, $jetzt)['art'] === 'manuell', 'Vertragskunde ist manuell löschbar');
+erwarteFehler(fn() => $pl->sofortLoeschen($vertrag, 'LÖSCHEN', 'b', $jetzt, true), 'Organisations-ID', 'Vertragskunde: „LÖSCHEN“ reicht nicht');
+erwarteFehler(fn() => $pl->sofortLoeschen($vertrag, $kennung($vertrag), 'b', $jetzt), 'exportiert', 'Ohne Haken abgelehnt');
+pruefe($da($vertrag), 'Ohne Bestätigung nichts gelöscht');
+$zeile = $pdo->prepare("INSERT INTO kbs_plattform_abrechnungen (kunde_org_id, org_kennung, art, schluessel, zeitraum_von, zeitraum_bis, monate, netto_cent, status)
+    VALUES (?, ?, 'monat', ?, '2026-12-01', '2026-12-31', 1, 1000, ?)");
+$zeile->execute([$vertrag, $kennung($vertrag), 'monat:2026-12-01', 'offen']);
+$zeile->execute([$vertrag, $kennung($vertrag), 'monat:2026-11-01', 'fehler']);
+$vertragKennung = $kennung($vertrag);
+$post = [];
+$e = $pl->sofortLoeschen($vertrag, ' ' . $vertragKennung . ' ', 'betreiber.eins', $jetzt, true);
+pruefe($e['art'] === 'manuell' && !$da($vertrag) && count($e['entfallen']) === 2, 'Vertragskunde gelöscht, zwei offene Abrechnungen gemeldet');
+$rest = $pdo->prepare('SELECT COUNT(*) FROM kbs_plattform_abrechnungen WHERE kunde_org_id = ? AND status <> ?');
+$rest->execute([$vertrag, 'entfaellt']);
+pruefe((int)$rest->fetchColumn() === 0, 'Nicht gestellte Abrechnungen entfallen');
+pruefe(array_values(array_filter($protokoll->liste(), fn($z) => $z['kennung'] === $vertragKennung))[0]['art'] === 'manuell' && count($betreiberPost()) === 1, 'Protokolliert und gemeldet');
+
 $gekuendigt = $neu('sl-gekuendigt', [], ['komplett']);
-(new Kuendigung($pdo))->erfassen($gekuendigt, '2026-12-01', null, '', $jetzt);
-$abgelehnt($gekuendigt, 'Anstehende Löschungen', 'Laufende Kündigung: kein Ausweg mehr');
-erwarteFehler(fn() => $pl->sofortLoeschen($gekuendigt, (string)$pl->organisation($gekuendigt)['kennung'], 'b', $jetzt), 'LÖSCHEN', 'Auch die Organisations-ID hilft nicht');
+$kdg = new Kuendigung($pdo);
+$kdg->erfassen($gekuendigt, '2026-12-01', null, '', $jetzt);
+$kid = (int)$kdg->laufende($gekuendigt)['id'];
+$vorher = count($protokoll->liste());
+pruefe($pl->sofortLoeschen($gekuendigt, $kennung($gekuendigt), 'betreiber.eins', $jetzt, true)['art'] === 'manuell' && !$da($gekuendigt), 'Gekündigte Organisation manuell gelöscht');
+$k = $kdg->nachId($kid);
+pruefe($k['status'] === 'geloescht' && $k['offen'] === null && count($protokoll->liste()) === $vorher, 'Kündigung abgeschlossen, kein zweiter Protokolleintrag');
+
+$laufend = $neu('sl-testlaeuft', ['testzeitraum' => 1, 'freigegeben_am' => '2026-12-01 09:00:00']);
+pruefe($pl->sofortLoeschen($laufend, $kennung($laufend), 'b', $jetzt, true)['art'] === 'manuell' && !$da($laufend), 'Laufender Test manuell löschbar');
+$pdo->exec('DELETE FROM kbs_loeschprotokoll');
+$pdo->exec('DELETE FROM kbs_plattform_abrechnungen');
 $eigen = Plattform::sofortLoeschbar(['kennung' => KBS_EIGENE_ORG, 'freigabe_status' => 'freigegeben', 'testzeitraum' => 0, 'paket' => null], null, $jetzt);
-pruefe($eigen['art'] === null && str_contains((string)$eigen['grund'], 'Betreiber-Organisation'), 'Betreiber-Organisation nie');
+pruefe($eigen['art'] === null && str_contains((string)$eigen['grund'], 'Betreiber-Organisation'), 'Betreiber-Organisation ohne Knopf');
 
 $test = $neu('sl-test', ['testzeitraum' => 1]);
 $o = $pl->organisation($test);
 $testBis = (int)Apps::testBis($o);
-pruefe(Plattform::sofortLoeschbar($o, null, $testBis - 1)['art'] === null
+pruefe(Plattform::sofortLoeschbar($o, null, $testBis - 1)['art'] === 'manuell'
     && Plattform::sofortLoeschbar($o, null, $testBis)['art'] === 'testkonto', 'Testende auf die Sekunde');
 erwarteFehler(fn() => $pl->sofortLoeschen($test, 'löschen', 'b', $jetzt), 'LÖSCHEN', 'Ohne Bestätigung nichts gelöscht');
 $post = [];
@@ -83,7 +112,7 @@ $mailKaputt = false;
 $gebucht = $neu('sl-gebucht', ['testzeitraum' => 1]);
 Apps::testBeenden($pdo, $gebucht);
 Apps::paketeSpeichern($pdo, $gebucht, ['komplett']);
-$abgelehnt($gebucht, 'Kündigung erfassen', 'Inzwischen gebucht');
+$abgelehnt($gebucht, 'Organisations-ID', 'Inzwischen gebucht: „LÖSCHEN“ reicht nicht mehr');
 
 $test2 = $neu('sl-test2', ['testzeitraum' => 1]);
 $pdo->exec('RENAME TABLE kbs_loeschprotokoll TO kbs_loeschprotokoll_weg');

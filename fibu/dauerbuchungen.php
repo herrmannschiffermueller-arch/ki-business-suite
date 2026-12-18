@@ -22,12 +22,6 @@ if (istPost()) {
 }
 
 $liste = $dauer->liste();
-$euer = $modus === 'euer' ? new Euer(db(), $orgId) : null;
-$dpKonten = $modus === 'doppik' ? new DpKonten(db(), $orgId) : null;
-$kontoName = function (string $nummer) use ($dpKonten): string {
-    $k = $dpKonten->nachNummer($nummer);
-    return $nummer . ($k ? ' ' . $k['bezeichnung'] : '');
-};
 $titel = 'Dauerbuchungen';
 $unter = 'dauer';
 $kopfAktionen = '<a class="btn btn-primaer" href="' . e(url('fibu/dauerbuchung.php')) . '">Neue Dauerbuchung</a>';
@@ -45,13 +39,8 @@ require __DIR__ . '/../includes/kopf.php';
         <tr class="<?= $aktiv ? '' : 'text-leise' ?>">
           <td><a class="font-medium underline-offset-2 hover:underline" href="<?= e(url('fibu/dauerbuchung.php', ['id' => (int)$d['id']])) ?>"><?= e($d['bezeichnung']) ?></a><br><span class="text-xs text-leise"><?= e($d['buchungstext']) ?></span>
             <?php if ($d['letzter_fehler'] !== null && $d['letzter_fehler'] !== ''): ?><br><span class="text-xs text-minus">Nicht gebucht: <?= e($d['letzter_fehler']) ?></span><?php endif; ?></td>
-          <td class="text-sm text-leise">
-            <?php if ($d['modus'] === 'euer'): $k = $euer->kategorie((int)$d['kategorie_id']); $ko = $euer->konto((int)$d['konto_id']); ?>
-              <?= $d['typ'] === 'einnahme' ? 'Einnahme' : 'Ausgabe' ?> · <?= e($k['name'] ?? '–') ?><br><?= e($ko['name'] ?? '–') ?>
-            <?php else: ?>
-              Soll <?= e($kontoName((string)$d['soll_konto'])) ?><br>Haben <?= e($kontoName((string)$d['haben_konto'])) ?><?= $d['ust_schluessel'] ? ' · ' . e(DpBuchungen::UST_BEZEICHNUNG[$d['ust_schluessel']] ?? $d['ust_schluessel']) : '' ?>
-            <?php endif; ?>
-          </td>
+          <td class="text-sm text-leise"><?= nl2br(e($dauer->kontierung($d)), false) ?>
+            <?php if ($aktiv && $d['modus'] !== $modus && (string)$d['letzter_fehler'] === ''): ?><br><span class="text-minus">Noch für die <?= $d['modus'] === 'euer' ? 'EÜR' : 'doppelte Buchführung' ?> angelegt: Bitte bearbeiten, die Konten neu wählen und speichern, sonst wird nicht gebucht.</span><?php endif; ?></td>
           <td><?= e(Dauerbuchungen::INTERVALLE[$d['intervall']][0]) ?></td>
           <td class="zahl"><?= geld(Geld::ausDb($d['brutto']), false) ?></td>
           <td class="whitespace-nowrap"><?= $aktiv ? datumDe($d['naechster_termin']) : '–' ?><?= $d['ende_am'] ? '<br><span class="text-xs text-leise">bis ' . datumDe($d['ende_am']) . '</span>' : '' ?></td>
@@ -67,6 +56,18 @@ require __DIR__ . '/../includes/kopf.php';
         </tr>
       <?php endforeach; ?>
       </tbody>
+      <tfoot>
+      <?php foreach (Dauerbuchungen::summen($liste) as $gruppe => $s): ?>
+        <tr class="summe">
+          <td colspan="2">Summe <?= e($gruppe) ?> <span class="font-normal text-leise">(<?= (int)$s['anzahl'] ?> aktiv)</span></td>
+          <td>je Monat<br><span class="text-xs font-normal text-leise">je Jahr</span></td>
+          <td class="zahl"><?= e(Geld::format($s['monat'])) ?><br><span class="text-xs font-normal text-leise"><?= e(Geld::format($s['jahr'])) ?></span></td>
+          <td></td>
+          <td><?= (int)$s['gebucht'] ?>×</td>
+          <td colspan="2"></td>
+        </tr>
+      <?php endforeach; ?>
+      </tfoot>
     </table></div>
   <?php endif; ?>
 </section>

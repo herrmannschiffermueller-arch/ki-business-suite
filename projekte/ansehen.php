@@ -133,7 +133,7 @@ $app = 'projekte';
 $unterNav = ppmUnterNav();
 $unter = '';
 $kopfAktionen = '<a class="btn btn-primaer" href="' . e(url('projekte/bearbeiten.php', ['id' => $id])) . '">Projekt bearbeiten</a>';
-$zusatzSkripte = ['js/board.js'];
+$zusatzSkripte = ['js/board.js', 'js/spracheingabe.js'];
 require __DIR__ . '/../includes/kopf.php';
 $prioTon = ['hoch' => 'badge-minus', 'normal' => '', 'niedrig' => ''];
 ?>
@@ -217,12 +217,12 @@ $prioTon = ['hoch' => 'badge-minus', 'normal' => '', 'niedrig' => ''];
   <?php else: ?>
     <p class="px-5 py-4 text-sm text-leise">Noch keine Meilensteine erfasst.</p>
   <?php endif; ?>
-  <form method="post" class="grid gap-3 border-t border-linie bg-papier/50 p-5 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_10rem_10rem_9rem_auto]">
+  <form method="post" class="flex flex-wrap gap-3 border-t border-linie bg-papier/50 p-5">
     <?= csrfFeld() ?><input type="hidden" name="aktion" value="meilenstein"><?php if ($msId > 0): ?><input type="hidden" name="meilenstein_id" value="<?= $msId ?>"><?php endif; ?>
-    <div class="sm:col-span-2 lg:col-span-1"><label class="label" for="ms-titel"><?= $msId > 0 ? 'Meilenstein bearbeiten' : 'Neuer Meilenstein' ?></label><input class="input" id="ms-titel" name="titel" value="<?= e($msW['titel']) ?>" maxlength="200" required></div>
-    <div><label class="label" for="ms-plan">Plandatum</label><input class="input" type="date" id="ms-plan" name="plan_datum" value="<?= e($msW['plan_datum']) ?>" required></div>
-    <div><label class="label" for="ms-ist">Ist-Datum</label><input class="input" type="date" id="ms-ist" name="ist_datum" value="<?= e($msW['ist_datum']) ?>"></div>
-    <div><label class="label" for="ms-status">Status</label><select class="select" id="ms-status" name="status"><?= optionen(ProjektPlanung::MEILENSTEIN_STATUS, $msW['status']) ?></select></div>
+    <div class="min-w-[14rem] flex-1"><label class="label" for="ms-titel"><?= $msId > 0 ? 'Meilenstein bearbeiten' : 'Neuer Meilenstein' ?></label><input class="input" id="ms-titel" name="titel" data-sprache="text" value="<?= e($msW['titel']) ?>" maxlength="200" required></div>
+    <div class="w-40"><label class="label" for="ms-plan">Plandatum</label><input class="input" type="date" id="ms-plan" name="plan_datum" value="<?= e($msW['plan_datum']) ?>" required></div>
+    <div class="w-40"><label class="label" for="ms-ist">Ist-Datum</label><input class="input" type="date" id="ms-ist" name="ist_datum" value="<?= e($msW['ist_datum']) ?>"></div>
+    <div class="w-36"><label class="label" for="ms-status">Status</label><select class="select" id="ms-status" name="status"><?= optionen(ProjektPlanung::MEILENSTEIN_STATUS, $msW['status']) ?></select></div>
     <div class="flex items-end gap-2"><button class="btn btn-primaer"><?= $msId > 0 ? 'Speichern' : 'Hinzufügen' ?></button><?php if ($msId > 0): ?><a class="btn btn-rand" href="<?= e(url('projekte/ansehen.php', ['id' => $id])) ?>#meilensteine">Abbrechen</a><?php endif; ?></div>
   </form>
 </section>
@@ -253,11 +253,11 @@ $prioTon = ['hoch' => 'badge-minus', 'normal' => '', 'niedrig' => ''];
   <?php endif; ?>
   <form method="post" class="grid gap-3 border-t border-linie bg-papier/50 p-5 sm:grid-cols-3">
     <?= csrfFeld() ?><input type="hidden" name="aktion" value="risiko"><?php if ($riId > 0): ?><input type="hidden" name="risiko_id" value="<?= $riId ?>"><?php endif; ?>
-    <div class="sm:col-span-3"><label class="label" for="ri-titel"><?= $riId > 0 ? 'Risiko bearbeiten' : 'Neues Risiko' ?></label><input class="input" id="ri-titel" name="titel" value="<?= e($riW['titel']) ?>" maxlength="200" required></div>
+    <div class="sm:col-span-3"><label class="label" for="ri-titel"><?= $riId > 0 ? 'Risiko bearbeiten' : 'Neues Risiko' ?></label><input class="input" id="ri-titel" name="titel" data-sprache="text" value="<?= e($riW['titel']) ?>" maxlength="200" required></div>
     <div><label class="label" for="ri-w">Wahrscheinlichkeit</label><select class="select" id="ri-w" name="wahrscheinlichkeit"><?= optionen(Projekte::SKALA, $riW['wahrscheinlichkeit']) ?></select></div>
     <div><label class="label" for="ri-a">Auswirkung</label><select class="select" id="ri-a" name="auswirkung"><?= optionen(Projekte::SKALA, $riW['auswirkung']) ?></select></div>
     <div><label class="label" for="ri-status">Status</label><select class="select" id="ri-status" name="status"><?= optionen(ProjektPlanung::RISIKO_STATUS, $riW['status']) ?></select></div>
-    <div class="sm:col-span-3"><label class="label" for="ri-massnahme">Maßnahme</label><textarea class="textarea min-h-16" id="ri-massnahme" name="massnahme" maxlength="2000"><?= e($riW['massnahme']) ?></textarea></div>
+    <div class="sm:col-span-3"><label class="label" for="ri-massnahme">Maßnahme</label><textarea class="textarea min-h-16" id="ri-massnahme" name="massnahme" data-sprache="text" maxlength="2000"><?= e($riW['massnahme']) ?></textarea></div>
     <div class="flex gap-2 sm:col-span-3"><button class="btn btn-primaer"><?= $riId > 0 ? 'Speichern' : 'Risiko hinzufügen' ?></button><?php if ($riId > 0): ?><a class="btn btn-rand" href="<?= e(url('projekte/ansehen.php', ['id' => $id])) ?>#risiken">Abbrechen</a><?php endif; ?></div>
   </form>
 </section>

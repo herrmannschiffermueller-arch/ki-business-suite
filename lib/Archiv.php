@@ -73,6 +73,7 @@ final class Archiv
         'image/webp' => 'webp',
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+        'application/vnd.oasis.opendocument.text' => 'odt',
         'application/msword' => 'doc',
         'application/vnd.ms-excel' => 'xls',
         'text/plain' => 'txt',
@@ -254,7 +255,7 @@ final class Archiv
         }
         // Andere Textarten (z. B. text/x-c bei Kontoauszügen) nur mit der Endung .txt als Text – Skripte wie
         // text/x-php oder text/html bleiben abgelehnt
-        if (str_starts_with($mime, 'text/') && !isset(self::TYPEN[$mime]) && str_ends_with(mb_strtolower($name), '.txt')
+        if (str_starts_with($mime, 'text/') && !isset(self::TYPEN[$mime]) && (str_ends_with(mb_strtolower($name), '.txt') || str_ends_with(mb_strtolower($name), '.md'))
             && !in_array($mime, ['text/x-php', 'text/html', 'text/x-shellscript', 'text/javascript'], true)) {
             return 'text/plain';
         }
@@ -324,8 +325,9 @@ final class Archiv
      */
     public function ablegen(
         string $inhalt, string $originalname, string $quelle, string $dokumentart,
-        ?string $bezugTyp = null, ?int $bezugId = null, ?string $belegdatum = null, ?int $vorgaengerId = null, array $meta = []
+        ?string $bezugTyp = null, ?int $bezugId = null, ?string $belegdatum = null, ?int $vorgaengerId = null, array $meta = [], ?int $maxBytes = null
     ): int {
+        $maxBytes ??= self::MAX_BYTES;
         if (!isset(self::QUELLEN[$quelle])) {
             throw new InvalidArgumentException('Unbekannte Quelle „' . $quelle . '“.');
         }
@@ -341,13 +343,13 @@ final class Archiv
         if ($inhalt === '') {
             throw new EingabeFehler('Die Datei ist leer.');
         }
-        if (strlen($inhalt) > self::MAX_BYTES) {
-            throw new EingabeFehler('Die Datei ist zu groß (höchstens ' . (self::MAX_BYTES / 1048576) . ' MB).');
+        if (strlen($inhalt) > $maxBytes) {
+            throw new EingabeFehler('Die Datei ist zu groß (höchstens ' . round($maxBytes / 1048576, 1) . ' MB).');
         }
         $name = self::sichererDateiname($originalname);
         $mime = self::mimeTyp($inhalt, $name);
         if (!isset(self::TYPEN[$mime])) {
-            throw new EingabeFehler('„' . $name . '“ hat ein nicht erlaubtes Format (erlaubt: PDF, JPG, PNG, WebP, Word, Excel, Text, CSV).');
+            throw new EingabeFehler('„' . $name . '“ hat ein nicht erlaubtes Format (erlaubt: PDF, JPG, PNG, WebP, Word, Excel, OpenDocument-Text, Text, CSV).');
         }
         if ($vorgaengerId !== null) {
             $vorgaenger = $this->finden($vorgaengerId, true);
@@ -415,29 +417,30 @@ final class Archiv
      * Prüft einen Eintrag aus $_FILES und liefert [Inhalt, Originalname]. Wirft EingabeFehler.
      * $nurHochgeladen = false erlaubt in Tests lokale Dateien.
      */
-    public static function uploadLesen(?array $datei, bool $nurHochgeladen = true): array
+    public static function uploadLesen(?array $datei, bool $nurHochgeladen = true, ?int $maxBytes = null): array
     {
+        $maxBytes ??= self::MAX_BYTES;
         if ($datei === null || !is_string($datei['tmp_name'] ?? null) || ($datei['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
             throw new EingabeFehler('Bitte eine Datei auswählen.');
         }
         $name = self::sichererDateiname((string)($datei['name'] ?? 'datei'));
         if (($datei['error'] ?? 0) !== UPLOAD_ERR_OK) {
             throw new EingabeFehler(in_array($datei['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
-                ? '„' . $name . '“ ist zu groß (höchstens ' . (self::MAX_BYTES / 1048576) . ' MB).' : '„' . $name . '“ konnte nicht hochgeladen werden.');
+                ? '„' . $name . '“ ist zu groß (höchstens ' . round($maxBytes / 1048576, 1) . ' MB).' : '„' . $name . '“ konnte nicht hochgeladen werden.');
         }
         $tmp = $datei['tmp_name'];
         if (($nurHochgeladen && !is_uploaded_file($tmp)) || !is_file($tmp)) {
             throw new EingabeFehler('„' . $name . '“ konnte nicht hochgeladen werden.');
         }
-        if ((int)filesize($tmp) > self::MAX_BYTES) {
-            throw new EingabeFehler('„' . $name . '“ ist zu groß (höchstens ' . (self::MAX_BYTES / 1048576) . ' MB).');
+        if ((int)filesize($tmp) > $maxBytes) {
+            throw new EingabeFehler('„' . $name . '“ ist zu groß (höchstens ' . round($maxBytes / 1048576, 1) . ' MB).');
         }
         $inhalt = (string)file_get_contents($tmp);
         if ($inhalt === '') {
             throw new EingabeFehler('„' . $name . '“ ist leer.');
         }
         if (!isset(self::TYPEN[self::mimeTyp($inhalt, $name)])) {
-            throw new EingabeFehler('„' . $name . '“ hat ein nicht erlaubtes Format (erlaubt: PDF, JPG, PNG, WebP, Word, Excel, Text, CSV).');
+            throw new EingabeFehler('„' . $name . '“ hat ein nicht erlaubtes Format (erlaubt: PDF, JPG, PNG, WebP, Word, Excel, OpenDocument-Text, Text, CSV).');
         }
         return [$inhalt, $name];
     }

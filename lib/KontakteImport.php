@@ -21,6 +21,7 @@ final class KontakteImport
         'firma' => 'firmenname', 'firmenname' => 'firmenname', 'unternehmen' => 'firmenname', 'organisation' => 'firmenname',
         'position' => 'position', 'funktion' => 'position', 'titel' => 'position', 'jobtitel' => 'position',
         'email' => 'email', 'emailadresse' => 'email', 'mail' => 'email',
+        'rechnungsmail' => 'rechnungsmail', 'rechnungsemail' => 'rechnungsmail',
         'telefon' => 'telefon', 'tel' => 'telefon', 'telefonnummer' => 'telefon', 'festnetz' => 'telefon',
         'mobil' => 'mobil', 'handy' => 'mobil', 'mobiltelefon' => 'mobil', 'mobilnummer' => 'mobil',
         'fax' => 'fax', 'faxnummer' => 'fax', 'telefax' => 'fax',
@@ -36,19 +37,19 @@ final class KontakteImport
     ];
 
     /** Spaltenköpfe der Vorlage für Firmen („Firmen importieren“). */
-    public const VORLAGE_FIRMEN = "Firma;E-Mail;Telefon;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Kunde;Lieferant;Notiz\r\n"
-        . "Muster GmbH;info@muster.example;0981 12345;0981 12346;Hauptstraße 1;91541;Rothenburg;Deutschland;www.muster.example;DE123456789;Kunde;ja;nein;Wichtiger Kunde\r\n"
-        . "Beispiel AG;kontakt@beispiel.example;0911 5555;;Marktplatz 2;90402;Nürnberg;Deutschland;www.beispiel.example;;;nein;ja;\r\n";
+    public const VORLAGE_FIRMEN = "Firma;E-Mail;Rechnungsmail;Telefon;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Kunde;Lieferant;Notiz\r\n"
+        . "Muster GmbH;info@muster.example;;0981 12345;0981 12346;Hauptstraße 1;91541;Rothenburg;Deutschland;www.muster.example;DE123456789;Kunde;ja;nein;Wichtiger Kunde\r\n"
+        . "Beispiel AG;kontakt@beispiel.example;;0911 5555;;Marktplatz 2;90402;Nürnberg;Deutschland;www.beispiel.example;;;nein;ja;\r\n";
 
     /** Spaltenköpfe der Vorlage für Personen („Kontakte importieren“). */
-    public const VORLAGE_PERSONEN = "Anrede;Vorname;Nachname;Firma;Position;E-Mail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;Rolle;Kunde;Lieferant;Notiz\r\n"
-        . "Frau;Erika;Beispiel;Muster GmbH;Einkaufsleitung;erika@muster.example;0981 12347;0170 1234567;;;;;;;Rechnungskontakt;ja;nein;\r\n"
-        . "Herr;Max;Solo;;;max@solo.example;;0171 7654321;;Am Markt 2;91541;Rothenburg;Deutschland;;;ja;nein;Ohne Firma\r\n";
+    public const VORLAGE_PERSONEN = "Anrede;Vorname;Nachname;Firma;Position;E-Mail;Rechnungsmail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;Rolle;Kunde;Lieferant;Notiz\r\n"
+        . "Frau;Erika;Beispiel;Muster GmbH;Einkaufsleitung;erika@muster.example;rechnung@muster.example;0981 12347;0170 1234567;;;;;;;Rechnungskontakt;ja;nein;\r\n"
+        . "Herr;Max;Solo;;;max@solo.example;;;0171 7654321;;Am Markt 2;91541;Rothenburg;Deutschland;;;ja;nein;Ohne Firma\r\n";
 
     /** Spaltenköpfe der gemischten Vorlage (Firmen und Personen in einer Datei, über die KI-Erkennung oder die Spalte „Art“). */
-    public const VORLAGE = "Art;Anrede;Vorname;Nachname;Firma;Position;E-Mail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Kunde;Lieferant;Notiz\r\n"
-        . "Firma;;;;Muster GmbH;;info@muster.example;0981 12345;;0981 12346;Hauptstraße 1;91541;Rothenburg;Deutschland;www.muster.example;DE123456789;Kunde;ja;nein;Wichtiger Kunde\r\n"
-        . "Person;Frau;Erika;Beispiel;Muster GmbH;Einkaufsleitung;erika@muster.example;0981 12347;0170 1234567;;;;;;;;Rechnungskontakt;ja;nein;\r\n";
+    public const VORLAGE = "Art;Anrede;Vorname;Nachname;Firma;Position;E-Mail;Rechnungsmail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Kunde;Lieferant;Notiz\r\n"
+        . "Firma;;;;Muster GmbH;;info@muster.example;;0981 12345;;0981 12346;Hauptstraße 1;91541;Rothenburg;Deutschland;www.muster.example;DE123456789;Kunde;ja;nein;Wichtiger Kunde\r\n"
+        . "Person;Frau;Erika;Beispiel;Muster GmbH;Einkaufsleitung;erika@muster.example;rechnung@muster.example;0981 12347;0170 1234567;;;;;;;;Rechnungskontakt;ja;nein;\r\n";
 
     private static function schluessel(string $text): string
     {

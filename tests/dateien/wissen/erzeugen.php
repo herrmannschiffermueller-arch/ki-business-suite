@@ -9,6 +9,7 @@ file_put_contents("$d/probe.txt", "Reklamationsprozess im Überblick\nDer Kunde 
 file_put_contents("$d/probe-win1252.txt", mb_convert_encoding("Rückerstattung für Käufer\nGrößenänderung", 'Windows-1252', 'UTF-8'));
 file_put_contents("$d/probe.csv", "Nummer;Bezeichnung;Preis\n1;Gartenschlauch;19,90\n2;Spritzdüse;4,50\n");
 file_put_contents("$d/leer.txt", '');
+file_put_contents("$d/probe.md", "# Reisekostenrichtlinie\n\nBelege sind **innerhalb von 14 Tagen** einzureichen.\n");
 file_put_contents("$d/kaputt.pdf", "%PDF-1.4\n1 0 obj << /Length 99 >> stream\nxxxx\xff\xfe\x00garbage");
 
 $docx = fn(string $pfad, array $dateien) => (function () use ($pfad, $dateien) {
@@ -25,6 +26,11 @@ $docx("$d/probe.docx", [
     'word/document.xml' => '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
         . '<w:p><w:r><w:t>Urlaubsantrag stellen</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">Das Formular geht an die </w:t></w:r><w:r><w:t>Personalabteilung &amp; Geschäftsführung.</w:t></w:r></w:p></w:body></w:document>',
 ]);
+$docx("$d/probe.odt", [
+    'mimetype' => 'application/vnd.oasis.opendocument.text',
+    'content.xml' => '<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:text>'
+        . '<text:h>Dienstreiseantrag</text:h><text:p>Der Antrag geht an die<text:s/>Abteilungsleitung &amp; die<text:tab/>Buchhaltung.</text:p></office:text></office:body></office:document-content>',
+]);
 $docx("$d/probe.xlsx", [
     '[Content_Types].xml' => '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
     'xl/sharedStrings.xml' => '<?xml version="1.0" encoding="UTF-8"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Lieferantenliste</t></si><si><t>Müller Schrauben</t></si></sst>',
@@ -39,6 +45,13 @@ $pdf->text('Brandschutzordnung für alle Mitarbeiter', 50, 780, 14);
 $pdf->text('Fluchtwege müssen frei bleiben.', 50, 760, 10);
 $inhalt = $pdf->alsString();
 file_put_contents("$d/probe.pdf", $inhalt);
+// PDF mit drei Seiten (für die Seitenzahlen der Dokumentensuche)
+$pdf3 = new MinimalPdf();
+foreach (["Erste Seite Einleitung", "Zweite Seite Kündigungsfrist", "Dritte Seite Anhang"] as $zeilenText) {
+    $pdf3->addPage();
+    $pdf3->text($zeilenText, 50, 780, 14);
+}
+file_put_contents("$d/probe-seiten.pdf", $pdf3->alsString());
 
 // PDF 2: Schrift mit zweibyte-Codes und ToUnicode (so schreiben Word und Office), Objekte im Objektstrom
 $cmap = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n1 begincodespacerange <0000> <FFFF> endcodespacerange\n"

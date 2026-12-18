@@ -81,10 +81,19 @@ if (istPost()) {
             // Kunden wird vorher vorbereitet und erst nach erfolgreichem Löschen gesendet.
             $mail = Plattform::geloeschtMail($org, $org['admin']);
             try {
-                if ($plattform->sofortLoeschen($orgId, (string)($_POST['bestaetigung'] ?? ''), (string)$admin['benutzername']) === null) {
+                $weg = $plattform->sofortLoeschen($orgId, (string)($_POST['bestaetigung'] ?? ''), (string)$admin['benutzername'], null, !empty($_POST['exportiert']));
+                if ($weg === null) {
                     flash('Die Organisation existiert nicht mehr.', 'fehler');
                 } else {
-                    flash('„' . $org['name'] . '“ ist mit allen Benutzern und Daten gelöscht.' . $benachrichtigen($org, $mail));
+                    $offen = '';
+                    foreach ($weg['entfallen'] as $z) {
+                        $offen .= ' ' . ($z['art'] === 'gutschrift' ? 'Gutschrift' : 'Rechnung') . ' über ' . Apps::preisText((int)$z['netto_cent']) . ' netto ('
+                            . Kuendigung::datumText((string)$z['zeitraum_von']) . ' – ' . Kuendigung::datumText((string)$z['zeitraum_bis']) . ') entfällt.';
+                    }
+                    if ($weg['jahresrechnungen'] !== []) {
+                        $offen .= ' Vorausbezahlte Jahresrechnung ' . implode(', ', $weg['jahresrechnungen']) . ': Eine Erstattung bitte selbst in „Rechnungen“ anlegen.';
+                    }
+                    flash('„' . $org['name'] . '“ ist mit allen Benutzern und Daten gelöscht.' . $benachrichtigen($org, $mail) . $offen);
                 }
             } catch (EingabeFehler $ex) {
                 flash('„' . $org['name'] . '“ – ' . $ex->getMessage(), 'fehler');
@@ -294,6 +303,14 @@ if (istPost()) {
         } catch (EingabeFehler $ex) {
             flash($ex->getMessage(), 'fehler');
         }
+    } elseif ($aktion === 'wissen_grenzen') {
+        // Grenzen der Dokumentensuche (Wissensdatenbank): Dateigröße und Platz je Organisation, gelten für alle
+        try {
+            WissenDokumente::grenzenSpeichern(db(), (string)($_POST['wissen_mb_datei'] ?? ''), (string)($_POST['wissen_mb_org'] ?? ''));
+            flash('Die Grenzen der Dokumentensuche sind gespeichert. Sie gelten ab sofort für neue Dokumente; bereits aufgenommene bleiben.');
+        } catch (EingabeFehler $ex) {
+            flash($ex->getMessage(), 'fehler');
+        }
     } elseif ($aktion === 'passwort') {
         try {
             $plattform->adminPasswortAendern((int)$admin['id'], (string)($_POST['alt'] ?? ''), (string)($_POST['neu'] ?? ''), (string)($_POST['neu2'] ?? ''));
@@ -330,13 +347,11 @@ $downloadsVon = static function (array $k): array {
     return is_array($d) ? $d : [];
 };
 $zeit = static fn(?string $t): string => $t ? date('d.m.Y, H:i', strtotime($t)) . ' Uhr' : '–';
-// Plattform-Abrechnung: Hinweise (nicht eingeschaltet, fehlende Voraussetzungen) und Liste (Fehler zuerst, höchstens 100)
-$abrechnungHinweise = $abrechnung->aktiv() ? [] : ['Die automatische Abrechnung ist nicht eingeschaltet.'];
-$abrechnungHinweise = array_merge($abrechnungHinweise, $abrechnung->voraussetzungen());
-if ($alle === []) {
-    $abrechnungHinweise = []; // Frisch eingerichtete Plattform: ohne Organisation gibt es noch nichts abzurechnen
-}
+// Plattform-Abrechnung: roter Hinweis oben nur, wenn sie läuft und Voraussetzungen fehlen (dann scheitern echte Läufe).
+// Ausgeschaltet steht der Stand ruhig im Abschnitt „Abrechnung“. Liste: Fehler zuerst, höchstens 100.
+$abrechnungHinweise = $abrechnung->aktiv() && $alle !== [] ? $abrechnung->voraussetzungen() : [];
 $abrechnungen = $abrechnung->liste();
+$betreiberFehlt = $plattform->betreiberFehlt();
 $abrechnungFehler = $abrechnung->anzahlFehler();
 $abrechnungArt = ['monat' => 'Monat', 'jahr' => 'Jahr', 'gutschrift' => 'Gutschrift'];
 $abrechnungStatus = ['offen' => ['offen', ''], 'erstellt' => ['erstellt, nicht versendet', 'badge-warn'], 'versendet' => ['versendet', 'badge-plus'],
@@ -350,7 +365,7 @@ eingangKopf('Plattform-Verwaltung', 'hanse', 'bg-papier', suiteCss());
 <main class="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6">
   <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[#085ec6]">Betreiber</p>
   <h1 class="mt-2 text-[1.9rem] font-bold leading-tight tracking-tight">Organisationen verwalten</h1>
-  <p class="mt-2 text-justify text-[15px] leading-relaxed text-leise hyphens-auto">Neue Organisationen freigeben oder sperren (sofort löschbar sind nur Registrierungen, abgelaufene Testkonten und Konten ohne Pakete; Vertragskunden werden über die Kündigung gelöscht) und festlegen, welche Pakete jede Organisation gebucht hat. Der Administrator der Organisation bekommt bei jeder Änderung eine E-Mail. Fachdaten der Organisationen sind hier nicht sichtbar; „Daten exportieren“ liefert sie vollständig als ZIP zur Übergabe an die Organisation. Nach einer Kündigung erscheinen beendete Verträge unter „Anstehende Löschungen“; das Löschprotokoll steht unten.</p>
+  <p class="mt-2 text-justify text-[15px] leading-relaxed text-leise hyphens-auto">Neue Organisationen freigeben oder sperren (löschen lässt sich jede Organisation außer deiner eigenen; Kunden exportieren ihre Daten vorher selbst) und festlegen, welche Pakete jede Organisation gebucht hat. Der Administrator der Organisation bekommt bei jeder Änderung eine E-Mail. Fachdaten der Organisationen sind hier nicht sichtbar; „Daten exportieren“ liefert sie vollständig als ZIP zur Übergabe an die Organisation. Nach einer Kündigung erscheinen beendete Verträge unter „Anstehende Löschungen“; das Löschprotokoll steht unten.</p>
 
   <?php foreach (flashHolen() as $f): ?>
     <div class="hinweis <?= ($f['art'] ?? 'ok') === 'fehler' ? 'hinweis-fehler' : 'hinweis-ok' ?> mt-6" role="<?= ($f['art'] ?? 'ok') === 'fehler' ? 'alert' : 'status' ?>"><?= e($f['text']) ?></div>
@@ -524,6 +539,29 @@ eingangKopf('Plattform-Verwaltung', 'hanse', 'bg-papier', suiteCss());
     </form>
   </details>
 
+  <?php $wissenGrenzen = WissenDokumente::grenzen(db()); ?>
+  <details class="karte mt-8" data-bleibt>
+    <summary class="karte-kopf cursor-pointer list-none">
+      <span class="karte-titel">Dokumentensuche <span class="font-normal text-leise">· Grenzen je Organisation</span></span>
+      <span class="text-xs text-leise"><?= $wissenGrenzen['datei'] ?> MB je Datei · <?= $wissenGrenzen['org'] ?> MB je Organisation</span>
+    </summary>
+    <form method="post" class="karte-inhalt">
+      <?= csrfFeld() ?><input type="hidden" name="filter" value="<?= e($filter) ?>">
+      <p class="text-sm text-leise">Gilt für alle Organisationen. Der Platz zählt Dateien, Abschnittstext und Suchindex der Dokumente (nicht die Wissensartikel). Bereits aufgenommene Dokumente bleiben bei einer Senkung bestehen, neue werden abgelehnt, bis wieder Platz ist. Der Server braucht <code>upload_max_filesize</code> und <code>post_max_size</code> mindestens in Höhe der Dateigröße.</p>
+      <div class="mt-4 grid gap-3 sm:grid-cols-2">
+        <div>
+          <label class="label" for="wissen-mb-datei">Größte Datei (MB)</label>
+          <input class="input text-right tabular-nums" id="wissen-mb-datei" name="wissen_mb_datei" type="number" min="1" max="<?= WissenDokumente::GRENZE_MB_DATEI ?>" step="1" required value="<?= $wissenGrenzen['datei'] ?>">
+        </div>
+        <div>
+          <label class="label" for="wissen-mb-org">Platz je Organisation (MB)</label>
+          <input class="input text-right tabular-nums" id="wissen-mb-org" name="wissen_mb_org" type="number" min="1" max="<?= WissenDokumente::GRENZE_MB_ORG ?>" step="1" required value="<?= $wissenGrenzen['org'] ?>">
+        </div>
+      </div>
+      <div class="mt-4 flex justify-end"><button type="submit" name="aktion" value="wissen_grenzen" class="btn btn-primaer btn-klein">Grenzen speichern</button></div>
+    </form>
+  </details>
+
   <nav class="mt-8 flex flex-wrap gap-2" aria-label="Nach Status filtern">
     <?php foreach ($reiter as $schluessel => [$text, $n]): $aktiv = $schluessel === $filter; ?>
       <a href="<?= e(url('plattform/index.php', $schluessel === '' ? [] : ['status' => $schluessel])) ?>"
@@ -599,16 +637,27 @@ eingangKopf('Plattform-Verwaltung', 'hanse', 'bg-papier', suiteCss());
               <button type="submit" name="aktion" value="max_benutzer" class="btn btn-rand">Speichern</button>
             </form>
             <?php ['art' => $loeschArt, 'grund' => $loeschGrund] = Plattform::sofortLoeschbar($o, $kdg); ?>
-            <?php if ($loeschArt !== null): ?>
+            <?php if ($loeschArt === 'manuell' && $betreiberFehlt): ?>
+              <p class="text-xs leading-relaxed text-leise lg:w-full" role="note">Löschen geht erst, wenn deine eigene Organisation als <code>KBS_EIGENE_ORG</code> in der Konfiguration steht (jetzt <?= e(KBS_EIGENE_ORG) ?>).</p>
+            <?php elseif ($loeschArt !== null): ?>
               <details class="group lg:w-full">
                 <summary class="btn btn-gefahr w-full list-none">Löschen …</summary>
                 <form method="post" class="mt-2 rounded-lg border border-minus/30 bg-minus/5 p-3">
                   <?= csrfFeld() ?><input type="hidden" name="org" value="<?= (int)$o['id'] ?>"><input type="hidden" name="filter" value="<?= e($filter) ?>">
                   <p class="text-xs leading-relaxed text-tinte">Löscht die Organisation mit allen Benutzern, Buchungen, Rechnungen und Projekten <strong>endgültig</strong>. <?= $loeschArt === 'registrierung'
                       ? 'Die Registrierung ist noch nicht freigegeben; sie erscheint nicht im Löschprotokoll.'
-                      : 'Es gibt keine Datenübergabe. Kunde und Betreiber bekommen eine E-Mail, der Eintrag bleibt ' . Kuendigung::PROTOKOLL_JAHRE . ' Jahre im Löschprotokoll.' ?></p>
-                  <label class="label mt-2" for="best-<?= (int)$o['id'] ?>">Zur Bestätigung LÖSCHEN eingeben</label>
-                  <input class="input" id="best-<?= (int)$o['id'] ?>" name="bestaetigung" autocomplete="off" spellcheck="false" required pattern="LÖSCHEN">
+                      : 'Es gibt keine Datenübergabe. Kunde und Betreiber bekommen eine E-Mail, der Eintrag bleibt ' . Kuendigung::PROTOKOLL_JAHRE . ' Jahre im Löschprotokoll.' ?><?= $kdg !== null ? ' Die laufende Kündigung wird damit abgeschlossen; Export-ZIP und Download-Link verfallen.' : '' ?></p>
+                  <?php if ($loeschArt === 'manuell'): ?>
+                    <label class="mt-2 flex cursor-pointer items-start gap-2 text-xs text-tinte">
+                      <input type="checkbox" class="mt-0.5 size-4 shrink-0 accent-akzent" name="exportiert" value="1" required>
+                      <span>Der Kunde hat seine Daten selbst exportiert (Einstellungen → Datenexport).</span>
+                    </label>
+                    <label class="label mt-2" for="best-<?= (int)$o['id'] ?>">Zur Bestätigung die Organisations-ID <span class="font-mono"><?= e((string)$o['kennung']) ?></span> eingeben</label>
+                    <input class="input font-mono" id="best-<?= (int)$o['id'] ?>" name="bestaetigung" autocomplete="off" spellcheck="false" required>
+                  <?php else: ?>
+                    <label class="label mt-2" for="best-<?= (int)$o['id'] ?>">Zur Bestätigung LÖSCHEN eingeben</label>
+                    <input class="input" id="best-<?= (int)$o['id'] ?>" name="bestaetigung" autocomplete="off" spellcheck="false" required pattern="LÖSCHEN">
+                  <?php endif; ?>
                   <button type="submit" name="aktion" value="loeschen" class="btn btn-gefahr mt-2 w-full" data-bestaetigen="„<?= e($o['name']) ?>“ endgültig löschen? Das lässt sich nicht rückgängig machen.">Endgültig löschen</button>
                 </form>
               </details>

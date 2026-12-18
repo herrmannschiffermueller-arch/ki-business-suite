@@ -3,7 +3,7 @@
 $pdo = Db::get();
 [$org] = testOrg($pdo, 'wiss-schema');
 [$fremd] = testOrg($pdo, 'wiss-fremd');
-$tabellen = ['kategorien', 'artikel', 'fassungen', 'anhaenge', 'verweise', 'index', 'einstellungen', 'protokoll'];
+$tabellen = ['kategorien', 'artikel', 'fassungen', 'anhaenge', 'verweise', 'index', 'einstellungen', 'protokoll', 'dokumente', 'abschnitte', 'abschnitt_index'];
 $da = $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE 'kbs\\_wissen\\_%'")->fetchAll(PDO::FETCH_COLUMN);
 sort($da);
 pruefe($da === array_map(fn($t) => 'kbs_wissen_' . $t, (function () use ($tabellen) { sort($tabellen); return $tabellen; })()), 'Alle Tabellen der Wissensdatenbank angelegt');
@@ -35,6 +35,9 @@ $o = (new Organisationen($pdo))->nachId($org);
 pruefe(substr_count(',' . $o['apps_aus'] . ',', ',wissen,') <= 1, 'Zweimal nachrüsten: wissen höchstens einmal in apps_aus');
 pruefe(Db::SCHEMA_STAND === '2026-12-18-mail-web', 'Schema-Stand angehoben');
 // Bestehende Organisationen ohne Wissens-Tabellen bekommen die App abgeschaltet
+$pdo->exec('DROP TABLE kbs_wissen_abschnitt_index');
+$pdo->exec('DROP TABLE kbs_wissen_abschnitte');
+$pdo->exec('DROP TABLE kbs_wissen_dokumente');
 $pdo->exec('DROP TABLE kbs_wissen_index');
 $pdo->exec('DROP TABLE kbs_wissen_protokoll');
 $pdo->exec('DROP TABLE kbs_wissen_einstellungen');
@@ -50,6 +53,18 @@ pruefe(in_array('wissen', Apps::aus($o['apps_aus']), true), 'Beim ersten Anlegen
 Db::nachruesten($pdo);
 pruefe(substr_count(',' . (new Organisationen($pdo))->nachId($org)['apps_aus'] . ',', ',wissen,') === 1, 'Nochmal nachrüsten ändert nichts');
 
+// Nachrüsten einer Datenbank mit dem alten Stand der Kategorien und Einstellungen (vor der Dokumentensuche)
+$pdo->exec('ALTER TABLE kbs_wissen_kategorien DROP COLUMN sichtbar_app');
+$pdo->exec("ALTER TABLE kbs_wissen_kategorien MODIFY sichtbarkeit ENUM('alle','admin') NOT NULL DEFAULT 'alle'");
+$pdo->exec('ALTER TABLE kbs_wissen_einstellungen DROP COLUMN ki_antwort');
+Db::nachruesten($pdo);
+$spaltenTyp = fn(string $t, string $c) => (string)$pdo->query("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '$t' AND COLUMN_NAME = '$c'")->fetchColumn();
+pruefe(str_contains($spaltenTyp('kbs_wissen_kategorien', 'sichtbarkeit'), "'app'") && $spaltenTyp('kbs_wissen_kategorien', 'sichtbar_app') !== '', 'Nachrüsten: Kategorien kennen die Sichtbarkeit „app“');
+pruefe($spaltenTyp('kbs_wissen_einstellungen', 'ki_antwort') !== '', 'Nachrüsten: Einstellung „KI-Antwort“ vorhanden');
+Db::nachruesten($pdo);
+pruefe(str_contains($spaltenTyp('kbs_wissen_kategorien', 'sichtbarkeit'), "'app'"), 'Nochmal nachrüsten lässt die Spalten stehen');
+
 // ---------- Export ----------
 $tab = (new OrgExport($pdo, $org))->tabellen();
-pruefe(in_array('kbs_wissen_artikel', $tab, true) && in_array('kbs_wissen_fassungen', $tab, true) && !in_array('kbs_wissen_index', $tab, true), 'Export enthält Wissenstabellen, aber nicht den Suchindex');
+pruefe(in_array('kbs_wissen_artikel', $tab, true) && in_array('kbs_wissen_fassungen', $tab, true) && !in_array('kbs_wissen_index', $tab, true)
+    && !in_array('kbs_wissen_abschnitte', $tab, true) && !in_array('kbs_wissen_abschnitt_index', $tab, true), 'Export enthält Wissenstabellen, aber nicht den Suchindex und die Abschnitte');

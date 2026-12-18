@@ -5,7 +5,7 @@ declare(strict_types=1);
 final class Kontakte
 {
     public const FELDER = [
-        'anrede' => 20, 'vorname' => 80, 'nachname' => 80, 'firmenname' => 150, 'position' => 100, 'email' => 190, 'telefon' => 40,
+        'anrede' => 20, 'vorname' => 80, 'nachname' => 80, 'firmenname' => 150, 'position' => 100, 'email' => 190, 'rechnungsmail' => 190, 'telefon' => 40,
         'mobil' => 40, 'fax' => 40, 'strasse' => 150, 'plz' => 10, 'ort' => 100, 'land' => 60, 'website' => 190, 'ust_id' => 20,
     ];
     /** Felder, die eine Person aus ihrer Firma übernimmt. */
@@ -149,6 +149,9 @@ final class Kontakte
         if ($w['email'] !== '' && !filter_var($w['email'], FILTER_VALIDATE_EMAIL)) {
             throw new EingabeFehler('Die E-Mail-Adresse ist ungültig.');
         }
+        if ($w['rechnungsmail'] !== '' && !filter_var($w['rechnungsmail'], FILTER_VALIDATE_EMAIL)) {
+            throw new EingabeFehler('Die Rechnungsmail ist keine gültige E-Mail-Adresse.');
+        }
         if ($w['website'] !== '' && !preg_match('#^https?://#i', $w['website'])) {
             $w['website'] = 'https://' . $w['website'];
         }
@@ -181,6 +184,10 @@ final class Kontakte
         $w['typ'] = $typ;
         $w['firma_id'] = $firmaId;
         $w['kontakt_rolle'] = $rolle;
+        // Die Rechnungsmail gehört zur Rolle: ohne sie bliebe eine unsichtbare Adresse wirksam
+        if ($rolle !== 'rechnungskontakt') {
+            $w['rechnungsmail'] = '';
+        }
         $w['kunde'] = !empty($d['kunde']) ? 1 : 0;
         $w['lieferant'] = !empty($d['lieferant']) ? 1 : 0;
         $w['notiz'] = mb_substr(trim((string)($d['notiz'] ?? '')), 0, 5000);

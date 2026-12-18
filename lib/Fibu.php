@@ -123,6 +123,9 @@ final class Fibu
         if (self::anzahlBuchungen($pdo, $orgId) > 0) {
             throw new EingabeFehler('Art der Buchführung und Kontenrahmen lassen sich nur ändern, solange es noch keine Buchungen gibt.');
         }
+        if (($modus !== 'doppik' || $rahmen !== $bisher) && Anlagen::anzahl($pdo, $orgId) > 0) {
+            throw new EingabeFehler('Im Anlagenverzeichnis sind Anlagen erfasst. Bitte zuerst dort löschen.');
+        }
         $pdo->prepare('UPDATE kbs_organisationen SET fibu_modus = ?, kontenrahmen = ? WHERE id = ?')->execute([$modus, $rahmen, $orgId]);
         if ($rahmen !== $bisher) {
             // Kein Konto ist bebucht (siehe oben): Kontenplan neu aus dem gewählten Kontenrahmen.

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Konnektoren mit eigener Verbindung je Benutzer (Slack, Zoom, Microsoft 365, LinkedIn), im Gegensatz zu Gmail und Google (persönliche Zugänge
+ * Konnektoren mit eigener Verbindung je Benutzer (Slack, Zoom, Microsoft 365, LinkedIn, Notion, Supabase), im Gegensatz zu Gmail und Google (persönliche Zugänge
  * des Besitzers, AgentBausteine).
  *
  * - Ein Administrator der Organisation hinterlegt die App, die die Organisation beim Anbieter angelegt hat
@@ -96,6 +96,42 @@ final class Konnektor
                 'Unter „Auth“ bei „Authorized redirect URLs for your app“ die Rücksprungadresse von unten eintragen. Die Rechte {rechte} erscheinen dort, sobald die Produkte freigeschaltet sind.',
                 'Unter „Auth“ Client ID und Primary Client Secret kopieren und hier eintragen.',
                 'Hinweis: LinkedIn erteilt Zugänge für 60 Tage ohne Erneuerung – danach verbindet jeder Benutzer sein Konto neu.',
+            ],
+        ],
+        'notion' => [
+            'name' => 'Notion',
+            'anmelden' => 'https://api.notion.com/v1/oauth/authorize',
+            'token' => 'https://api.notion.com/v1/oauth/token',
+            'rechte_feld' => null, // die Rechte stehen in der App; die Seiten wählt jeder beim Verbinden
+            'rechte' => [],
+            'client' => 'basic',
+            'konto_url' => null, // der Name des Workspaces kommt mit dem Token
+            'parameter' => ['owner' => 'user'],
+            'json' => true,
+            'token_kopf' => ['Notion-Version: 2026-03-11'],
+            'anleitung' => [
+                'Unter app.notion.com/developers/connections „New connection“ wählen, einen Namen (z. B. „KI Business Suite“) angeben und bei „Authentication method“ „OAuth“ wählen.',
+                'Die Rücksprungadresse von unten als „Redirect URI“ eintragen und bei „Installable in“ „Any workspace“ wählen (lässt sich später nicht ändern).',
+                'Im Reiter „Configuration“ bei den Rechten „Read content“, „Update content“ und „Insert content“ einschalten; Benutzerinformationen braucht die Suite nicht.',
+                'Dort „OAuth client ID“ und „OAuth client secret“ kopieren und hier eintragen.',
+                'Beim Verbinden wählt jeder Benutzer selbst, welche Seiten der KI-Assistent sehen darf; Unterseiten gehören dazu.',
+            ],
+        ],
+        'supabase' => [
+            'name' => 'Supabase',
+            'anmelden' => 'https://api.supabase.com/v1/oauth/authorize',
+            'token' => 'https://api.supabase.com/v1/oauth/token',
+            'rechte_feld' => null, // die Rechte stehen in der App bei Supabase
+            'rechte' => [],
+            'client' => 'basic',
+            'konto_url' => 'https://api.supabase.com/v1/organizations',
+            'pkce' => true,
+            'anleitung' => [
+                'Im Supabase-Dashboard (supabase.com/dashboard) bei eurer Organisation den Reiter „OAuth Apps“ öffnen, „Publish OAuth app“ wählen und einen Namen (z. B. „KI Business Suite“) angeben.',
+                'Die Rücksprungadresse von unten als Rücksprungadresse (Redirect/Callback URL) eintragen.',
+                'Bei den Rechten (Scopes) einschalten: Organizations „Read“, Projects „Read“, Database „Read“ und „Write“. Mehr braucht die Suite nicht; wer nur lesen lassen will, lässt Database „Write“ weg.',
+                'Mit „Confirm“ speichern, Client ID und Client Secret kopieren und hier eintragen.',
+                'Verbinden kann sich nur, wessen Rolle in der Supabase-Organisation diese Rechte selbst hat.',
             ],
         ],
     ];
@@ -261,6 +297,14 @@ final class Konnektor
         if ($d['rechte_feld'] !== null) {
             $parameter[$d['rechte_feld']] = implode($d['rechte_trenner'] ?? ',', self::rechte($dienst, $app));
         }
+        $parameter += $d['parameter'] ?? [];
+        if (!empty($d['pkce'])) {
+            // PKCE: Der Prüfwert bleibt in der Sitzung, an den Anbieter geht nur sein Hash
+            $pruefwert = bin2hex(random_bytes(32));
+            $sitzung['konnektor_anmeldung']['pkce'] = $pruefwert;
+            $parameter['code_challenge'] = rtrim(strtr(base64_encode(hash('sha256', $pruefwert, true)), '+/', '-_'), '=');
+            $parameter['code_challenge_method'] = 'S256';
+        }
         if ($dienst === 'microsoft') {
             $parameter['prompt'] = 'select_account';
         }
@@ -295,7 +339,8 @@ final class Konnektor
         if ($code === '' || $app === null) {
             throw new EingabeFehler(self::name($dienst) . ' hat keinen Code geliefert.');
         }
-        $token = self::token($dienst, $app, ['grant_type' => 'authorization_code', 'code' => $code, 'redirect_uri' => $ruecksprung]);
+        $token = self::token($dienst, $app, ['grant_type' => 'authorization_code', 'code' => $code, 'redirect_uri' => $ruecksprung]
+            + (isset($s['pkce']) ? ['code_verifier' => (string)$s['pkce']] : []));
         $token['konto'] = $token['konto'] !== '' ? $token['konto'] : self::kontoName($dienst, $token['access_token']);
         if (self::teile($dienst) !== []) {
             // Welche Teile mit dieser Anmeldung Rechte bekommen haben; die eigene Auswahl bleibt bei „Neu verbinden“
@@ -317,7 +362,8 @@ final class Konnektor
     private static function token(string $dienst, array $app, array $felder): array
     {
         $d = self::DIENSTE[$dienst];
-        $kopf = ['content-type: application/x-www-form-urlencoded', 'accept: application/json'];
+        $json = !empty($d['json']);
+        $kopf = ['content-type: ' . ($json ? 'application/json' : 'application/x-www-form-urlencoded'), 'accept: application/json', ...($d['token_kopf'] ?? [])];
         if ($d['client'] === 'basic') {
             $kopf[] = 'authorization: Basic ' . base64_encode($app['client_id'] . ':' . $app['client_secret']);
         } else {
@@ -328,7 +374,7 @@ final class Konnektor
         }
         [$status, , $body] = ($d['token_methode'] ?? 'POST') === 'GET'
             ? self::senden('GET', self::adresse($d['token'], $app) . '?' . http_build_query($felder), ['accept: application/json'], null)
-            : self::senden('POST', self::adresse($d['token'], $app), $kopf, http_build_query($felder));
+            : self::senden('POST', self::adresse($d['token'], $app), $kopf, $json ? json_encode($felder, JSON_UNESCAPED_SLASHES) : http_build_query($felder));
         $j = json_decode($body, true);
         $j = is_array($j) ? $j : [];
         // Slack: Der Benutzer-Token steht beim Einlösen unter authed_user, bei der Erneuerung oben
@@ -343,7 +389,7 @@ final class Konnektor
             'access_token' => (string)$t['access_token'],
             'refresh_token' => (string)($t['refresh_token'] ?? ''),
             'ablauf' => isset($t['expires_in']) ? time() + (int)$t['expires_in'] : 0, // 0 = läuft nicht ab
-            'konto' => isset($j['team']['name']) ? (string)$j['team']['name'] : '',
+            'konto' => mb_substr((string)($j['team']['name'] ?? $j['workspace_name'] ?? ''), 0, 200),
         ];
     }
 
@@ -359,7 +405,7 @@ final class Konnektor
             return '';
         }
         $j = json_decode($body, true);
-        return $status < 400 && is_array($j) ? mb_substr((string)($j['email'] ?? $j['mail'] ?? $j['userPrincipalName'] ?? $j['display_name'] ?? $j['name'] ?? ''), 0, 200) : '';
+        return $status < 400 && is_array($j) ? mb_substr((string)($j['email'] ?? $j['mail'] ?? $j['userPrincipalName'] ?? $j['display_name'] ?? $j['name'] ?? $j[0]['name'] ?? ''), 0, 200) : '';
     }
 
     public static function erneuernHinweis(string $dienst): string
@@ -367,11 +413,14 @@ final class Konnektor
         return 'Die Verbindung zu ' . self::name($dienst) . ' ist abgelaufen oder wurde widerrufen. Bitte unter Kommunikation → Konnektoren neu verbinden.';
     }
 
-    /** Gültiges Zugriffstoken des Benutzers; erneuert es kurz vor dem Ablauf und speichert die neuen Token sofort. */
-    public static function zugriffstoken(PDO $pdo, int $orgId, int $benutzerId, string $dienst): string
+    /**
+     * Gültiges Zugriffstoken des Benutzers; erneuert es kurz vor dem Ablauf und speichert die neuen Token sofort. Mit
+     * $erneuern auch ohne bekannten Ablauf (Notion nennt keinen: erneuert wird, wenn der Dienst 401 antwortet).
+     */
+    public static function zugriffstoken(PDO $pdo, int $orgId, int $benutzerId, string $dienst, bool $erneuern = false): string
     {
         $v = self::verbindung($pdo, $orgId, $benutzerId, $dienst) ?? throw new EingabeFehler(self::name($dienst) . ' ist nicht verbunden.');
-        if ((int)$v['ablauf'] === 0 || (int)$v['ablauf'] > time() + 60) {
+        if (!$erneuern && ((int)$v['ablauf'] === 0 || (int)$v['ablauf'] > time() + 60)) {
             return (string)$v['access_token'];
         }
         if ((string)$v['refresh_token'] === '') {

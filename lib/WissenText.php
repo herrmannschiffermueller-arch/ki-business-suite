@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Liest den Text aus Anhängen der Wissensdatenbank aus, damit er durchsuchbar wird: TXT, CSV, DOCX, XLSX und PDF mit
+ * Liest den Text aus Anhängen der Wissensdatenbank aus, damit er durchsuchbar wird: TXT, MD, CSV, DOCX, ODT, XLSX und PDF mit
  * Textebene (ohne PHP-Erweiterung zip, nur mit zlib). Wirft nie: Was sich nicht auslesen lässt (Scan, kaputte oder zu große
  * Datei, unbekanntes Format), ergibt null. Grenzen: höchstens 2 MB Text, entpackt höchstens 20 MB und 500 Einträge je
  * Datei, höchstens 10 Sekunden Laufzeit.
@@ -14,16 +14,18 @@ final class WissenText
     public const MAX_EINTRAEGE = 500;
     public const MAX_SEKUNDEN = 10;
 
-    public static function auslesen(string $inhalt, string $mime, string $name): ?string
+    /** @param bool $seitenmarken PDF-Seiten durch einen Seitenvorschub (\f) trennen, damit sich Seitenzahlen angeben lassen */
+    public static function auslesen(string $inhalt, string $mime, string $name, bool $seitenmarken = false): ?string
     {
         try {
             $ende = microtime(true) + self::MAX_SEKUNDEN;
             $endung = strtolower(pathinfo($name, PATHINFO_EXTENSION));
             $text = match (true) {
-                $mime === 'application/pdf' || $endung === 'pdf' => WissenPdf::text($inhalt, $ende),
+                $mime === 'application/pdf' || $endung === 'pdf' => WissenPdf::text($inhalt, $ende, $seitenmarken),
                 str_contains($mime, 'wordprocessingml') || $endung === 'docx' => self::docx($inhalt),
+                str_contains($mime, 'opendocument.text') || $endung === 'odt' => self::odt($inhalt),
                 str_contains($mime, 'spreadsheetml') || $endung === 'xlsx' => self::xlsx($inhalt),
-                in_array($mime, ['text/plain', 'text/csv'], true) || in_array($endung, ['txt', 'csv'], true) => self::klartext($inhalt),
+                in_array($mime, ['text/plain', 'text/csv', 'text/markdown'], true) || in_array($endung, ['txt', 'csv', 'md'], true) => self::klartext($inhalt),
                 default => null,
             };
             if ($text === null) {
@@ -59,6 +61,17 @@ final class WissenText
         }
         $xml = preg_replace('#<w:instrText[^>]*>.*?</w:instrText>#s', '', $xml) ?? $xml;
         $xml = preg_replace(['#</w:p>#', '#<w:tab\s*/>#', '#<w:br\s*/>#'], ["\n", "\t", "\n"], $xml) ?? $xml;
+        return self::xmlText($xml);
+    }
+
+    private static function odt(string $inhalt): ?string
+    {
+        $dateien = self::zipLesen($inhalt, ['content.xml']);
+        $xml = $dateien['content.xml'] ?? null;
+        if ($xml === null) {
+            return null;
+        }
+        $xml = preg_replace(['#</text:(?:p|h)>#', '#<text:tab\s*/>#', '#<text:line-break\s*/>#', '#<text:s\b[^>]*/>#'], ["\n", "\t", "\n", ' '], $xml) ?? $xml;
         return self::xmlText($xml);
     }
 

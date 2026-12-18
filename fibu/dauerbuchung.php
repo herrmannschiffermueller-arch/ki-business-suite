@@ -89,13 +89,10 @@ if (istPost()) {
             'start_am' => $w['start_am'], 'ende_am' => $w['ende_am'], 'typ' => $w['typ'], 'konto_id' => (int)$w['konto_id'], 'kategorie_id' => (int)$w['kategorie_id'],
             'ust_satz' => (int)$w['ust_satz'], 'soll_konto' => $w['soll_konto'], 'haben_konto' => $w['haben_konto'], 'ust' => $w['ust'],
         ];
-        if ($d) {
-            $dauer->aendern($id, $eingabe);
-            flash('Gespeichert. Die Änderung gilt für alle noch nicht gebuchten Termine.' . dauerDateiAblegen($fibuArchiv, $datei, $id, (string)$d['start_am']));
-            umleiten('fibu/dauerbuchungen.php');
-        }
         $rueck = (string)($_POST['rueck'] ?? '');
-        if ($w['start_am'] < date('Y-m-d') && $rueck === '') {
+        // Rückfrage nur, wenn ein Start neu gesetzt wird: beim Anlegen oder beim Ändern ohne gebuchten Termin
+        $neuerStart = !$d || ((int)$d['gebucht'] === 0 && $w['start_am'] !== $d['start_am']);
+        if ($neuerStart && $w['start_am'] < date('Y-m-d') && $rueck === '') {
             $rueckfrage = $dauer->vorschau($eingabe);
             if ($rueckfrage['anzahl'] === 0) {
                 $rueckfrage = null;
@@ -105,9 +102,16 @@ if (istPost()) {
             }
         }
         if ($rueckfrage === null) {
-            $neuId = $dauer->anlegen($eingabe, $rueck === 'ja');
+            if ($d) {
+                $dauer->aendern($id, $eingabe, $rueck === 'ja');
+                $neuId = $id;
+                $meldung = 'Gespeichert. Die Änderung gilt für alle noch nicht gebuchten Termine.';
+            } else {
+                $neuId = $dauer->anlegen($eingabe, $rueck === 'ja');
+                $meldung = 'Dauerbuchung angelegt.';
+            }
             $erg = $dauer->nachholen();
-            flash('Dauerbuchung angelegt.' . ($erg['gebucht'] > 0 ? ' ' . $erg['gebucht'] . ($erg['gebucht'] === 1 ? ' Buchung' : ' Buchungen') . ' gebucht.' : '') . dauerDateiAblegen($fibuArchiv, $datei, $neuId, $w['start_am']));
+            flash($meldung . ($erg['gebucht'] > 0 ? ' ' . $erg['gebucht'] . ($erg['gebucht'] === 1 ? ' Buchung' : ' Buchungen') . ' gebucht.' : '') . dauerDateiAblegen($fibuArchiv, $datei, $neuId, $w['start_am']));
             foreach ($erg['fehler'] as $f) {
                 if ((int)$f['id'] === $neuId) {
                     flash('Der Termin vom ' . datumDe($f['termin']) . ' konnte nicht gebucht werden: ' . $f['grund'], 'fehler');
@@ -186,11 +190,12 @@ $ustOptionen = ['' => '–'] + ($kleinunternehmer ? [] : DpBuchungen::UST_BEZEIC
     <div><label class="label" for="intervall">Intervall</label><select class="select" id="intervall" name="intervall"><?php foreach (Dauerbuchungen::INTERVALLE as $k => [$name]): ?><option value="<?= $k ?>" <?= $w['intervall'] === $k ? 'selected' : '' ?>><?= e($name) ?></option><?php endforeach; ?></select></div>
     <div>
       <label class="label" for="start">Erster Termin</label>
-      <?php if ($d): ?>
+      <?php if ($d && (int)$d['gebucht'] > 0): ?>
         <input class="input" type="date" id="start" value="<?= e($w['start_am']) ?>" disabled><input type="hidden" name="start_am" value="<?= e($w['start_am']) ?>">
-        <p class="hilfe">Nächster Termin: <?= $d['status'] === 'aktiv' ? datumDe($d['naechster_termin']) : 'keiner (beendet)' ?>.</p>
+        <p class="hilfe">Nächster Termin: <?= $d['status'] === 'aktiv' ? datumDe($d['naechster_termin']) : 'keiner (beendet)' ?>. Seit der ersten Buchung steht der erste Termin fest; für einen anderen Rhythmus beenden und neu anlegen.</p>
       <?php else: ?>
         <input class="input" type="date" id="start" name="start_am" value="<?= e($w['start_am']) ?>" required>
+        <?php if ($d): ?><p class="hilfe">Noch nichts gebucht, der Termin ist änderbar. Nächster Termin: <?= $d['status'] === 'aktiv' ? datumDe($d['naechster_termin']) : 'keiner (beendet)' ?>.</p><?php endif; ?>
       <?php endif; ?>
     </div>
     <div><label class="label" for="ende">Letzter Termin (optional)</label><input class="input" type="date" id="ende" name="ende_am" value="<?= e($w['ende_am']) ?>"><p class="hilfe">Leer lassen, wenn die Buchung unbefristet läuft.</p></div>

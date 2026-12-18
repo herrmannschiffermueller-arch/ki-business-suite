@@ -52,6 +52,7 @@ $zeile = fn(string $label, string $wert) => $wert === '' ? '' : '<div class="gri
         <div class="mt-3 flex gap-2"><?= Kontakte::rolleName($k) !== '' ? '<span class="badge badge-akzent">' . e(Kontakte::rolleName($k)) . '</span>' : '' ?><?= $k['kunde'] ? '<span class="badge badge-akzent">Kunde</span>' : '' ?><?= $k['lieferant'] ? '<span class="badge">Lieferant</span>' : '' ?></div>
         <dl class="mt-4 divide-y divide-linie text-sm">
           <?= $zeile('E-Mail', $k['email'] ? '<a href="mailto:' . e($k['email']) . '">' . e($k['email']) . '</a>' : '') ?>
+          <?= $zeile('Rechnungsmail', !empty($k['rechnungsmail']) ? '<a href="mailto:' . e($k['rechnungsmail']) . '">' . e($k['rechnungsmail']) . '</a>' : '') ?>
           <?= $zeile('Telefon', $k['telefon'] ? '<a href="tel:' . e(preg_replace('/[^\d+]/', '', $k['telefon'])) . '">' . e($k['telefon']) . '</a>' : '') ?>
           <?= $zeile('Mobil', $k['mobil'] ? '<a href="tel:' . e(preg_replace('/[^\d+]/', '', $k['mobil'])) . '">' . e($k['mobil']) . '</a>' : '') ?>
           <?= $zeile('Fax', e((string)$k['fax'])) ?>

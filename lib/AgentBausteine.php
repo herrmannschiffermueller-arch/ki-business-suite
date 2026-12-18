@@ -25,6 +25,8 @@ final class AgentBausteine
         'zoom' => ['Zoom', 'Meetings, Aufzeichnungen und Transkripte lesen; Meetings anlegen, ändern und absagen nur nach Freigabe. Mit eigener Zoom-App der Organisation, jeder Benutzer verbindet sein Konto.'],
         'microsoft' => ['Microsoft 365', 'Teams, Outlook-Mail, Outlook-Kalender und OneDrive lesen; senden, anlegen, ändern und löschen nur nach Freigabe. Mit eigener Entra-App der Organisation, jeder Benutzer verbindet sein Konto.'],
         'linkedin' => ['LinkedIn', 'Beiträge im eigenen LinkedIn-Profil veröffentlichen (Text, optional ein Bild), nur nach Freigabe. Mit eigener LinkedIn-App der Organisation, jeder Benutzer verbindet sein Konto.'],
+        'notion' => ['Notion', 'Seiten und Datenbanken suchen und lesen; Seiten anlegen, Text anhängen und Einträge ändern nur nach Freigabe. Mit eigener Notion-App der Organisation, jeder Benutzer verbindet sein Konto und wählt die Seiten.'],
+        'supabase' => ['Supabase', 'Projekte und Tabellen ansehen und Abfragen ausführen; SQL mit Änderungen nur nach Freigabe. Mit eigener Supabase-OAuth-App der Organisation, jeder Benutzer verbindet sein Konto.'],
     ];
 
     /**

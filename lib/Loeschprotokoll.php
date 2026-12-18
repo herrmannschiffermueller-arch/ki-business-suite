@@ -2,13 +2,13 @@
 declare(strict_types=1);
 
 /**
- * Löschprotokoll der Organisationen, die der Betreiber ohne Kündigung sofort löscht: abgelaufene Testkonten und Konten
- * ohne gebuchte Pakete (Tabelle kbs_loeschprotokoll). Löschungen nach einer Kündigung stehen in kbs_kuendigungen.
+ * Löschprotokoll der Organisationen, die der Betreiber ohne Kündigung sofort löscht: abgelaufene Testkonten, Konten ohne
+ * gebuchte Pakete und von Hand gelöschte Kunden (Tabelle kbs_loeschprotokoll). Mit Kündigung steht es in kbs_kuendigungen.
  * Gespeichert werden nur Angaben zur Organisation, keine zum Kunden-Administrator.
  */
 final class Loeschprotokoll
 {
-    public const ARTEN = ['testkonto' => 'Testkonto', 'altbestand' => 'Ohne Pakete'];
+    public const ARTEN = ['testkonto' => 'Testkonto', 'altbestand' => 'Ohne Pakete', 'manuell' => 'Manuell'];
 
     public function __construct(private PDO $pdo)
     {

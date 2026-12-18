@@ -45,7 +45,7 @@ $zusatzSkripte = ['js/kontakt.js', 'js/spracheingabe.js'];
 require __DIR__ . '/../includes/kopf.php';
 $feld = function (string $name, string $label, string $typ = 'text', string $extra = '') use ($w): string {
     // Spracheingabe (assets/js/spracheingabe.js): Art der Nachbearbeitung je Feld; Felder ohne Eintrag werden als Text übernommen.
-    $sprache = ['email' => 'email', 'website' => 'website', 'telefon' => 'telefon', 'mobil' => 'telefon', 'fax' => 'telefon', 'plz' => 'plz', 'ust_id' => 'ust'][$name] ?? 'text';
+    $sprache = ['email' => 'email', 'rechnungsmail' => 'email', 'website' => 'website', 'telefon' => 'telefon', 'mobil' => 'telefon', 'fax' => 'telefon', 'plz' => 'plz', 'ust_id' => 'ust'][$name] ?? 'text';
     return '<div><label class="label" for="f-' . $name . '">' . e($label) . '</label><input class="input" id="f-' . $name . '" name="' . $name . '" type="' . $typ . '" value="' . e((string)($w[$name] ?? '')) . '" maxlength="' . (Kontakte::FELDER[$name] ?? 255) . '" data-sprache="' . $sprache . '" ' . $extra . '></div>';
 };
 ?>
@@ -55,6 +55,7 @@ $feld = function (string $name, string $label, string $typ = 'text', string $ext
   <div class="karte-inhalt grid gap-4 sm:grid-cols-6">
     <div class="sm:col-span-3"><label class="label" for="f-typ">Art des Kontakts</label><select class="select" id="f-typ" name="typ" data-kontakt-art><?= optionen(['firma' => 'Firma', 'person' => 'Person'], $w['typ']) ?></select></div>
     <div class="sm:col-span-3"><label class="label" for="f-rolle">Rolle</label><select class="select" id="f-rolle" name="kontakt_rolle"><option value="">– keine –</option><?= optionen(Kontakte::ROLLEN, (string)($w['kontakt_rolle'] ?? '')) ?></select></div>
+    <div class="sm:col-span-6" data-rolle="rechnungskontakt"><?= $feld('rechnungsmail', 'Rechnungsmail', 'email') ?><p class="hilfe">Dorthin gehen Rechnungen und Gutschriften, auch wenn sie an die Firma gerichtet sind. Leer lassen, um die normale E-Mail zu verwenden.</p></div>
     <div class="sm:col-span-6" data-nur="firma"><?= $feld('firmenname', 'Firmenname *', 'text', 'required' . ($istFirma ? ' autofocus' : '')) ?></div>
       <div class="sm:col-span-2" data-nur="person"><label class="label" for="f-anrede">Anrede</label><select class="select" id="f-anrede" name="anrede"><?= optionen(array_combine(Kontakte::ANREDEN, ['–', 'Frau', 'Herr', 'Divers']), $w['anrede']) ?></select></div>
       <div class="sm:col-span-2" data-nur="person"><?= $feld('vorname', 'Vorname', 'text', $istFirma ? '' : 'autofocus') ?></div>

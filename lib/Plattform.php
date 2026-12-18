@@ -243,79 +243,122 @@ final class Plattform
     }
 
     /**
-     * Darf die Organisation ohne Kündigung sofort gelöscht werden? $laufende = laufende Kündigung oder null.
-     * Genau eines ist null: 'art' (registrierung, testkonto, altbestand) oder 'grund' (Ablehnung).
+     * Wie darf der Betreiber die Organisation löschen? $laufende = laufende Kündigung oder null. Genau eines ist null:
+     * 'art' oder 'grund' (Ablehnung, nur für die Betreiber-Organisation). 'registrierung', 'testkonto' und 'altbestand'
+     * verlangen nur „LÖSCHEN“; 'manuell' (Vertragskunden, laufender Test, gekündigt, beendet) Organisations-ID und Haken.
      * @return array{art:?string,grund:?string}
      */
     public static function sofortLoeschbar(array $org, ?array $laufende, ?int $jetzt = null): array
     {
         $ja = static fn(string $art): array => ['art' => $art, 'grund' => null];
-        $nein = static fn(string $grund): array => ['art' => null, 'grund' => $grund];
         if (AgentBausteine::eigeneOrg($org)) {
-            return $nein('Die Betreiber-Organisation lässt sich nicht löschen.');
+            return ['art' => null, 'grund' => 'Die Betreiber-Organisation lässt sich nicht löschen.'];
         }
         if ($laufende !== null || ($org['freigabe_status'] ?? '') === 'beendet') {
-            return $nein('Es läuft eine Kündigung – gelöscht wird am Ende unter „Anstehende Löschungen“.');
+            return $ja('manuell');
         }
         if (($org['freigabe_status'] ?? '') === 'wartend') {
             return $ja('registrierung');
         }
         if (Apps::imTestmodus($org)) {
-            return Apps::testAbgelaufen($org, $jetzt) ? $ja('testkonto')
-                : $nein('Der Testzeitraum läuft bis ' . Apps::testBisText($org, $jetzt) . ' – bis dahin nur sperren, danach löschen.');
+            return $ja(Apps::testAbgelaufen($org, $jetzt) ? 'testkonto' : 'manuell');
         }
-        if (Apps::pakete($org['paket'] ?? null) === []) {
-            return $ja('altbestand');
-        }
-        return $nein('Vertragskunden werden nur über „Kündigung erfassen“ gelöscht.');
+        return $ja(Apps::pakete($org['paket'] ?? null) === [] ? 'altbestand' : 'manuell');
+    }
+
+    /** Gibt es die Organisation zu KBS_EIGENE_ORG? Sonst ist nicht erkennbar, welche dem Betreiber gehört. */
+    public function betreiberFehlt(): bool
+    {
+        $stmt = $this->pdo->prepare('SELECT 1 FROM kbs_organisationen WHERE kennung = ?');
+        $stmt->execute([KBS_EIGENE_ORG]);
+        return $stmt->fetchColumn() === false;
     }
 
     /**
-     * Löschknopf der Plattform-Verwaltung: prüft die Regeln (sofortLoeschbar) unter der Zeilensperre der Organisation,
-     * schreibt bei Testkonten und Konten ohne Pakete den Protokolleintrag und löscht in derselben Transaktion – ohne
-     * Eintrag keine Löschung. Dateien erst nach dem Commit, danach die Nachricht an den Betreiber (nicht bei abgelehnten
-     * Registrierungen). Die Mail an den Kunden verschickt die Seite. $durch = Benutzername des Plattform-Administrators.
+     * Löschknopf der Plattform-Verwaltung: prüft Regeln (sofortLoeschbar) und Bestätigung unter der Zeilensperre der
+     * Organisation, protokolliert (außer bei Registrierungen und laufender Kündigung, deren Zeile ist das Protokoll) und
+     * löscht in derselben Transaktion – ohne Eintrag keine Löschung. Bei laufender Kündigung unter deren Sperre; danach
+     * wird sie abgeschlossen. Noch nicht gestellte Abrechnungen entfallen. Dateien erst nach dem Commit, danach die
+     * Nachricht an den Betreiber (nicht bei abgelehnten Registrierungen). Die Mail an den Kunden verschickt die Seite.
+     * $durch = Benutzername des Plattform-Administrators. $exportiert = Haken „Kunde hat seine Daten exportiert“.
      *
-     * @return array{org:array,art:string}|null null = die Organisation gab es nicht mehr @throws EingabeFehler
+     * 'entfallen' = entfallene Abrechnungen, 'jahresrechnungen' = Nummern der noch laufenden, bereits gestellten
+     * Jahresrechnungen (eine Erstattung entsteht nicht von selbst).
+     * @return array{org:array,art:string,entfallen:array,jahresrechnungen:array}|null null = gab es nicht mehr @throws EingabeFehler
      */
-    public function sofortLoeschen(int $orgId, string $bestaetigung, string $durch, ?int $jetzt = null): ?array
+    public function sofortLoeschen(int $orgId, string $bestaetigung, string $durch, ?int $jetzt = null, bool $exportiert = false): ?array
     {
         $jetzt ??= time();
         if ($this->organisation($orgId) === null) {
             return null;
         }
-        if (trim($bestaetigung) !== 'LÖSCHEN') {
-            throw new EingabeFehler('Zum Löschen bitte LÖSCHEN in das Feld schreiben. Es wurde nichts gelöscht.');
-        }
         $kuendigungen = new Kuendigung($this->pdo);
-        $this->pdo->beginTransaction();
-        try {
-            $kuendigungen->orgSperren($orgId);
-            $org = $this->organisation($orgId);
-            ['art' => $art, 'grund' => $grund] = self::sofortLoeschbar($org, $kuendigungen->laufende($orgId), $jetzt);
-            if ($art === null) {
-                throw new EingabeFehler($grund);
-            }
-            if ($art !== 'registrierung') {
-                (new Loeschprotokoll($this->pdo))->eintragen($org, $art, $durch, $jetzt);
-            }
-            $dateien = $this->datenbankLoeschen($orgId);
-            $this->pdo->commit();
-        } catch (Throwable $ex) {
-            if ($this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
-            throw $ex;
-        }
-        $this->dateienLoeschen($orgId, $org, $dateien);
-        if ($art !== 'registrierung') {
+        $laufende = $kuendigungen->laufende($orgId);
+        $tun = function () use ($orgId, $bestaetigung, $durch, $jetzt, $exportiert, $kuendigungen): array {
+            $this->pdo->beginTransaction();
             try {
-                Mail::senden(Freigabe::empfaenger(), '', self::geloeschtBetreiberMail($org, $art, $durch, $jetzt));
+                $kuendigungen->orgSperren($orgId);
+                $org = $this->organisation($orgId) ?? throw new EingabeFehler('Die Organisation existiert nicht mehr.');
+                $kdg = $kuendigungen->laufende($orgId);
+                ['art' => $art, 'grund' => $grund] = self::sofortLoeschbar($org, $kdg, $jetzt);
+                if ($art === null) {
+                    throw new EingabeFehler($grund);
+                }
+                if ($art === 'manuell') {
+                    if ($this->betreiberFehlt()) {
+                        throw new EingabeFehler('Deine eigene Organisation ist nicht eingetragen (KBS_EIGENE_ORG in der Konfiguration) – erst dann lässt sich sie vor dem Löschen schützen. Es wurde nichts gelöscht.');
+                    }
+                    if (trim($bestaetigung) !== (string)$org['kennung']) {
+                        throw new EingabeFehler('Zum Löschen bitte die Organisations-ID ' . $org['kennung'] . ' eingeben. Es wurde nichts gelöscht.');
+                    }
+                    if (!$exportiert) {
+                        throw new EingabeFehler('Bitte bestätigen, dass der Kunde seine Daten selbst exportiert hat. Es wurde nichts gelöscht.');
+                    }
+                } elseif (trim($bestaetigung) !== 'LÖSCHEN') {
+                    throw new EingabeFehler('Zum Löschen bitte LÖSCHEN in das Feld schreiben. Es wurde nichts gelöscht.');
+                }
+                if ($art !== 'registrierung' && $kdg === null) {
+                    (new Loeschprotokoll($this->pdo))->eintragen($org, $art, $durch, $jetzt);
+                }
+                $abrechnungen = $this->abrechnungenBeenden($orgId, $jetzt);
+                $dateien = $this->datenbankLoeschen($orgId);
+                $this->pdo->commit();
             } catch (Throwable $ex) {
-                KundeWerden::protokoll('Organisation ' . $org['kennung'] . ' gelöscht, Nachricht an den Betreiber nicht verschickt: ' . $ex->getMessage());
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                throw $ex;
+            }
+            $kuendigungen->abschliessen($orgId, $jetzt);
+            $this->dateienLoeschen($orgId, $org, $dateien);
+            return ['org' => $org, 'art' => $art] + $abrechnungen;
+        };
+        $ergebnis = $laufende === null ? $tun() : $kuendigungen->sperren((int)$laufende['id'], $tun);
+        if ($ergebnis['art'] !== 'registrierung') {
+            try {
+                Mail::senden(Freigabe::empfaenger(), '', self::geloeschtBetreiberMail($ergebnis['org'], $ergebnis['art'], $durch, $jetzt));
+            } catch (Throwable $ex) {
+                KundeWerden::protokoll('Organisation ' . $ergebnis['org']['kennung'] . ' gelöscht, Nachricht an den Betreiber nicht verschickt: ' . $ex->getMessage());
             }
         }
-        return ['org' => $org, 'art' => $art];
+        return $ergebnis;
+    }
+
+    /**
+     * Vor dem Löschen: Abrechnungen ohne gestellte Rechnung entfallen (sonst schlügen sie bei jedem Lauf fehl).
+     * @return array{entfallen:array,jahresrechnungen:array}
+     */
+    private function abrechnungenBeenden(int $orgId, int $jetzt): array
+    {
+        $offen = "kunde_org_id = ? AND rechnung_id IS NULL AND status IN ('offen', 'fehler')";
+        $stmt = $this->pdo->prepare("SELECT art, zeitraum_von, zeitraum_bis, netto_cent FROM kbs_plattform_abrechnungen WHERE $offen ORDER BY zeitraum_von");
+        $stmt->execute([$orgId]);
+        $entfallen = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $this->pdo->prepare("UPDATE kbs_plattform_abrechnungen SET status = 'entfaellt', fehlermeldung = 'Organisation gelöscht' WHERE $offen")->execute([$orgId]);
+        $stmt = $this->pdo->prepare("SELECT r.nummer FROM kbs_plattform_abrechnungen p JOIN kbs_rechnungen r ON r.id = p.rechnung_id
+            WHERE p.kunde_org_id = ? AND p.art = 'jahr' AND p.zeitraum_bis > ? AND r.status IN ('offen', 'bezahlt') ORDER BY r.nummer");
+        $stmt->execute([$orgId, date('Y-m-d', $jetzt)]);
+        return ['entfallen' => $entfallen, 'jahresrechnungen' => $stmt->fetchAll(PDO::FETCH_COLUMN)];
     }
 
     /**

@@ -3,7 +3,7 @@ declare(strict_types=1);
 // Konnektoren: Apps, die mit der Suite verbunden werden (Liste in lib/Konnektoren.php). Ohne ?app= die Auswahl aller Apps,
 // mit ?app= die Einrichtung der gewählten. Gmail nutzt ein App-Passwort, die übrigen Google-Apps teilen sich einen
 // OAuth-Zugang. Die Angaben sind die persönlichen Zugänge aus AgentBausteine: Sie sieht und nutzt nur der Administrator,
-// dem sie gehören. Slack und Zoom (Konnektor) verbindet dagegen jeder Benutzer mit seinem eigenen Konto; die App der
+// dem sie gehören. Slack, Zoom, Notion usw. (Konnektor) verbindet dagegen jeder Benutzer mit seinem eigenen Konto; die App der
 // Organisation dazu hinterlegt ein Administrator, der auch die Verbindungen aller sieht und trennen kann.
 // Bewusst ohne _kommunikation.php (kein Zugriff aufs Postfach).
 require_once __DIR__ . '/../includes/bootstrap.php';

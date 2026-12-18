@@ -43,7 +43,7 @@ if (istPost()) {
 
 $titel = 'Buchen';
 $unter = 'buchen';
-$zusatzSkripte = ['js/dp-buchen.js'];
+$zusatzSkripte = ['js/dp-buchen.js', 'js/spracheingabe.js'];
 require __DIR__ . '/../includes/kopf.php';
 $ustOptionen = ['' => '–'] + ($kleinunternehmer ? [] : DpBuchungen::UST_BEZEICHNUNG);
 ?>
@@ -55,7 +55,7 @@ $ustOptionen = ['' => '–'] + ($kleinunternehmer ? [] : DpBuchungen::UST_BEZEIC
   <?= csrfFeld() ?>
   <div class="karte-inhalt grid gap-4 sm:grid-cols-[11rem_1fr]">
     <div><label class="label" for="datum">Datum</label><input class="input" type="date" id="datum" name="datum" value="<?= e($datum) ?>" required></div>
-    <div><label class="label" for="text">Buchungstext</label><input class="input" id="text" name="text" value="<?= e($text) ?>" maxlength="255" required placeholder="z. B. Eingangsrechnung Bürobedarf"></div>
+    <div><label class="label" for="text">Buchungstext</label><input class="input" id="text" name="text" data-sprache="text" value="<?= e($text) ?>" maxlength="255" required placeholder="z. B. Eingangsrechnung Bürobedarf"></div>
     <?php if ($fibuArchiv !== null): ?>
       <div class="sm:col-span-2"><label class="label" for="beleg">Beleg (optional)</label>
         <input class="input" type="file" id="beleg" name="beleg" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt,.csv">

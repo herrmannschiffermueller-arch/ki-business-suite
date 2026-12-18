@@ -27,12 +27,13 @@ final class Projekte
     {
     }
 
-    private const AUSWAHL = "SELECT p.*, k.typ AS kontakt_typ, k.vorname, k.nachname, k.firmenname, b.name AS bereich, u.name AS leitung,
+    private const AUSWAHL = "SELECT p.*, k.typ AS kontakt_typ, k.vorname, k.nachname, k.firmenname, b.name AS bereich, u.name AS leitung, ma.vorname AS ma_vorname, ma.nachname AS ma_nachname,
             (SELECT COUNT(*) FROM kbs_aufgaben a WHERE a.projekt_id = p.id) AS aufgaben,
             (SELECT COUNT(*) FROM kbs_aufgaben a WHERE a.projekt_id = p.id AND a.status = 'erledigt') AS erledigt
         FROM kbs_projekte p LEFT JOIN kbs_kontakte k ON k.id = p.kontakt_id AND k.org_id = p.org_id
         LEFT JOIN kbs_ppm_bereiche b ON b.id = p.bereich_id AND b.org_id = p.org_id
-        LEFT JOIN kbs_benutzer u ON u.id = p.leitung_id AND u.org_id = p.org_id";
+        LEFT JOIN kbs_benutzer u ON u.id = p.leitung_id AND u.org_id = p.org_id
+        LEFT JOIN kbs_mitarbeiter ma ON ma.id = p.leitung_mitarbeiter_id AND ma.org_id = p.org_id";
 
     /**
      * Ergänzt je Projekt die erfassten Stunden (in PHP summiert, die Stunden sind verschlüsselt) sowie in Cent:
@@ -59,6 +60,40 @@ final class Projekte
             $p['kunde'] = $p['kontakt_id'] ? ($p['kontakt_typ'] === 'firma' ? (string)$p['firmenname'] : trim($p['vorname'] . ' ' . $p['nachname'])) : '';
         }
         return $projekte;
+    }
+
+    /** Projektleitung aus dem Personal: deren Name steht wie der eines Benutzers unter „leitung“. */
+    private static function mitLeitung(array $z): array
+    {
+        if ($z['leitung'] === null && $z['ma_nachname'] !== null) {
+            $z['leitung'] = trim($z['ma_vorname'] . ' ' . $z['ma_nachname']);
+        }
+        return $z;
+    }
+
+    /**
+     * Wer Projektleitung sein kann: aktive Benutzer (Schlüssel = Benutzer-ID) und, wenn die App „Personal“ freigeschaltet ist,
+     * aktive Mitarbeiter ohne aktives Benutzerkonto (Schlüssel „m:“ + Mitarbeiter-ID). Nach Name sortiert.
+     * @return array<int|string,string>
+     */
+    public function leitungAuswahl(): array
+    {
+        $liste = [];
+        foreach ((new Benutzer($this->pdo, $this->orgId))->liste() as $b) {
+            if ((int)$b['aktiv'] === 1) {
+                $liste[(int)$b['id']] = (string)$b['name'];
+            }
+        }
+        $org = (new Organisationen($this->pdo))->nachId($this->orgId);
+        if ($org !== null && Apps::an($org, 'personal')) {
+            foreach ((new Personal($this->pdo, $this->orgId))->mitarbeiterListe('aktiv') as $m) {
+                if (!isset($liste[(int)$m['benutzer_id']])) {
+                    $liste['m:' . $m['id']] = Personal::name($m) . ' (Personal)';
+                }
+            }
+        }
+        natcasesort($liste);
+        return $liste;
     }
 
     /**
@@ -93,7 +128,7 @@ final class Projekte
         $stmt = $this->pdo->prepare($sql . " ORDER BY FIELD(p.status, 'aktiv', 'geplant', 'pausiert', 'abgeschlossen'), (p.ende IS NULL), p.ende, p.id");
         $stmt->execute($p);
         // Suche in PHP (verschlüsselte Spalten)
-        $treffer = array_filter($stmt->fetchAll(), fn($z) => Tresor::passt($suche, $z['kuerzel'], $z['name'], $z['firmenname'], $z['nachname'], $z['leitung']));
+        $treffer = array_filter(array_map(self::mitLeitung(...), $stmt->fetchAll()), fn($z) => Tresor::passt($suche, $z['kuerzel'], $z['name'], $z['firmenname'], $z['nachname'], $z['leitung']));
         $liste = $this->mitStunden(array_values($treffer));
         $sort = (string)($filter['sort'] ?? '');
         return isset(self::SORTIERUNGEN[$sort]) ? self::sortiert($liste, $sort, ($filter['richtung'] ?? 'asc') === 'desc') : $liste;
@@ -124,7 +159,7 @@ final class Projekte
         $stmt = $this->pdo->prepare(self::AUSWAHL . ' WHERE p.id = ? AND p.org_id = ?');
         $stmt->execute([$id, $this->orgId]);
         $p = $stmt->fetch();
-        return $p ? $this->mitStunden([$p])[0] : null;
+        return $p ? $this->mitStunden([self::mitLeitung($p)])[0] : null;
     }
 
     /** Nur Name und Kontakt eines Projekts, ohne Stunden und Kosten (für Listen mit vielen Verweisen). */
@@ -208,9 +243,18 @@ final class Projekte
         if ($bereichId !== null) {
             (new ProjektPlanung($this->pdo, $this->orgId))->bereich($bereichId) ?? throw new EingabeFehler('Das gewählte Geschäftsfeld existiert nicht.');
         }
-        $leitungId = (int)$wert('leitung_id', 0) ?: null;
-        if ($leitungId !== null) {
-            (new Benutzer($this->pdo, $this->orgId))->nachId($leitungId) ?? throw new EingabeFehler('Die gewählte Projektleitung gehört nicht zur Organisation.');
+        // Projektleitung: Benutzer-ID oder „m:“ + Mitarbeiter-ID (siehe leitungAuswahl())
+        $leitungId = (int)($alt['leitung_id'] ?? 0) ?: null;
+        $mitarbeiterId = (int)($alt['leitung_mitarbeiter_id'] ?? 0) ?: null;
+        if ($hat('leitung_id')) {
+            $wahl = trim((string)$d['leitung_id']);
+            $leitungId = $mitarbeiterId = null;
+            $fremd = 'Die gewählte Projektleitung gehört nicht zur Organisation.';
+            if (preg_match('/^m:(\d+)$/', $wahl, $treffer)) {
+                $mitarbeiterId = (int)((new Personal($this->pdo, $this->orgId))->mitarbeiter((int)$treffer[1])['id'] ?? throw new EingabeFehler($fremd));
+            } elseif ($wahl !== '' && $wahl !== '0') {
+                $leitungId = (int)((ctype_digit($wahl) ? (new Benutzer($this->pdo, $this->orgId))->nachId((int)$wahl) : null)['id'] ?? throw new EingabeFehler($fremd));
+            }
         }
         $foerdergeber = (string)$wert('foerdergeber', '');
         if (mb_strlen($foerdergeber) > 120) {
@@ -233,7 +277,7 @@ final class Projekte
         $kostenIst = $betrag('kosten_ist', 'Sach- und Fremdkosten');
         $satz = $betrag('stundensatz', 'Stundensatz');
 
-        $w = ['kuerzel' => $kuerzel, 'name' => $name, 'kontakt_id' => $kontaktId, 'bereich_id' => $bereichId, 'leitung_id' => $leitungId,
+        $w = ['kuerzel' => $kuerzel, 'name' => $name, 'kontakt_id' => $kontaktId, 'bereich_id' => $bereichId, 'leitung_id' => $leitungId, 'leitung_mitarbeiter_id' => $mitarbeiterId,
             'projektart' => $art, 'foerdergeber' => $foerdergeber === '' ? null : $foerdergeber, 'status' => $status, 'phase' => $phase,
             'prioritaet' => $prio, 'start' => $start, 'ende' => $ende, 'budget' => Geld::fuerDb($budget), 'kosten_ist' => Geld::fuerDb($kostenIst),
             'stundensatz' => Geld::fuerDb($satz), 'fortschritt' => (int)$fortschritt, 'bedeutung' => $bedeutung, 'risiko' => $risiko,

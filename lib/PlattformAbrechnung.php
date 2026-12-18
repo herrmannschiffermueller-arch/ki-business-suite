@@ -288,7 +288,8 @@ final class PlattformAbrechnung
             JOIN kbs_plattform_abrechnungen p ON p.kunde_org_id = k.organisation_id AND p.art = 'jahr' AND p.rechnung_id IS NOT NULL
                 AND p.zeitraum_bis > k.vertragsende AND p.monate > 0
             JOIN kbs_rechnungen r ON r.id = p.rechnung_id AND r.status IN ('offen', 'bezahlt')
-            WHERE k.status <> 'zurueckgenommen' AND k.vertragsende < ?" . ($orgId !== null ? ' AND k.organisation_id = ?' : '') . "
+            WHERE k.status <> 'zurueckgenommen' AND k.vertragsende < ?
+                AND EXISTS (SELECT 1 FROM kbs_organisationen o WHERE o.id = k.organisation_id)" . ($orgId !== null ? ' AND k.organisation_id = ?' : '') . "
                 AND NOT EXISTS (SELECT 1 FROM kbs_plattform_abrechnungen g WHERE g.kunde_org_id = p.kunde_org_id AND g.art = 'gutschrift'
                     AND g.bezug_rechnung_id = p.rechnung_id
                     AND (g.rechnung_id IS NULL OR NOT EXISTS (SELECT 1 FROM kbs_rechnungen gr WHERE gr.id = g.rechnung_id AND gr.status = 'storniert')))

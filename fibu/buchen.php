@@ -30,7 +30,7 @@ $konten = $euer->konten(true);
 $kategorien = $euer->kategorien(null, true);
 $titel = 'Neue Buchung';
 $unter = 'buchen';
-$zusatzSkripte = ['js/euer-buchen.js'];
+$zusatzSkripte = ['js/euer-buchen.js', 'js/spracheingabe.js'];
 require __DIR__ . '/../includes/kopf.php';
 ?>
 <?php if ($fehler !== ''): ?><div class="hinweis hinweis-fehler mb-5 max-w-3xl" role="alert"><?= e($fehler) ?></div><?php endif; ?>
@@ -49,7 +49,7 @@ require __DIR__ . '/../includes/kopf.php';
     </fieldset>
     <div><label class="label" for="datum">Datum</label><input class="input" type="date" id="datum" name="datum" value="<?= e($w['datum']) ?>" required></div>
     <div><label class="label" for="konto">Konto</label><select class="select" id="konto" name="konto_id" required><?php foreach ($konten as $k): ?><option value="<?= (int)$k['id'] ?>" <?= (string)$k['id'] === $w['konto_id'] ? 'selected' : '' ?>><?= e($k['name']) ?></option><?php endforeach; ?></select></div>
-    <div class="sm:col-span-2"><label class="label" for="text">Buchungstext</label><input class="input" id="text" name="text" value="<?= e($w['text']) ?>" maxlength="255" required placeholder="z. B. Büromaterial Schreibwaren Huber"></div>
+    <div class="sm:col-span-2"><label class="label" for="text">Buchungstext</label><input class="input" id="text" name="text" data-sprache="text" value="<?= e($w['text']) ?>" maxlength="255" required placeholder="z. B. Büromaterial Schreibwaren Huber"></div>
     <div class="sm:col-span-2">
       <label class="label" for="kategorie">Kategorie</label>
       <select class="select" id="kategorie" name="kategorie_id" required>

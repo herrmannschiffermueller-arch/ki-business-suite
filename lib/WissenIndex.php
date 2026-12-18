@@ -65,6 +65,22 @@ final class WissenIndex
         return array_map('strval', array_keys($aus));
     }
 
+    /**
+     * Suchgruppen für eine Frage oder einen Suchbegriff: je Suchwort (höchstens acht, ohne Stoppwörter) die Token, unter denen
+     * es im Index stehen kann (das Wort selbst, bei 3 bis 6 Zeichen auch als Präfix). Leer, wenn nichts Suchbares übrig bleibt.
+     * @return list<list<string>>
+     */
+    public static function suchgruppen(string $begriff): array
+    {
+        $woerter = array_slice(array_map(fn($w) => mb_substr($w, 0, self::MAX_WORTLAENGE), self::woerter($begriff)), 0, self::MAX_SUCHWOERTER);
+        $gruppen = [];
+        foreach ($woerter as $w) {
+            $laenge = mb_strlen($w);
+            $gruppen[] = $laenge >= 3 && $laenge <= 6 ? [$w, 'p:' . $w] : [$w];
+        }
+        return $gruppen;
+    }
+
     /** Hash eines Tokens (12 Byte), je Organisation verschieden. */
     public static function hash(int $orgId, string $token): string
     {

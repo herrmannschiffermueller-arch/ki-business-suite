@@ -9,7 +9,7 @@ declare(strict_types=1);
  * LinkedIn verbindet jeder Benutzer selbst mit der App der Organisation (Konnektor, ein Baustein je Dienst).
  * Die Symbole sind die Originale von den Servern der Anbieter (Slack: a.slack-edge.com, Zoom: App-Symbol von zoom.us,
  * Microsoft: Fluent-Produktsymbole von res-1.cdn.office.net – Outlook-Kalender mit dem Outlook-Symbol, LinkedIn: [in]-Logo
- * aus dem Markenpaket von brand.linkedin.com), lokal abgelegt. Die vier Microsoft-Apps teilen sich eine Verbindung je
+ * aus dem Markenpaket von brand.linkedin.com, Notion: Logo von www.notion.so, Supabase: Symbol von supabase.com), lokal abgelegt. Die vier Microsoft-Apps teilen sich eine Verbindung je
  * Benutzer (Baustein „microsoft“); ihre Kennungen sind die Teile in Konnektor::DIENSTE['microsoft']['teile'].
  */
 final class Konnektoren
@@ -30,6 +30,8 @@ final class Konnektoren
         'outlookkalender' => ['name' => 'Outlook-Kalender', 'baustein' => 'microsoft', 'text' => 'Termine ansehen, nach Freigabe eintragen, ändern und löschen'],
         'onedrive' => ['name' => 'OneDrive', 'baustein' => 'microsoft', 'text' => 'Dateien suchen und als Text lesen, nach Freigabe ordnen und in den Papierkorb legen'],
         'linkedin' => ['name' => 'LinkedIn', 'baustein' => 'linkedin', 'text' => 'Beiträge im eigenen Profil nach Freigabe veröffentlichen, optional mit Bild'],
+        'notion' => ['name' => 'Notion', 'baustein' => 'notion', 'text' => 'Seiten und Datenbanken suchen und lesen, nach Freigabe anlegen, Text anhängen und Einträge ändern'],
+        'supabase' => ['name' => 'Supabase', 'baustein' => 'supabase', 'text' => 'Projekte und Tabellen ansehen und abfragen, SQL mit Änderungen nur nach Freigabe'],
     ];
 
     /** Der Konnektor mit eigener Verbindung je Benutzer, zu dem die App gehört (Slack, Zoom, Microsoft 365, LinkedIn), sonst null. */

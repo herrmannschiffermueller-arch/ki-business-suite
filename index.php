@@ -141,6 +141,7 @@ $datumLang = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freita
     . ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][(int)date('n') - 1] . ' ' . $jahr;
 $app = 'start';
 $eigeneUeberschrift = true;
+$zusatzSkripte = ['js/woche.js'];
 require __DIR__ . '/includes/kopf.php';
 $zahl = fn(?int $c) => $c === null ? '–' : geld($c);
 ?>
@@ -179,6 +180,10 @@ $zahl = fn(?int $c) => $c === null ? '–' : geld($c);
       </ul>
     <?php endif; ?>
   </div>
+</section>
+<section class="karte mb-6" aria-labelledby="woche-titel" data-woche="<?= e(url('kalender/woche.php')) ?>">
+  <div class="karte-kopf"><h2 class="karte-titel" id="woche-titel">Meine Woche</h2></div>
+  <div class="karte-inhalt" data-woche-inhalt><p class="text-sm text-leise">Die Woche wird geladen …</p></div>
 </section>
 <?php if ($offeneStartSchritte > 0): ?>
   <section class="mb-6 rounded-xl border border-akzent/40 bg-akzent-hauch/60 p-5">

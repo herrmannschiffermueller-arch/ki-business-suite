@@ -7,6 +7,11 @@ adminPflicht();
 if (istPost()) {
     csrfPruefen();
     try {
+        if (($_POST['bereich'] ?? '') === 'antwort') {
+            (new WissenFragen(db(), $ich['org_id'], $ich['benutzer_id']))->kiAntwortSetzen(($_POST['ki_antwort'] ?? '') === '1');
+            flash('Die Einstellung ist gespeichert.');
+            umleiten('wissen/einstellungen.php');
+        }
         WissenKi::setzen(db(), $ich['org_id'], (string)($_POST['ki_erkennung'] ?? 'aus'));
         flash('Die Einstellung ist gespeichert.');
     } catch (EingabeFehler $ex) {
@@ -16,11 +21,25 @@ if (istPost()) {
 }
 $modus = WissenKi::modus(db(), $ich['org_id']);
 $moeglich = WissenKi::moeglich(db(), $ich['org_id']);
+$antwortAn = WissenFragen::kiAntwortAn(db(), $ich['org_id']);
+$antwortModell = WissenFragen::modell(db(), $ich['org_id']);
 
 $titel = 'Einstellungen';
 $unter = 'einstellungen';
 require __DIR__ . '/../includes/kopf.php';
 ?>
+<form method="post" class="karte mb-5 max-w-3xl self-start">
+  <?= csrfFeld() ?>
+  <input type="hidden" name="bereich" value="antwort">
+  <div class="karte-kopf"><h2 class="karte-titel">KI-Antwort bei Fragen</h2></div>
+  <div class="karte-inhalt grid gap-4 text-sm">
+    <p>Ausgeschaltet zeigt der Reiter „Fragen“ nur die passenden Textstellen mit Fundstelle. Eingeschaltet formuliert ein KI-Modell daraus eine Antwort mit Quellenangaben.</p>
+    <div class="hinweis hinweis-info">Eingeschaltet gehen die Frage und die gefundenen Textstellen an den KI-Anbieter eurer Organisation<?= $antwortModell !== '' ? ' (Modell: ' . e($antwortModell) . ')' : '' ?>. Textstellen aus Kategorien „nur Administratoren“ und „Nutzer einer App“ gehen <strong>nie</strong> an die KI. Im Protokoll stehen nur Zahlen, nie der Fragetext.</div>
+    <?php if ($antwortModell === ''): ?><div class="hinweis hinweis-fehler" role="status">Es ist noch kein KI-Anbieter mit Schlüssel eingerichtet (Einstellungen → KI-Assistent).</div><?php endif; ?>
+    <label class="flex items-center gap-2"><input type="checkbox" name="ki_antwort" value="1" class="accent-akzent" <?= $antwortAn ? 'checked' : '' ?> <?= $antwortModell === '' && !$antwortAn ? 'disabled' : '' ?>> KI-Antwort einschalten</label>
+  </div>
+  <div class="flex justify-end border-t border-linie px-5 py-4"><button class="btn btn-primaer"<?= $antwortModell === '' && !$antwortAn ? ' disabled' : '' ?>>Speichern</button></div>
+</form>
 <form method="post" class="karte max-w-3xl self-start">
   <?= csrfFeld() ?>
   <div class="karte-kopf"><h2 class="karte-titel">KI-Texterkennung für Scans</h2></div>

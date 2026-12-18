@@ -91,6 +91,7 @@ $unterNav = match ($modus) {
         ['Journal', 'fibu/journal.php', 'journal'],
         ['Buchen', 'fibu/dp-buchen.php', 'buchen'],
         ['Dauerbuchungen', 'fibu/dauerbuchungen.php', 'dauer'],
+        ['Anlagen', 'fibu/anlagen.php', 'anlagen'],
         ['Kontoblatt', 'fibu/kontoblatt.php', 'kontoblatt'],
         ['Summen und Salden', 'fibu/susa.php', 'susa'],
         ['GuV', 'fibu/guv.php', 'guv'],

@@ -256,6 +256,7 @@ final class Db
             'kbs_kontakte' => [
                 'kontakt_rolle' => "VARCHAR(20) NOT NULL DEFAULT '' AFTER `position`",
                 'fax' => 'TEXT NULL AFTER mobil',
+                'rechnungsmail' => 'TEXT NULL AFTER email',
                 'lieferantennummer' => 'VARCHAR(20) NULL DEFAULT NULL AFTER lieferant, ADD UNIQUE KEY uq_kbs_kontakte_liefnr (org_id, lieferantennummer)',
                 'foto' => 'VARCHAR(40) NULL DEFAULT NULL AFTER notiz',
             ],
@@ -294,6 +295,7 @@ final class Db
                 'kuerzel' => 'VARCHAR(20) NULL DEFAULT NULL AFTER org_id',
                 'bereich_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER kontakt_id',
                 'leitung_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER bereich_id',
+                'leitung_mitarbeiter_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER leitung_id',
                 'projektart' => "ENUM('kunde','intern','gefoerdert') NOT NULL DEFAULT 'kunde' AFTER leitung_id",
                 'foerdergeber' => 'TEXT NULL AFTER projektart',
                 'phase' => "ENUM('initiierung','planung','durchfuehrung','abschluss') NOT NULL DEFAULT 'planung' AFTER status",
@@ -318,6 +320,12 @@ final class Db
                 'wechsel_entfallen' => "ENUM('monatlich','jaehrlich') NULL DEFAULT NULL AFTER zahlungsweise",
                 'wechsel_entfallen_ab' => 'DATE NULL DEFAULT NULL AFTER wechsel_entfallen',
                 'pause_bis' => 'DATE NULL DEFAULT NULL AFTER wechsel_entfallen_ab',
+            ],
+            'kbs_wissen_kategorien' => [
+                'sichtbar_app' => 'VARCHAR(30) NULL DEFAULT NULL AFTER sichtbarkeit',
+            ],
+            'kbs_wissen_einstellungen' => [
+                'ki_antwort' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER ki_erkennung',
             ],
             'kbs_benutzer' => [
                 'profilbild' => 'VARCHAR(80) NULL DEFAULT NULL AFTER passwort_hash',
@@ -345,6 +353,11 @@ final class Db
             }
         }
         self::lieferantennummernNachvergeben($pdo);
+        $enum = $pdo->query("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME = 'kbs_wissen_kategorien' AND COLUMN_NAME = 'sichtbarkeit'")->fetchColumn();
+        if ($enum !== false && !str_contains((string)$enum, "'app'")) {
+            $pdo->exec("ALTER TABLE kbs_wissen_kategorien MODIFY sichtbarkeit ENUM('alle','admin','app') NOT NULL DEFAULT 'alle'");
+        }
 
         // Verkaufschancen: Kontakt ist die Firma, dazu ein Ansprechpartner (Person). Beim Nachrüsten wandern bisher
         // direkt zugeordnete Personen in den Ansprechpartner, ihre Firma wird zum Kontakt der Chance.
@@ -403,6 +416,11 @@ final class Db
             AND TABLE_NAME = 'kbs_organisationen' AND COLUMN_NAME = 'freigabe_status'")->fetchColumn();
         if ($enum !== false && !str_contains((string)$enum, 'beendet')) {
             $pdo->exec("ALTER TABLE kbs_organisationen MODIFY freigabe_status ENUM('wartend','freigegeben','gesperrt','beendet') NOT NULL DEFAULT 'freigegeben'");
+        }
+        $enum = $pdo->query("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME = 'kbs_loeschprotokoll' AND COLUMN_NAME = 'art'")->fetchColumn();
+        if ($enum !== false && !str_contains((string)$enum, 'manuell')) {
+            $pdo->exec("ALTER TABLE kbs_loeschprotokoll MODIFY art ENUM('testkonto','altbestand','manuell') NOT NULL");
         }
         $pdo->exec("CREATE TABLE IF NOT EXISTS kbs_plattform_admins (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT, benutzername VARCHAR(60) NOT NULL, `name` VARCHAR(120) NOT NULL,

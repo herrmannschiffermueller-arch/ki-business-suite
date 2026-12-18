@@ -46,7 +46,7 @@ pruefe(!str_contains(GeschaeftsMail::bauen($laden(), $a, 'A', 'B', 'T', $pdo)['t
 $pdo->prepare('UPDATE kbs_organisationen SET website = ? WHERE id = ?')->execute(['beispiel-web.test', $org]);
 $w1 = GeschaeftsMail::bauen($laden(), $a, 'A', 'B', 'T', $pdo)['html'];
 pruefe(str_contains($w1, 'href="https://beispiel-web.test"') && str_contains($w1, '>https://beispiel-web.test</a>') && !str_contains($w1, 'kbs-webseite'), 'Web mit https:// angezeigt, ohne weitere Adresse nur eine Zeile');
-(new Organisationen($pdo))->mailDesignSpeichern($org, ['mail_web_zusatz' => 'https://beispiel-web.test/kbs-webseite/']);
+(new Organisationen($pdo))->mailDesignSpeichern($org, ['mail_hinweis' => GeschaeftsMail::HINWEIS_STANDARD, 'mail_web_zusatz' => 'https://beispiel-web.test/kbs-webseite/']);
 $w2 = GeschaeftsMail::bauen($laden(), $a, 'A', 'B', 'T', $pdo)['html'];
 pruefe(str_contains($w2, '>https://beispiel-web.test/kbs-webseite/</a>') && !str_contains($w2, '>https://beispiel-web.test</a>'), 'Eingetragene Web-Adresse ersetzt die Website');
 try {

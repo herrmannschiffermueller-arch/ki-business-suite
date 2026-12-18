@@ -382,7 +382,7 @@ erwarteFehler(fn() => $plattform->ohneLaufendeKuendigung($orgP, function () use 
 erwarteFehler(fn() => $plattform->ohneLaufendeKuendigung($orgG, function () use (&$geaendert) { $geaendert = true; }), 'Kündigung', 'Pakete speichern bei laufender Kündigung abgelehnt');
 pruefe(!$geaendert && $plattform->ohneLaufendeKuendigung($orgB, fn() => 'gespeichert') === 'gespeichert', 'Ohne Kündigung wird gespeichert');
 $kG = $k->laufende($orgG);
-erwarteFehler(fn() => $plattform->sofortLoeschen($orgG, 'LÖSCHEN', 'betreiber', $t('2026-12-20 10:00:00')), 'Anstehende Löschungen', 'Verwaltung bei laufender Kündigung: kein Sofort-Löschen');
+erwarteFehler(fn() => $plattform->sofortLoeschen($orgG, 'LÖSCHEN', 'betreiber', $t('2026-12-20 10:00:00')), '', 'Verwaltung bei laufender Kündigung: „LÖSCHEN“ allein reicht nicht');
 pruefe($orgs->nachId($orgG) !== null && $k->laufende($orgG)['status'] === 'gekuendigt', 'Dabei nichts gelöscht');
 $plattform->loeschen($orgG, $t('2026-12-20 10:00:00'));
 $kG2 = $k->nachId((int)$kG['id']);

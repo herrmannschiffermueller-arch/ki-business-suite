@@ -173,6 +173,7 @@ return [
     ['4831', 'Abschreibungen auf Gebäude', 'aufwand', null],
     ['4832', 'Abschreibungen auf Kfz', 'aufwand', null],
     ['4855', 'Sofortabschreibung geringwertiger Wirtschaftsgüter', 'aufwand', null],
+    ['4862', 'Abschreibungen auf den Sammelposten Wirtschaftsgüter', 'aufwand', null],
     ['4900', 'Sonstige betriebliche Aufwendungen', 'aufwand', null],
     ['4910', 'Porto', 'aufwand', null],
     ['4920', 'Telefon', 'aufwand', null],

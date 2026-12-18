@@ -49,6 +49,7 @@ final class OrgExport
         'kbs_agent_persoenlich' => ['daten' => ''],
         'kbs_konnektor_apps' => ['daten' => ''], // Client-ID und Clientschlüssel beim Anbieter
         'kbs_konnektor_verbindungen' => ['daten' => ''], // Zugangs-Token der Benutzer
+        'kbs_kalender' => ['adresse' => '', 'zwischenspeicher' => null], // geheime Kalender-Adresse und Termine
         'kbs_agent_uploads' => ['name' => '', 'datei' => ''], // nur kurz vorgemerkte Anhänge
 
         'kbs_agent_medien' => ['daten' => '', 'datei' => null], // Bilder und Videos bleiben höchstens einen Tag
@@ -57,18 +58,18 @@ final class OrgExport
     /** Reihenfolge für den Import (Eltern vor Kindern); übrige Tabellen folgen alphabetisch. */
     private const REIHENFOLGE = ['kbs_organisationen', 'kbs_benutzer', 'kbs_mail_zugaenge', 'kbs_zaehler', 'kbs_kontakte', 'kbs_crm_chancen', 'kbs_crm_aktivitaeten', 'kbs_crm_historie', 'kbs_crm_phasen',
         'kbs_ppm_bereiche', 'kbs_projekte', 'kbs_aufgaben', 'kbs_zeiten', 'kbs_ppm_meilensteine', 'kbs_ppm_risiken', 'kbs_ppm_ressourcen', 'kbs_agil_projekte', 'kbs_rechnungen', 'kbs_rechnung_positionen', 'kbs_rechnung_anhaenge', 'kbs_euer_konten', 'kbs_euer_kategorien',
-        'kbs_euer_buchungen', 'kbs_dp_konten', 'kbs_dp_jahre', 'kbs_dp_buchungen', 'kbs_dp_zeilen', 'kbs_dauerbuchungen', 'kbs_dauerbuchungen_laeufe', 'kbs_agent_nachrichten', 'kbs_agent_freigaben',
+        'kbs_euer_buchungen', 'kbs_dp_konten', 'kbs_dp_jahre', 'kbs_dp_buchungen', 'kbs_dp_zeilen', 'kbs_dp_anlagen', 'kbs_dp_anlagen_buchungen', 'kbs_dauerbuchungen', 'kbs_dauerbuchungen_laeufe', 'kbs_agent_nachrichten', 'kbs_agent_freigaben',
         'kbs_mkt_kampagnen', 'kbs_mkt_empfaenger', 'kbs_mkt_sperrliste', 'kbs_mitglieder', 'kbs_mitglieder_beitraege',
         'kbs_fahrt_einstellungen', 'kbs_fahrzeuge', 'kbs_fahrer', 'kbs_fahrten',
         'kbs_personal_einstellungen', 'kbs_mitarbeiter', 'kbs_abwesenheiten', 'kbs_lohnlaeufe', 'kbs_personal_dokumente', 'kbs_personal_erinnert',
         'kbs_archiv', 'kbs_archiv_protokoll', 'kbs_archiv_kette',
-        'kbs_ctl_budgets', 'kbs_ctl_budget_werte', 'kbs_ctl_ziele', 'kbs_ctl_kostensaetze', 'kbs_ctl_einstellungen', 'kbs_ctl_projektplaene', 'kbs_notizen', 'kbs_notiz_anhaenge', 'kbs_todos', 'kbs_todo_einstellungen'];
+        'kbs_ctl_budgets', 'kbs_ctl_budget_werte', 'kbs_ctl_ziele', 'kbs_ctl_kostensaetze', 'kbs_ctl_einstellungen', 'kbs_ctl_projektplaene', 'kbs_notizen', 'kbs_notiz_anhaenge', 'kbs_todos', 'kbs_todo_einstellungen', 'kbs_kalender'];
 
     /** $nurBenutzer für Exporte, die mehrere abholen können (Kündigung): keine privaten Zeilen. */
     public const NIEMAND = 0;
 
     /** Private Verläufe und Notizen: Mit $nurBenutzer stehen darin nur dessen eigene Zeilen. */
-    public const PRIVAT = ['kbs_agent_nachrichten', 'kbs_agent_freigaben', 'kbs_notizen', 'kbs_notiz_anhaenge', 'kbs_todos', 'kbs_todo_einstellungen'];
+    public const PRIVAT = ['kbs_agent_nachrichten', 'kbs_agent_freigaben', 'kbs_notizen', 'kbs_notiz_anhaenge', 'kbs_todos', 'kbs_todo_einstellungen', 'kbs_kalender'];
 
     /** @param ?int $nurBenutzer Selbst-Export: der Benutzer, der herunterlädt; Kündigung: NIEMAND; Betreiber: null = alles */
     public function __construct(private PDO $pdo, private int $orgId, private ?int $nurBenutzer = null)
@@ -127,7 +128,7 @@ final class OrgExport
     }
 
     /** Tabellen der Organisation ohne eigenen Datenwert im Export: der Suchindex der Wissensdatenbank (gehashte Wörter, wird neu aufgebaut). */
-    public const OHNE_EXPORT = ['kbs_wissen_index'];
+    public const OHNE_EXPORT = ['kbs_wissen_index', 'kbs_wissen_abschnitte', 'kbs_wissen_abschnitt_index'];
 
     /** Die kbs_-Tabellen der Datenbank, die zur Organisation gehören, in Import-Reihenfolge. */
     public function tabellen(): array

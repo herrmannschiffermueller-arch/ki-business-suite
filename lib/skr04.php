@@ -165,6 +165,7 @@ return [
     ['6221', 'Abschreibungen auf Gebäude', 'aufwand', null],
     ['6222', 'Abschreibungen auf Kfz', 'aufwand', null],
     ['6260', 'Sofortabschreibungen geringwertiger Wirtschaftsgüter', 'aufwand', null],
+    ['6264', 'Abschreibungen auf den Sammelposten Wirtschaftsgüter', 'aufwand', null],
     ['6300', 'Sonstige betriebliche Aufwendungen', 'aufwand', null],
     ['6305', 'Raumkosten', 'aufwand', null],
     ['6310', 'Miete (unbewegliche Wirtschaftsgüter)', 'aufwand', null],

@@ -80,6 +80,25 @@ require __DIR__ . '/../includes/kopf.php';
   </section>
 </div>
 
+<?php
+$wissenDokumente = $istAdmin && appAn('wissen') ? new WissenDokumente(db(), $ich['org_id'], $ich['benutzer_id']) : null;
+if ($wissenDokumente !== null && $wissenDokumente->aufnehmbar($eintrag)):
+    $wissenKategorien = array_column((new Wissen(db(), $ich['org_id'], $ich['benutzer_id']))->kategorien(), 'name', 'id'); ?>
+  <section class="karte mt-6">
+    <div class="karte-kopf"><h2 class="karte-titel">Dokumentensuche</h2></div>
+    <?php if ($wissenKategorien === []): ?>
+      <p class="karte-inhalt text-sm text-leise">Lege in der <a href="<?= e(url('wissen/kategorien.php')) ?>">Wissensdatenbank</a> zuerst einen Bereich an, dann lässt sich diese Datei in die Dokumentensuche aufnehmen.</p>
+    <?php else: ?>
+    <form method="post" action="<?= e(url('wissen/dokumente.php')) ?>" class="karte-inhalt grid max-w-2xl gap-4 text-sm">
+      <?= csrfFeld() ?><input type="hidden" name="aktion" value="aus_archiv"><input type="hidden" name="archiv_id" value="<?= $id ?>">
+      <p>Die Datei wird gelesen und lässt sich dann mit Fragen im Reiter „Fragen“ der Wissensdatenbank finden. Sie bleibt im Archiv und wird nicht kopiert.</p>
+      <div><label class="label" for="wissen-kategorie">Bereich</label><select class="select" id="wissen-kategorie" name="kategorie"><?= optionen($wissenKategorien, '') ?></select></div>
+      <div><button class="btn btn-rand">In die Dokumentensuche aufnehmen</button></div>
+    </form>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
 <?php if (count($versionen) > 1): ?>
   <section class="karte mt-6">
     <div class="karte-kopf"><h2 class="karte-titel">Versionen</h2></div>

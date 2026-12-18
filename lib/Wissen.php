@@ -41,6 +41,32 @@ final class Wissen
         return $this->admin;
     }
 
+    /** @var array<string,mixed>|null Organisation aus Sicht dieses Benutzers (Apps::mitBenutzer) */
+    private ?array $appKontext = null;
+
+    /** Darf dieser Benutzer die App nutzen? Administratoren immer (die Kategorien-Sichtbarkeit gilt für Mitglieder). */
+    private function hatApp(string $app): bool
+    {
+        if ($this->istAdmin()) {
+            return true;
+        }
+        if ($this->appKontext === null) {
+            $org = (new Organisationen($this->pdo))->nachId($this->orgId);
+            $stmt = $this->pdo->prepare('SELECT rolle, apps_gesperrt, apps_frei FROM kbs_benutzer WHERE id = ? AND org_id = ?');
+            $stmt->execute([$this->benutzerId, $this->orgId]);
+            $benutzer = $stmt->fetch();
+            // Ohne Organisation oder Benutzer gilt jede App als gesperrt
+            $this->appKontext = $org === null || !$benutzer ? ['benutzer_apps_aus' => $app, 'paket' => '__keines__'] : Apps::mitBenutzer($org, $benutzer);
+        }
+        return isset($this->appKontext['benutzer_apps_aus']) && $this->appKontext['paket'] !== '__keines__' && Apps::an($this->appKontext, $app);
+    }
+
+    /** Darf der Benutzer eine Kategorie mit dieser Sichtbarkeit sehen? Administratoren sehen alle. */
+    private function kategorieSichtbar(string $sichtbarkeit, ?string $app): bool
+    {
+        return $this->istAdmin() || $sichtbarkeit === 'alle' || ($sichtbarkeit === 'app' && $app !== null && $app !== '' && $this->hatApp($app));
+    }
+
     private function adminPflicht(): void
     {
         if (!$this->istAdmin()) {
@@ -51,6 +77,49 @@ final class Wissen
     private function index(): WissenIndex
     {
         return $this->index ??= new WissenIndex($this->pdo, $this->orgId);
+    }
+
+    private function dokumente(): WissenDokumente
+    {
+        return new WissenDokumente($this->pdo, $this->orgId, $this->benutzerId);
+    }
+
+    /**
+     * Schneidet veröffentlichte Fassungen, die noch keine Abschnitte für die Fragesuche haben (vor dem Einführen der Dokumentensuche
+     * veröffentlicht), nachträglich in Abschnitte. Höchstens $max je Aufruf; liefert die Zahl der bearbeiteten Fassungen.
+     */
+    public function abschnitteNachholen(int $max = 20): int
+    {
+        $this->adminPflicht();
+        $stmt = $this->pdo->prepare("SELECT f.id, f.titel, f.`text` FROM kbs_wissen_fassungen f
+            JOIN kbs_wissen_artikel a ON a.id = f.artikel_id AND a.org_id = f.org_id AND a.veroeffentlichte_fassung_id = f.id
+            WHERE f.org_id = ? AND f.zustand = 'veroeffentlicht' AND NOT EXISTS (SELECT 1 FROM kbs_wissen_abschnitte ab WHERE ab.fassung_id = f.id AND ab.org_id = f.org_id)
+            ORDER BY f.id LIMIT " . max(1, $max));
+        $stmt->execute([$this->orgId]);
+        $n = 0;
+        foreach ($stmt->fetchAll() as $f) {
+            $this->dokumente()->artikelAufbauen((int)$f['id'], (string)$f['titel'], (string)$f['text'], $this->anhangTexte((int)$f['id']));
+            $n++;
+        }
+        return $n;
+    }
+
+    /** Texte der Anhänge einer Fassung für die Abschnittssuche (ohne KI; was sich nicht lesen lässt, entfällt). @return list<string> */
+    private function anhangTexte(int $fassungId): array
+    {
+        $stmt = $this->pdo->prepare('SELECT archiv_id FROM kbs_wissen_anhaenge WHERE fassung_id = ? AND org_id = ? ORDER BY reihenfolge, id');
+        $stmt->execute([$fassungId, $this->orgId]);
+        $archiv = Archiv::fuerWissen($this->pdo, $this->orgId, $this->benutzerId);
+        $aus = [];
+        foreach ($archiv === null ? [] : $stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            $e = $archiv->finden((int)$id, true);
+            $inhalt = $e !== null && $e['status'] === 'aktiv' ? $archiv->inhalt($e) : null;
+            $text = $inhalt === null ? null : WissenText::auslesen($inhalt, (string)$e['mime'], (string)$e['dateiname']);
+            if ($text !== null && trim($text) !== '') {
+                $aus[] = $text;
+            }
+        }
+        return $aus;
     }
 
     private function inTransaktion(callable $fn): mixed
@@ -113,19 +182,38 @@ final class Wissen
 
     // ---------------------------------------------------------------- Kategorien
 
-    /** Sichtbare Kategorien mit Zahl der Artikel (Mitglieder zählen nur Veröffentlichtes). @return list<array{id:int,name:string,sichtbarkeit:string,sortierung:int,anzahl:int}> */
+    /**
+     * Sichtbare Kategorien mit Zahl der Artikel (Mitglieder zählen nur Veröffentlichtes). Mitglieder sehen Kategorien „für alle“ und
+     * Kategorien „App“, wenn sie die App nutzen dürfen; Administratoren sehen alle.
+     * @return list<array{id:int,name:string,sichtbarkeit:string,sichtbar_app:?string,sortierung:int,anzahl:int}>
+     */
     public function kategorien(): array
     {
-        $sql = 'SELECT k.id, k.`name`, k.sichtbarkeit, k.sortierung,
+        $sql = 'SELECT k.id, k.`name`, k.sichtbarkeit, k.sichtbar_app, k.sortierung,
                 (SELECT COUNT(*) FROM kbs_wissen_artikel a WHERE a.kategorie_id = k.id AND a.org_id = k.org_id' . ($this->istAdmin() ? '' : " AND a.status <> 'entwurf'") . ') AS anzahl
-            FROM kbs_wissen_kategorien k WHERE k.org_id = ?' . ($this->istAdmin() ? '' : " AND k.sichtbarkeit = 'alle'");
+            FROM kbs_wissen_kategorien k WHERE k.org_id = ?' . ($this->istAdmin() ? '' : " AND k.sichtbarkeit IN ('alle', 'app')");
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([$this->orgId]);
         $zeilen = array_map(fn($z) => ['id' => (int)$z['id'], 'name' => (string)Tresor::auf($z['name']), 'sichtbarkeit' => (string)$z['sichtbarkeit'],
-            'sortierung' => (int)$z['sortierung'], 'anzahl' => (int)$z['anzahl']], $stmt->fetchAll());
+            'sichtbar_app' => $z['sichtbar_app'] === null ? null : (string)$z['sichtbar_app'],
+            'sortierung' => (int)$z['sortierung'], 'anzahl' => (int)$z['anzahl']],
+            array_filter($stmt->fetchAll(), fn($z) => $this->kategorieSichtbar((string)$z['sichtbarkeit'], $z['sichtbar_app'] === null ? null : (string)$z['sichtbar_app'])));
         $zeilen = Tresor::sortieren($zeilen, fn($z) => $z['name']);
         usort($zeilen, fn($x, $y) => $x['sortierung'] <=> $y['sortierung']); // stabil: innerhalb gleicher Sortierung nach Name
         return $zeilen;
+    }
+
+    /**
+     * Die einzige Stelle, die bestimmt, welche Kategorien dieser Benutzer sehen darf (Artikelsuche und Abschnittssuche stützen sich darauf).
+     * @return array<int,string> Kategorie-ID => Name
+     */
+    public function sichtbareKategorien(): array
+    {
+        $aus = [];
+        foreach ($this->kategorien() as $k) {
+            $aus[$k['id']] = $k['name'];
+        }
+        return $aus;
     }
 
     /** Sichtbare Kategorie oder null. */
@@ -139,20 +227,29 @@ final class Wissen
         return null;
     }
 
-    public function kategorieSpeichern(?int $id, string $name, string $sichtbarkeit): int
+    public function kategorieSpeichern(?int $id, string $name, string $sichtbarkeit, ?string $app = null): int
     {
         $this->adminPflicht();
         $name = trim($name);
         if ($name === '' || mb_strlen($name) > self::MAX_NAME) {
             throw new EingabeFehler('Bitte gib einen Namen für die Kategorie an (höchstens ' . self::MAX_NAME . ' Zeichen).');
         }
-        if (!in_array($sichtbarkeit, ['alle', 'admin'], true)) {
+        if (!in_array($sichtbarkeit, ['alle', 'admin', 'app'], true)) {
             throw new EingabeFehler('Die Sichtbarkeit ist ungültig.');
+        }
+        if ($sichtbarkeit === 'app') {
+            $app = trim((string)$app);
+            $org = (new Organisationen($this->pdo))->nachId($this->orgId);
+            if ($app === '' || $app === 'wissen' || !isset(Apps::SCHALTBAR[$app]) || $org === null || !Apps::an($org, $app)) {
+                throw new EingabeFehler('Bitte wähle eine freigeschaltete App aus, deren Nutzer die Kategorie sehen dürfen.');
+            }
+        } else {
+            $app = null;
         }
         $name = Tresor::zu($this->orgId, preg_replace('/^kbs1:/', 'kbs1 :', $name) ?? $name);
         if ($id === null) {
-            $this->pdo->prepare('INSERT INTO kbs_wissen_kategorien (org_id, `name`, sichtbarkeit, sortierung, angelegt_am) VALUES (?, ?, ?, 0, NOW())')
-                ->execute([$this->orgId, $name, $sichtbarkeit]);
+            $this->pdo->prepare('INSERT INTO kbs_wissen_kategorien (org_id, `name`, sichtbarkeit, sichtbar_app, sortierung, angelegt_am) VALUES (?, ?, ?, ?, 0, NOW())')
+                ->execute([$this->orgId, $name, $sichtbarkeit, $app]);
             return (int)$this->pdo->lastInsertId();
         }
         $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM kbs_wissen_kategorien WHERE id = ? AND org_id = ?');
@@ -160,7 +257,7 @@ final class Wissen
         if ((int)$stmt->fetchColumn() !== 1) {
             throw new EingabeFehler('Die Kategorie wurde nicht gefunden.');
         }
-        $this->pdo->prepare('UPDATE kbs_wissen_kategorien SET `name` = ?, sichtbarkeit = ? WHERE id = ? AND org_id = ?')->execute([$name, $sichtbarkeit, $id, $this->orgId]);
+        $this->pdo->prepare('UPDATE kbs_wissen_kategorien SET `name` = ?, sichtbarkeit = ?, sichtbar_app = ? WHERE id = ? AND org_id = ?')->execute([$name, $sichtbarkeit, $app, $id, $this->orgId]);
         return $id;
     }
 
@@ -180,7 +277,7 @@ final class Wissen
     /** Roher Artikel der Organisation, wenn der Benutzer ihn sehen darf, sonst Fehler. */
     private function artikelLaden(int $id, bool $sperren = false): array
     {
-        $stmt = $this->pdo->prepare('SELECT a.*, k.sichtbarkeit AS kat_sichtbarkeit, k.`name` AS kat_name FROM kbs_wissen_artikel a
+        $stmt = $this->pdo->prepare('SELECT a.*, k.sichtbarkeit AS kat_sichtbarkeit, k.sichtbar_app AS kat_sichtbar_app, k.`name` AS kat_name FROM kbs_wissen_artikel a
             JOIN kbs_wissen_kategorien k ON k.id = a.kategorie_id AND k.org_id = a.org_id WHERE a.id = ? AND a.org_id = ?' . ($sperren ? ' FOR UPDATE' : ''));
         $stmt->execute([$id, $this->orgId]);
         $a = $stmt->fetch();
@@ -188,7 +285,8 @@ final class Wissen
             throw new EingabeFehler(self::KEIN_ARTIKEL);
         }
         if (!$this->istAdmin()) {
-            if ($a['kat_sichtbarkeit'] !== 'alle' || ($a['status'] === 'entwurf' && (int)$a['autor_id'] !== $this->benutzerId)) {
+            if (!$this->kategorieSichtbar((string)$a['kat_sichtbarkeit'], $a['kat_sichtbar_app'] === null ? null : (string)$a['kat_sichtbar_app'])
+                || ($a['status'] === 'entwurf' && (int)$a['autor_id'] !== $this->benutzerId)) {
                 throw new EingabeFehler(self::KEIN_ARTIKEL);
             }
         }
@@ -528,6 +626,7 @@ final class Wissen
             foreach (['kbs_wissen_index', 'kbs_wissen_verweise', 'kbs_wissen_anhaenge'] as $tabelle) {
                 $this->pdo->prepare("DELETE FROM $tabelle WHERE fassung_id = ? AND org_id = ?")->execute([(int)$fid, $this->orgId]);
             }
+            $this->dokumente()->artikelEntfernen((int)$fid);
         }
         $this->pdo->prepare('DELETE FROM kbs_wissen_verweise WHERE ziel_artikel_id = ? AND org_id = ?')->execute([$artikelId, $this->orgId]);
         $this->pdo->prepare('DELETE FROM kbs_wissen_fassungen WHERE artikel_id = ? AND org_id = ?')->execute([$artikelId, $this->orgId]);
@@ -547,6 +646,7 @@ final class Wissen
                 $alt = (int)$a['veroeffentlichte_fassung_id'];
                 $this->pdo->prepare("UPDATE kbs_wissen_fassungen SET zustand = 'ersetzt' WHERE id = ? AND org_id = ?")->execute([$alt, $this->orgId]);
                 $this->index()->entfernen($alt);
+                $this->dokumente()->artikelEntfernen($alt);
                 $this->pdo->prepare('DELETE FROM kbs_wissen_verweise WHERE fassung_id = ? AND org_id = ?')->execute([$alt, $this->orgId]);
             }
             $this->pdo->prepare("UPDATE kbs_wissen_fassungen SET zustand = 'veroeffentlicht', veroeffentlicht_am = NOW(), veroeffentlicht_von = ?, geaendert_am = NOW() WHERE id = ? AND org_id = ?")
@@ -555,6 +655,7 @@ final class Wissen
             $this->pdo->prepare("UPDATE kbs_wissen_artikel SET status = 'veroeffentlicht', veroeffentlichte_fassung_id = ?, offene_fassung_id = NULL, naechste_pruefung = ?, geaendert_am = NOW()
                 WHERE id = ? AND org_id = ?")->execute([$fassungId, $monate > 0 ? date('Y-m-d', strtotime("+$monate months")) : null, (int)$a['id'], $this->orgId]);
             $this->textIndizieren($fassungId, $f['titel'], (string)$f['schlagwoerter'], $f['text']);
+            $this->dokumente()->artikelAufbauen($fassungId, (string)$f['titel'], (string)$f['text'], $this->anhangTexte($fassungId));
             $this->protokollieren((int)$a['nummer'], 'veroeffentlicht', ['fassung' => $f['nummer']]);
         });
     }
@@ -819,10 +920,7 @@ final class Wissen
         $zustaende = $zustaende === [] ? ['veroeffentlicht'] : $zustaende;
         $mitUeberholt = in_array('ueberholt', $zustaende, true);
         $mitEntwurf = in_array('entwurf', $zustaende, true);
-        $sichtbar = [];
-        foreach ($this->kategorien() as $k) {
-            $sichtbar[$k['id']] = $k['name'];
-        }
+        $sichtbar = $this->sichtbareKategorien();
         $kategorieFilter = isset($filter['kategorie']) && $filter['kategorie'] !== '' ? (int)$filter['kategorie'] : null;
         $schlagwort = Tresor::normal((string)($filter['schlagwort'] ?? ''));
 
@@ -937,7 +1035,7 @@ final class Wissen
     }
 
     /** Auszug (höchstens 200 Zeichen) rund um das erste Suchwort; maskiert, dann Treffer in <mark>. */
-    private static function auszug(string $text, array $woerter): string
+    public static function auszug(string $text, array $woerter): string
     {
         $text = trim(preg_replace('/\s+/u', ' ', preg_replace('/[#*_`]+|\[\[|\]\]|!?\[([^\]]*)\]\([^)]*\)/u', '$1 ', $text) ?? $text) ?? $text);
         $muster = $woerter === [] ? null : '/(?:' . implode('|', array_map([self::class, 'wortMuster'], $woerter)) . ')/iu';
@@ -992,7 +1090,7 @@ final class Wissen
     private function faelligSql(): string
     {
         return "a.org_id = ? AND a.status = 'veroeffentlicht' AND a.pruef_monate > 0 AND a.naechste_pruefung IS NOT NULL AND a.naechste_pruefung <= CURDATE()"
-            . ($this->istAdmin() ? '' : " AND a.pruefer_id = ? AND k.sichtbarkeit = 'alle'");
+            . ($this->istAdmin() ? '' : ' AND a.pruefer_id = ? AND k.id IN (' . implode(',', array_map('intval', array_keys($this->sichtbareKategorien())) ?: [0]) . ')');
     }
 
     /** @return array<int, mixed> */
