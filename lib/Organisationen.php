@@ -213,8 +213,9 @@ final class Organisationen
         }
         $datenschutz = GeschaeftsMail::linkPruefen((string)($d['datenschutz_url'] ?? ''), 'Datenschutz-Adresse');
         $termin = GeschaeftsMail::linkPruefen((string)($d['termin_url'] ?? ''), 'Terminlink');
-        $this->pdo->prepare('UPDATE kbs_organisationen SET mail_unterzeile = ?, mail_hinweis = ?, datenschutz_url = ?, termin_url = ? WHERE id = ?')
-            ->execute([$unterzeile ?: null, $hinweis === GeschaeftsMail::HINWEIS_STANDARD ? null : $hinweis, $datenschutz ?: null, $termin ?: null, $orgId]);
+        $webZusatz = GeschaeftsMail::linkPruefen((string)($d['mail_web_zusatz'] ?? ''), 'Web-Adresse in der Signatur');
+        $this->pdo->prepare('UPDATE kbs_organisationen SET mail_unterzeile = ?, mail_hinweis = ?, datenschutz_url = ?, termin_url = ?, mail_web_zusatz = ? WHERE id = ?')
+            ->execute([$unterzeile ?: null, $hinweis === GeschaeftsMail::HINWEIS_STANDARD ? null : $hinweis, $datenschutz ?: null, $termin ?: null, $webZusatz ?: null, $orgId]);
     }
 
     public function setzeLogo(int $orgId, ?string $datei): void

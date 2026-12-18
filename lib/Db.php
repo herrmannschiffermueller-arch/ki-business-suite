@@ -59,7 +59,7 @@ final class Db
     }
 
     /** Stand des Schemas; ändert er sich, rüstet die erste Anfrage die Datenbank nach (siehe aktualisieren()). */
-    public const SCHEMA_STAND = '2026-12-16-dauerbuchungen';
+    public const SCHEMA_STAND = '2026-12-18-mail-web';
 
     public static function get(): PDO
     {
@@ -241,6 +241,7 @@ final class Db
                 'mail_hinweis' => 'TEXT NULL DEFAULT NULL',
                 'datenschutz_url' => 'VARCHAR(255) NULL DEFAULT NULL',
                 'termin_url' => 'VARCHAR(255) NULL DEFAULT NULL',
+                'mail_web_zusatz' => 'VARCHAR(255) NULL DEFAULT NULL',
                 // Plattform-Abrechnung: Kontakt beim Betreiber, Jahreslaufzeit und vorgemerkte Änderungen
                 'abrechnung_kontakt_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER vertrag_beginn',
                 'laufzeit_beginn' => 'DATE NULL DEFAULT NULL AFTER abrechnung_kontakt_id',

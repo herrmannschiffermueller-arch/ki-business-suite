@@ -46,6 +46,9 @@ final class GeschaeftsMail
         $email = trim($email) !== '' ? trim($email) : $feld($org, 'email');
         $web = $feld($org, 'website');
         $webKurz = (string)preg_replace('#^https?://|/$#i', '', $web);
+        // Angezeigt wird die Adresse mit https://, so steht sie auch im Link.
+        $webVoll = $webKurz === '' ? '' : (preg_match('#^https?://#i', $web) ? rtrim($web, '/') : 'https://' . $webKurz);
+        $webZusatz = self::nurWeb($feld($org, 'mail_web_zusatz'));
         $adresse = trim($feld($org, 'strasse') . ', ' . trim($feld($org, 'plz') . ' ' . $feld($org, 'ort')), ', ');
         $unterzeile = $feld($org, 'mail_unterzeile');
         $gruss = $feld($org, 'mail_gruss') ?: BenutzerPostfach::GRUSS;
@@ -98,7 +101,9 @@ final class GeschaeftsMail
         $kontakt = array_filter([
             'Telefon' => $telefon !== '' ? $link('tel:' . preg_replace('/[^0-9+]/', '', $telefon), $telefon) : '',
             'E-Mail' => $email !== '' ? $link('mailto:' . $email, $email) : '',
-            'Web' => $webKurz !== '' ? (self::nurWeb($web) !== '' ? $link($web, $webKurz) : $h($webKurz)) : '',
+            // Eine in der Mail-Gestaltung eingetragene Web-Adresse ersetzt die Website der Organisation.
+            'Web' => $webZusatz !== '' ? $link($webZusatz, $webZusatz)
+                : ($webVoll !== '' ? (self::nurWeb($webVoll) !== '' ? $link($webVoll, $webVoll) : $h($webKurz)) : ''),
             'Adresse' => $adresse !== '' ? '<span style="color:' . $textFarbe . ';">' . $h($adresse) . '</span>' : '',
         ]);
         $kontaktZeilen = '';

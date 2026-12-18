@@ -42,6 +42,20 @@ $ohne = GeschaeftsMail::bauen($laden(), 0, 'Büro', 'B', 'T', $pdo);
 pruefe(str_contains($ohne['text'], '0800 ZENTRALE') && !str_contains($ohne['text'], 'anna.adler@gm.test') && !str_contains($ohne['text'], 'Leitung'), 'Ohne Benutzer: Angaben der Organisation');
 pruefe(!str_contains(GeschaeftsMail::bauen($laden(), $a, 'A', 'B', 'T', $pdo)['text'], 'ZENTRALE'), 'Eigenes Telefon hat Vorrang');
 
+// Web in der Signatur: volle Adresse mit https://; eine eingetragene Adresse ersetzt die Website
+$pdo->prepare('UPDATE kbs_organisationen SET website = ? WHERE id = ?')->execute(['beispiel-web.test', $org]);
+$w1 = GeschaeftsMail::bauen($laden(), $a, 'A', 'B', 'T', $pdo)['html'];
+pruefe(str_contains($w1, 'href="https://beispiel-web.test"') && str_contains($w1, '>https://beispiel-web.test</a>') && !str_contains($w1, 'kbs-webseite'), 'Web mit https:// angezeigt, ohne weitere Adresse nur eine Zeile');
+(new Organisationen($pdo))->mailDesignSpeichern($org, ['mail_web_zusatz' => 'https://beispiel-web.test/kbs-webseite/']);
+$w2 = GeschaeftsMail::bauen($laden(), $a, 'A', 'B', 'T', $pdo)['html'];
+pruefe(str_contains($w2, '>https://beispiel-web.test/kbs-webseite/</a>') && !str_contains($w2, '>https://beispiel-web.test</a>'), 'Eingetragene Web-Adresse ersetzt die Website');
+try {
+    (new Organisationen($pdo))->mailDesignSpeichern($org, ['mail_web_zusatz' => 'javascript:alert(1)']);
+    pruefe(false, 'Ungültige Web-Adresse in der Signatur wird abgelehnt');
+} catch (EingabeFehler $ex) {
+    pruefe(str_contains($ex->getMessage(), 'Web-Adresse in der Signatur'), 'Ungültige Web-Adresse in der Signatur wird abgelehnt');
+}
+
 if (!is_dir(Logo::ordner())) {
     mkdir(Logo::ordner(), 0775, true);
 }

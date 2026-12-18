@@ -86,7 +86,7 @@ eingangKopf('Anmelden', 'hanse', '', suiteCss());
 
   <section class="flex items-center justify-center px-4 py-12 sm:px-8">
     <div class="w-full max-w-sm">
-      <img src="<?= e(asset('img/kbs-logo.webp')) ?>" width="456" height="327" alt="KI Business Suite – Intelligente und automatisierte Lösungen für Unternehmen" class="mx-auto mb-8 h-auto w-56 sm:w-64">
+      <a href="https://hsc-sa.de/kbs-webseite/" class="mx-auto mb-8 block w-56 sm:w-64"><img src="<?= e(asset('img/kbs-logo.webp')) ?>" width="456" height="327" alt="KI Business Suite – Intelligente und automatisierte Lösungen für Unternehmen, zur Website" class="h-auto w-full"></a>
 
       <h1 class="text-[1.9rem] font-semibold">Anmelden</h1>
       <p class="mt-2 text-sm text-leise">Mit der Organisations-ID aus der Registrierungsmail und deinem Benutzernamen.</p>

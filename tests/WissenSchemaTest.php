@@ -33,7 +33,7 @@ Db::nachruesten($pdo);
 Db::nachruesten($pdo);
 $o = (new Organisationen($pdo))->nachId($org);
 pruefe(substr_count(',' . $o['apps_aus'] . ',', ',wissen,') <= 1, 'Zweimal nachrüsten: wissen höchstens einmal in apps_aus');
-pruefe(Db::SCHEMA_STAND === '2026-12-16-dauerbuchungen', 'Schema-Stand angehoben');
+pruefe(Db::SCHEMA_STAND === '2026-12-18-mail-web', 'Schema-Stand angehoben');
 // Bestehende Organisationen ohne Wissens-Tabellen bekommen die App abgeschaltet
 $pdo->exec('DROP TABLE kbs_wissen_index');
 $pdo->exec('DROP TABLE kbs_wissen_protokoll');

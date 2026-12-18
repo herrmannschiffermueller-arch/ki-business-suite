@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS kbs_organisationen (
   mail_hinweis TEXT NULL DEFAULT NULL,  -- Vertraulichkeitshinweis der Mails: NULL = Standardtext, leer = keiner
   datenschutz_url VARCHAR(255) NULL DEFAULT NULL,
   termin_url VARCHAR(255) NULL DEFAULT NULL,  -- Terminlink, wenn die sendende Person keinen eigenen hat
+  mail_web_zusatz VARCHAR(255) NULL DEFAULT NULL,  -- Web-Adresse in der Mailsignatur statt der Website
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_kbs_organisationen_kennung (kennung)
