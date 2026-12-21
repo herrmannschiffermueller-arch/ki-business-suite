@@ -318,7 +318,7 @@ function menueGruppen(array $org): array
     // Controlling ist eine eigene Kategorie
     $gruppen[] = ['controlling', 'Controlling', null, array_map(fn($a) => $app($a, Apps::SCHALTBAR[$a][0]), Apps::NUR_FREIGABE)];
     // Werkzeuge: kleine Hilfsmittel, die in jeder Organisation enthalten sind (Apps::IMMER)
-    $gruppen[] = ['werkzeuge', 'Werkzeuge', null, [['Taschenrechner', 'werkzeuge/taschenrechner.php', 'taschenrechner', 'werkzeuge/taschenrechner.php'], ['Notizblock', 'notizen/index.php', 'notizen', 'notizen/index.php'], ['To-Do-Liste', 'todos/index.php', 'todos', 'todos/index.php']]];
+    $gruppen[] = ['werkzeuge', 'Werkzeuge', null, [['Taschenrechner', 'werkzeuge/taschenrechner.php', 'taschenrechner', 'werkzeuge/taschenrechner.php'], ['Tabellenkalkulation', 'tabellen/index.php', 'tabellen', 'tabellen/index.php'], ['Notizblock', 'notizen/index.php', 'notizen', 'notizen/index.php'], ['To-Do-Liste', 'todos/index.php', 'todos', 'todos/index.php']]];
     $gruppen[] = ['workflows', 'Workflows', 'workflows/index.php', []];
     // Kommunikation ist immer freigeschaltet (Schlüssel „kommunikation“ für alle Einträge); Apps per MCP/API kommen unter Konnektoren dazu
     $gruppen[] = ['kommunikation', 'Kommunikation', null, [

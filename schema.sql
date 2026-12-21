@@ -2070,3 +2070,21 @@ CREATE TABLE IF NOT EXISTS kbs_brief_papier (
   KEY idx_kbs_brief_papier_org (org_id),
   CONSTRAINT fk_kbs_brief_papier_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tabellenkalkulation (Werkzeuge): private Tabellen je Benutzer, optional lesend für die Organisation freigegeben; Name und Inhalt (JSON) verschlüsselt
+CREATE TABLE IF NOT EXISTS kbs_tabellen (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  benutzer_id INT UNSIGNED NOT NULL,
+  `name` TEXT NOT NULL,
+  inhalt MEDIUMTEXT NOT NULL,
+  freigegeben TINYINT(1) NOT NULL DEFAULT 0,
+  version INT UNSIGNED NOT NULL DEFAULT 1,
+  erstellt_am DATETIME NOT NULL,
+  geaendert_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_tabellen_benutzer (org_id, benutzer_id),
+  KEY idx_kbs_tabellen_freigabe (org_id, freigegeben),
+  CONSTRAINT fk_kbs_tabellen_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_tabellen_benutzer FOREIGN KEY (benutzer_id) REFERENCES kbs_benutzer (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

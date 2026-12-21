@@ -17,7 +17,7 @@ lassen sich weder dazubuchen noch abbestellen (`lib/Apps.php`, `Apps::PAKETE`, P
 | **Komplettes Paket** (`komplett`) | alle außer „e. V.“ | alle Apps außer Mitglieder: FIBU, Archiv, Rechnungen, Einkauf (Lieferanten, Anfragen, Ausschreibungen, Bestellungen, Eingangsrechnungen, Verträge, Ausgaben), CRM, Kontakte, Marketing, Projekte (mit agilen Projekten), Fahrtenbuch, Personal, Finanz-, Vertriebs- und Projektcontrolling, Wissen |
 | **Vereinsverwaltung** (`verein`) | „e. V.“ | Mitglieder, FIBU, Archiv, Kontakte, Projekte, Rechnungen, Personal, Finanz- und Projektcontrolling, Wissen |
 
-**Übersicht, Einstellungen, der KI-Assistent, Taschenrechner, Notizblock und To-Do-Liste sind immer freigeschaltet**
+**Übersicht, Einstellungen, der KI-Assistent, Taschenrechner, Tabellenkalkulation, Notizblock und To-Do-Liste sind immer freigeschaltet**
 (`Apps::IMMER`, nicht schaltbar, nicht berechnet). Gespeichert wird das Paket in `kbs_organisationen.paket`;
 `Apps::paketeSpeichern()` leitet daraus die abgeschalteten Apps in `apps_aus` ab, an denen Menü, Seitensperre und
 KI-Assistent hängen. Die Controlling-Bereiche geben Administratoren zusätzlich je Benutzer frei. Anzeige und Auswahl der
@@ -168,6 +168,18 @@ MwSt 19 % und 7 % aufschlagen oder herausrechnen (in Cent, kaufmännisch gerunde
 letzten 20 Rechnungen. Gerechnet wird im Browser (`assets/js/taschenrechner/modell.js` ohne DOM, `ansicht.js`); Speicher
 und Verlauf liegen nur im `sessionStorage` des Tabs, es gibt keine Tabelle. Tests: `npm run test:rechner` und
 `php tests/run.php Werkzeuge`.
+
+**Tabellenkalkulation** (`tabellen/`, `lib/Tabellen.php`): Tabellen mit einem Blatt (bis 52 Spalten × 1.000 Zeilen, Standard 26 × 200), je Benutzer
+privat, auf Wunsch für die Organisation freigegeben (nur lesend; kein gleichzeitiges Bearbeiten). Formeln deutsch: `+ − * / ^ & %`, Vergleiche,
+Zellbezüge (`A1`, `$A$1`) und Bereiche (`A1:B5`), Funktionen `SUMME`, `MITTELWERT`, `MIN`, `MAX`, `ANZAHL`, `WENN`, `RUNDEN`, Fehler
+`#DIV/0!`, `#WERT!`, `#NAME?`, `#BEZUG!`, `#ZIRKEL!`, `#SYNTAX!`. Der Parser (`assets/js/tabellen/modell.js`, DOM-frei, ohne `eval`) rechnet im Browser;
+gespeichert werden nur die Rohwerte als JSON (`kbs_tabellen`, Name und Inhalt verschlüsselt, Versionsnummer gegen Überschreiben, Automatisches
+Speichern über `tabellen/api.php`, höchstens 2 MB und 200 Tabellen je Benutzer). Bedienung in `ansicht.js`: Auswahl, Tastatur, Kopieren und
+Einfügen (Formeln werden verschoben), Rückgängig (100 Schritte), Format, Spaltenbreite, Zeilen und Spalten einfügen/löschen (Bezüge wandern mit).
+CSV-Import (Semikolon, Komma oder Tabulator, UTF-8 oder ANSI; Text mit „=“ am Anfang bleibt Text) und -Export (Semikolon, UTF-8 mit BOM, Text wie
+„=…“ mit Apostroph gegen Formel-Einschleusung). Export, Löschen eines Benutzers und Datensicherung wie beim Notizblock (`OrgExport::PRIVAT`).
+Der KI-Assistent hat keinen Zugriff. Nicht enthalten: mehrere Blätter, Diagramme, Sortieren/Filtern, Farben/Rahmen, `.xlsx`-Export. Tests:
+`php tests/run.php Tabellen` (ruft `node --test tests/tabellen/` mit auf).
 
 **Notizblock** (`notizen/`, `lib/Notizen.php`): private Notizen je Benutzer – auch Administratoren sehen fremde Notizen nicht.
 Titel und reiner Text mit automatischem Speichern (`assets/js/notizen.js`, Versionsnummer gegen gleichzeitiges Überschreiben),
@@ -495,7 +507,7 @@ der vorhandenen Aufnahmen.
   (aktive Benutzer, Standard 20, 1 bis 999; die Liste zeigt „x aktiv von höchstens y“). Fachdaten der Organisationen sieht der
   Plattform-Admin nicht. Dazu „Mein Passwort ändern“.
 - **Gebuchtes Paket** je Organisation: Unter jeder Organisation die beiden Pakete zur Auswahl mit je einem eigenen
-  Preisfeld; Übersicht, Einstellungen, KI-Assistent, Taschenrechner und Notizblock sind immer da. „Paket und Preise speichern“ prüft die Auswahl
+  Preisfeld; Übersicht, Einstellungen, KI-Assistent, Taschenrechner, Tabellenkalkulation und Notizblock sind immer da. „Paket und Preise speichern“ prüft die Auswahl
   (`Apps::auswahlPruefen()`), speichert Paket und abgeleitete `apps_aus` (`Apps::paketeSpeichern()`) – ein Paketwechsel gilt
   sofort – und beendet einen laufenden Testzeitraum. Apps außerhalb des Pakets verschwinden aus dem Menü, aus der Übersicht (Kacheln, Listen, erste
   Schritte) und aus den Einstellungen; Querverweise anderer Apps entfallen (z. B. „Rechnung erstellen“ im CRM, „Offene

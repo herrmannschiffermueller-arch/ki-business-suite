@@ -6,7 +6,7 @@ declare(strict_types=1);
  *
  * Jede Organisation hat genau ein Paket (kbs_organisationen.paket), bestimmt durch ihre Rechtsform: eingetragene Vereine
  * („e. V.“) die Vereinsverwaltung, alle anderen das Komplette Paket. Zusätzlich buchbare Apps gibt es nicht. Übersicht,
- * Kommunikation, Einstellungen, der KI-Assistent und die Werkzeuge (Taschenrechner, Notizblock, To-Do-Liste) gehören
+ * Kommunikation, Einstellungen, der KI-Assistent und die Werkzeuge (Taschenrechner, Tabellenkalkulation, Notizblock, To-Do-Liste) gehören
  * immer dazu.
  *
  * Aus dem Paket ergeben sich die freigeschalteten Apps. Gespeichert werden zusätzlich die ABGESCHALTETEN Apps
@@ -45,6 +45,7 @@ final class Apps
     public const IMMER = ['kommunikation' => ['Kommunikation', 'E-Mails lesen, schreiben und beantworten und Geschäftsbriefe verfassen – für jeden Benutzer freigeschaltet'],
         'webagent' => ['KI-Assistent', 'Assistent für die Daten der Organisation – in jeder Organisation freigeschaltet'],
         'taschenrechner' => ['Taschenrechner', 'Werkzeug zum Rechnen mit MwSt, Speicher und Verlauf – für jeden Benutzer freigeschaltet'],
+        'tabellen' => ['Tabellenkalkulation', 'Tabellen mit Formeln, privat oder lesend für die Organisation freigegeben – für jeden Benutzer freigeschaltet'],
         'notizen' => ['Notizblock', 'Private Notizen mit Erinnerung und Anhängen – für jeden Benutzer freigeschaltet'],
         'todos' => ['To-Do-Liste', 'Eigene Aufgaben mit Eisenhower, ALPEN-Tagesplan und Pomodoro – für jeden Benutzer freigeschaltet']];
 
@@ -278,7 +279,7 @@ final class Apps
     /** Alle verfügbaren Apps einer Organisation als Text für Mails: Übersicht, …, KI-Assistent, Einstellungen. */
     public static function verfuegbarText(array $apps): string
     {
-        return implode(', ', ['Übersicht', ...self::namen($apps), self::IMMER['kommunikation'][0], self::IMMER['webagent'][0], self::IMMER['taschenrechner'][0], self::IMMER['notizen'][0], self::IMMER['todos'][0], 'Einstellungen']);
+        return implode(', ', ['Übersicht', ...self::namen($apps), self::IMMER['kommunikation'][0], self::IMMER['webagent'][0], self::IMMER['taschenrechner'][0], self::IMMER['tabellen'][0], self::IMMER['notizen'][0], self::IMMER['todos'][0], 'Einstellungen']);
     }
 
     // ---------- Kostenloser Testzeitraum (kbs_organisationen.testzeitraum) ----------

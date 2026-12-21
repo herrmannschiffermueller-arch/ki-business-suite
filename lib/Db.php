@@ -59,7 +59,7 @@ final class Db
     }
 
     /** Stand des Schemas; ändert er sich, rüstet die erste Anfrage die Datenbank nach (siehe aktualisieren()). */
-    public const SCHEMA_STAND = '2026-12-21-aws-zugang';
+    public const SCHEMA_STAND = '2026-12-21-tabellen';
 
     public static function get(): PDO
     {

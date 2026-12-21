@@ -31,7 +31,7 @@ $vorschauJahr = Apps::abrechnung($vorschauKosten + ['zahlungsweise' => 'jaehrlic
     </div>
   <?php endforeach; ?>
 </div>
-<p class="mt-3 text-xs text-leise">Immer enthalten: Übersicht, Kommunikation (E-Mail und Geschäftsbrief), Einstellungen, der KI-Assistent, der Taschenrechner, der Notizblock und die To-Do-Liste.</p>
+<p class="mt-3 text-xs text-leise">Immer enthalten: Übersicht, Kommunikation (E-Mail und Geschäftsbrief), Einstellungen, der KI-Assistent, der Taschenrechner, die Tabellenkalkulation, der Notizblock und die To-Do-Liste.</p>
 <div class="mt-5" role="radiogroup" aria-labelledby="zw-titel">
   <p class="label" id="zw-titel">Zahlungsweise</p>
   <div class="grid gap-3 sm:grid-cols-2">

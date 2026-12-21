@@ -8,7 +8,8 @@
     "schriften": "node bin/schriften-kopieren.js",
     "stimme": "node bin/stimme-bereitstellen.js",
     "test:agil": "node --test \"tests/agil/*.test.js\"",
-    "test:rechner": "node --test \"tests/taschenrechner/*.test.js\""
+    "test:rechner": "node --test \"tests/taschenrechner/*.test.js\"",
+    "test:tabellen": "node --test \"tests/tabellen/*.test.js\""
   },
   "devDependencies": {
     "@diffusionstudio/piper-wasm": "1.0.0",

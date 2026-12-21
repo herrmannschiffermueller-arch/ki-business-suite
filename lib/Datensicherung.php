@@ -37,7 +37,7 @@ final class Datensicherung
         'kbs_ctl_projektplaene', 'kbs_wissen_kategorien', 'kbs_wissen_artikel', 'kbs_wissen_fassungen',
         'kbs_wissen_anhaenge', 'kbs_wissen_verweise', 'kbs_wissen_index', 'kbs_wissen_einstellungen',
         'kbs_wissen_dokumente', 'kbs_wissen_abschnitte', 'kbs_wissen_abschnitt_index', 'kbs_notizen',
-        'kbs_notiz_anhaenge', 'kbs_todos', 'kbs_todo_einstellungen',
+        'kbs_notiz_anhaenge', 'kbs_todos', 'kbs_todo_einstellungen', 'kbs_tabellen',
         'kbs_briefe', 'kbs_brief_versand', 'kbs_brief_vorlagen', 'kbs_brief_papier',
     ];
 
@@ -56,7 +56,7 @@ final class Datensicherung
         'dauerbuchungen' => 'Buchhaltung', 'agent' => 'KI-Assistent', 'mkt' => 'Marketing', 'mitglieder' => 'Mitglieder',
         'fahr' => 'Fahrtenbuch', 'personal' => 'Personal', 'mitarbeiter' => 'Personal', 'abwesenheiten' => 'Personal',
         'lohnlaeufe' => 'Personal', 'workflow' => 'Workflows', 'posteingang' => 'Workflows', 'ctl' => 'Controlling',
-        'wissen' => 'Wissen', 'notiz' => 'Notizen und To-dos', 'todo' => 'Notizen und To-dos',
+        'wissen' => 'Wissen', 'notiz' => 'Notizen und To-dos', 'todo' => 'Notizen und To-dos', 'tabellen' => 'Tabellen',
         'brief' => 'Geschäftsbriefe',
     ];
 

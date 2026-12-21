@@ -36,14 +36,14 @@ $andere->nachricht(['model' => 'x', 'system' => '', 'messages' => [['role' => 'u
 pruefe($gesehen[1][2]['max_tokens'] === KiClient::MAX_TOKENS && !isset($gesehen[1][2]['max_completion_tokens']), 'Andere Anbieter behalten max_tokens');
 
 // ---------- Schlüsselprüfung ----------
-$aufrufe = [];
+$pruefAufrufe = [];
 $status = 200;
-$pruefTransport = function (string $methode, string $url, array $kopf, ?string $koerper, ?string $ip) use (&$aufrufe, &$status): int {
-    $aufrufe[] = [$methode, $url, $kopf, $koerper];
+$pruefTransport = function (string $methode, string $url, array $kopf, ?string $koerper, ?string $ip) use (&$pruefAufrufe, &$status): int {
+    $pruefAufrufe[] = [$methode, $url, $kopf, $koerper];
     return $status;
 };
 KiPruefung::pruefen($pdo, $org, $pruefTransport, 'openai', time());
-pruefe($aufrufe === [['GET', 'https://api.openai.com/v1/models', ['authorization: Bearer ' . $schluessel], null]], 'Prüfung: Modellliste mit Bearer-Schlüssel');
+pruefe($pruefAufrufe === [['GET', 'https://api.openai.com/v1/models', ['authorization: Bearer ' . $schluessel], null]], 'Prüfung: Modellliste mit Bearer-Schlüssel');
 pruefe(KiModelle::zugaenge($org, $pdo)['openai']['abgelehnt'] === false, 'Gültiger Schlüssel');
 $status = 401;
 KiPruefung::pruefen($pdo, $org, $pruefTransport, 'openai', time());

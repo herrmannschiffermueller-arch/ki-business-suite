@@ -16,4 +16,4 @@ foreach ([
     pruefe(in_array($tabelle, Datensicherung::SICHERN, true), "$tabelle wird gesichert");
 }
 pruefe(in_array('unterschrift', $spalten('kbs_benutzer'), true), 'Spalte kbs_benutzer.unterschrift');
-pruefe(Db::SCHEMA_STAND === '2026-12-21-aws-zugang', 'Schema-Stand angehoben');
+pruefe(Db::SCHEMA_STAND === '2026-12-21-tabellen', 'Schema-Stand angehoben');
