@@ -187,7 +187,7 @@ pruefe($erg['versendet'] === 1 && $s2['status'] === 'versendet' && $s2['rechnung
     'Nächster Lauf: dieselbe Rechnung verschickt, keine neue');
 
 // ---------- Sperre gegen parallele Läufe ----------
-$zweite = Db::verbinden(TEST_DB_NAME);
+$zweite = Db::verbinden(KBS_TEST_DB);
 $sperre = $zweite->prepare('SELECT GET_LOCK(?, 0)');
 $sperre->execute([PlattformAbrechnung::sperrName($pdo)]);
 pruefe((int)$sperre->fetchColumn() === 1, 'Zweite Verbindung hält die Sperre');
@@ -357,7 +357,7 @@ pruefe(array_unique(array_column($zeilen($fa), 'status')) === ['versendet'] && a
     'Alle erneut versuchen: auch nach ' . PlattformAbrechnung::MAX_VERSUCHE . ' Versuchen; Versand an B scheitert weiter');
 pruefe($erg['versendet'] >= 2 && $erg['fehler'] >= 2, 'Alle erneut versuchen: Zahl der versendeten und gescheiterten Zeilen');
 pruefe($a->alleErneut('2028-01-03')['versendet'] >= 2 && array_unique(array_column($zeilen($fb), 'status')) === ['versendet'], 'Zweites Mal: auch B versendet');
-$zweite = Db::verbinden(TEST_DB_NAME);
+$zweite = Db::verbinden(KBS_TEST_DB);
 $zweite->prepare('SELECT GET_LOCK(?, 0)')->execute([PlattformAbrechnung::sperrName($pdo)]);
 $pdo->prepare("UPDATE kbs_plattform_abrechnungen SET status = 'fehler' WHERE id = ?")->execute([$fehlerIds[3]]);
 erwarteFehler(fn() => (new PlattformAbrechnung($pdo, '2027-01-01'))->alleErneut('2028-01-04', 0), 'läuft gerade', 'Alle erneut versuchen: Sperre gehalten → Meldung');

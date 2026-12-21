@@ -131,7 +131,7 @@ foreach ([
 }
 
 // ---------- Werkzeuge des KI-Assistenten ----------
-Agent::schluesselSpeichern($pdo, $msOrg, 'mistral', 'mistral-start-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $msOrg, 'bedrock', 'mistral-start-schluessel-123', 'openai.gpt-oss-20b', 'eu-central-1');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$msOrg]);
 $msModell = [];
 $msAnfragen = [];

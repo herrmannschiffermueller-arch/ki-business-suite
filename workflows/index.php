@@ -23,6 +23,7 @@ if (istPost()) {
     }
 }
 $startbar = $wd->manuellStartbar($ich['org']);
+$mitCrm = Apps::an($ich['org'], 'crm');
 $wf = new Workflows(db(), $ich['org_id']);
 $liste = $festAktiv ? $wf->liste() : [];
 // Feste und eigene Läufe in einer Tabelle, zu prüfende und fehlgeschlagene zuerst
@@ -62,9 +63,9 @@ $badge = fn(string $s) => '<span class="badge ' . (['zu_pruefen' => 'badge-warn'
   <?php if ($istAdmin): ?><a class="btn btn-klein btn-rand" href="<?= e(url('workflows/definitionen.php')) ?>">Definitionen</a><?php endif; ?>
   <a class="btn btn-klein btn-rand" href="<?= e(url('workflows/posteingang.php')) ?>">Posteingang</a>
 </nav>
-<p class="mb-5 max-w-3xl text-sm text-leise">Ein Workflow startet, sobald sein Auslöser eintritt – etwa wenn eine Verkaufschance auf „Gewonnen“ gesetzt wird. Er wird euch zuerst zur Kontrolle angezeigt und läuft erst, wenn ihr „Workflow ausführen“ klickt: Rechnung stellen, in der FIBU buchen, per E-Mail an den Kunden senden und im Archiv ablegen. Der Workflow „Rechnung hochladen“ (unter Eingangsrechnungen → „Rechnung hochladen“) liest eine hochgeladene Lieferantenrechnung mit dem KI-Assistenten aus und trägt sie nach eurer Kontrolle als Eingangsrechnung ein.</p>
+<p class="mb-5 text-justify text-sm text-leise hyphens-auto">Ein Workflow startet, sobald sein Auslöser eintritt – etwa wenn <?= $mitCrm ? 'eine Verkaufschance auf „Gewonnen“ gesetzt wird' : 'eine Rechnung überfällig wird' ?>. Er wird euch zuerst zur Kontrolle angezeigt und läuft erst, wenn ihr „Workflow ausführen“ klickt. <?php if ($mitCrm): ?>„Verkaufschance gewonnen → Rechnung“ (Rechnung stellen, in der FIBU buchen, im Archiv ablegen, per E-Mail senden) steht unter „Definitionen“ und lässt sich dort anpassen oder ausschalten. <?php endif; ?><?php if (WorkflowRechnungHochladen::aktiv($ich['org'])): ?>Der Workflow „Rechnung hochladen“ (unter Eingangsrechnungen → „Rechnung hochladen“) liest eine hochgeladene Lieferantenrechnung mit dem KI-Assistenten aus und trägt sie nach eurer Kontrolle als Eingangsrechnung ein.<?php endif; ?></p>
 <?php if ($istAdmin): ?>
-<p class="mb-5 max-w-3xl text-sm text-leise">Zeitgesteuerte eigene Workflows (überfällige Rechnung, Kündigungsfrist, Lieferverzug, fällige Eingangsrechnung) startet das tägliche Cron-Skript <code>bin/workflow-ausloeser.php</code> – ohne Cron keine Zeit-Läufe.</p>
+<p class="mb-5 text-justify text-sm text-leise hyphens-auto">Zeitgesteuerte eigene Workflows (<?= Apps::an($ich['org'], 'vertraege') ? 'überfällige Rechnung, Kündigungsfrist, Lieferverzug, fällige Eingangsrechnung' : 'etwa überfällige Rechnung oder Aufgabe, ablaufende Frist' ?>) startet das tägliche Cron-Skript <code>bin/workflow-ausloeser.php</code> – ohne Cron keine Zeit-Läufe.</p>
 <?php endif; ?>
 <?php if ($startbar !== []): ?>
 <section class="karte mb-5">
@@ -81,7 +82,7 @@ $badge = fn(string $s) => '<span class="badge ' . (['zu_pruefen' => 'badge-warn'
 <?php endif; ?>
 <section class="karte">
   <?php if ($liste === []): ?>
-    <div class="p-5"><div class="leer">Noch keine Workflows. Läufe entstehen, sobald ein Auslöser eintritt – etwa eine gewonnene Verkaufschance oder eine überschrittene Frist – und ein Administrator den passenden Workflow eingeschaltet hat.</div></div>
+    <div class="p-5"><div class="leer">Noch keine Workflows. Läufe entstehen, sobald ein Auslöser eintritt – etwa <?= $mitCrm ? 'eine gewonnene Verkaufschance oder ' : '' ?>eine überschrittene Frist – und ein Administrator den passenden Workflow eingeschaltet hat.</div></div>
   <?php else: ?>
   <div class="overflow-x-auto"><table class="tabelle">
     <thead><tr><th>Workflow</th><th>Bezug</th><th>Ausgelöst</th><th>Ausgeführt</th><th>Status</th></tr></thead>

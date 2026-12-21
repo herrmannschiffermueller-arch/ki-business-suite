@@ -79,6 +79,17 @@ final class WorkflowKatalog
     ];
 
     /**
+     * Auslöser, die im Paket der Organisation eintreten können: ohne jene, deren Apps es dort gar nicht gibt
+     * (Vereinsverwaltung: CRM, Marketing, Einkauf, Fahrtenbuch, agile Projekte – siehe Apps::paketOhne()).
+     * @return array<string, array<string, mixed>>
+     */
+    public static function imPaket(array $org): array
+    {
+        $ohne = Apps::paketOhne($org['paket'] ?? null);
+        return array_filter(self::AUSLOESER, fn($a) => array_diff($a['bereiche'], $ohne) !== []);
+    }
+
+    /**
      * Eigener Auslöser: Der Administrator gibt ihm einen Namen (parameter['name']), gestartet wird per Knopf. Er hat keinen Bezug
      * und steht deshalb nicht in AUSLOESER (kein Ereignis, kein Cron, kein Vorschlag durch den KI-Assistenten). 'bereiche' = Vorauswahl.
      */
@@ -143,6 +154,15 @@ final class WorkflowKatalog
             'beschreibung' => 'Legt aus der Verkaufschance ein Kundenprojekt an (Status „geplant“). Name, Budget, Start und Projektleitung lassen sich im Lauf vor dem Ausführen ändern; hat die Chance schon ein Projekt, entsteht kein zweites.'],
         'chance_anlegen' => ['name' => 'Verkaufschance anlegen', 'felder' => [], 'labels' => [], 'max' => [], 'bezuege' => ['mkt_empfaenger'], 'app' => 'crm',
             'beschreibung' => 'Legt zum Empfänger (Kontakt) eine Verkaufschance in der Phase „Neu“ an. Titel, Wert und Verantwortliche lassen sich im Lauf vor dem Ausführen ändern; hat der Empfänger schon eine Chance aus einem Workflow, entsteht keine zweite.'],
+        // Die drei Rechnungsschritte arbeiten mit der Rechnung der Verkaufschance. 'sofort': läuft schon beim Auslösen, damit
+        // der Entwurf vor „Workflow ausführen“ geprüft und bearbeitet werden kann
+        'rechnung_aus_chance' => ['name' => 'Rechnungsentwurf aus der Chance anlegen', 'felder' => [], 'labels' => [], 'max' => [], 'bezuege' => ['chance'], 'app' => 'rechnungen', 'sofort' => true,
+            'beschreibung' => 'Legt schon beim Auslösen den Rechnungsentwurf aus der Verkaufschance an (Position = Titel und Wert), damit er sich vor dem Ausführen prüfen und bearbeiten lässt. Hat die Chance schon eine Rechnung, wird diese verwendet.'],
+        'rechnung_stellen' => ['name' => 'Rechnung stellen', 'felder' => [], 'labels' => [], 'max' => [], 'bezuege' => ['chance'], 'app' => 'rechnungen',
+            'beschreibung' => 'Stellt die Rechnung der Chance (feste Nummer, danach unveränderlich). Bei doppelter Buchführung wird dabei die Forderung gebucht, mit der App „Archiv“ das PDF abgelegt.'],
+        'rechnung_senden' => ['name' => 'Rechnung per E-Mail senden (PDF)', 'felder' => ['betreff', 'text'], 'labels' => ['betreff' => 'Betreff', 'text' => 'Text der Mail'],
+            'optional' => ['betreff', 'text'], 'max' => ['betreff' => 190, 'text' => 5000], 'bezuege' => ['chance'], 'app' => 'rechnungen',
+            'hilfe' => ['text' => 'Leer = Standardtext der Rechnungsmail. [Rechnungsnummer] wird durch die Nummer ersetzt, das PDF hängt an. Gesendet wird erst beim Ausführen eines Laufs.']],
         'rechnung_entwurf' => ['name' => 'Rechnungsentwurf anlegen', 'felder' => ['betreff', 'positionstext', 'betrag', 'ust_satz', 'faellig_tage'],
             'labels' => ['betreff' => 'Betreff', 'positionstext' => 'Positionstext', 'betrag' => 'Betrag netto (€)', 'ust_satz' => 'Umsatzsteuer', 'faellig_tage' => 'Zahlbar in Tagen'],
             'arten' => ['betrag' => 'betrag', 'ust_satz' => 'ust', 'faellig_tage' => 'tage'], 'optional' => ['faellig_tage'], 'optional_bei' => ['betrag' => ['chance']],
@@ -181,7 +201,7 @@ final class WorkflowKatalog
             '{phase}' => 'Phase', '{tage}' => 'Tage in der Phase'],
         'rechnung' => ['{nummer}' => 'Rechnungsnummer', '{empfaenger}' => 'Empfänger', '{betrag}' => 'Betrag', '{faellig}' => 'Fällig am', '{bezahlt_am}' => 'Bezahlt am'],
         'vertrag' => ['{titel}' => 'Titel des Vertrags', '{lieferant}' => 'Lieferant', '{kuendigen_bis}' => 'Kündigen bis'],
-        'bestellung' => ['{nummer}' => 'Bestellnummer', '{lieferant}' => 'Lieferant', '{liefertermin}' => 'Liefertermin', '{verzug_tage}' => 'Tage Verzug',
+        'bestellung' => ['{anrede}' => 'Briefanrede', '{nummer}' => 'Bestellnummer', '{lieferant}' => 'Lieferant', '{liefertermin}' => 'Liefertermin', '{verzug_tage}' => 'Tage Verzug',
             '{positionen}' => 'Positionen (Liste)', '{summe}' => 'Nettosumme'],
         'eingangsrechnung' => ['{nummer}' => 'Rechnungsnummer', '{lieferant}' => 'Lieferant', '{betrag}' => 'Betrag', '{faellig}' => 'Fällig am',
             '{skonto_bis}' => 'Skonto bis', '{skonto}' => 'Skontobetrag', '{abweichung}' => 'Abweichung im Abgleich'],
@@ -253,7 +273,7 @@ final class WorkflowKatalog
                 $b = $bestellungen->nachId($id);
                 $positionen = $b === null ? [] : $bestellungen->positionen($id);
                 return $b === null ? null : ['titel' => 'Bestellung ' . $b['nummer'],
-                    'werte' => ['{nummer}' => (string)$b['nummer'], '{lieferant}' => (string)$b['firmenname'], '{liefertermin}' => $datum($b['liefertermin']),
+                    'werte' => ['{anrede}' => Lieferanten::anrede($b), '{nummer}' => (string)$b['nummer'], '{lieferant}' => (string)$b['firmenname'], '{liefertermin}' => $datum($b['liefertermin']),
                         '{verzug_tage}' => (string)Bestellungen::verzug($b), '{positionen}' => Bestellungen::positionenText($positionen),
                         '{summe}' => Geld::format(array_sum(array_column($positionen, 'wert')), true)],
                     'kontakt_id' => $kontakt($b['kontakt_id']), 'link' => url('bestellungen/ansehen.php', ['id' => $id])];

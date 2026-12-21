@@ -86,9 +86,9 @@ $phasen = array_keys(Crm::PHASEN);
     <?php if (trim((string)$c['notiz']) !== ''): ?><p class="mx-5 mb-5 whitespace-pre-line rounded-md bg-papier p-3 text-sm"><?= e($c['notiz']) ?></p><?php endif; ?>
     <?php if (appAn('rechnungen')): ?>
     <div class="border-t border-linie p-5">
-      <?php $wfLauf = Workflows::chanceGewonnenAktiv($ich['org']) ? (new Workflows(db(), $ich['org_id']))->laufZuBezug('chance_gewonnen', $id) : null; ?>
+      <?php $wfLauf = rechnungsLaufZurChance($ich, $id); ?>
       <?php if ($wfLauf !== null): ?>
-        <a class="btn <?= in_array($wfLauf['status'], ['zu_pruefen', 'fehler'], true) ? 'btn-primaer' : 'btn-rand' ?> mb-2 w-full" href="<?= e(url('workflows/lauf.php', ['id' => $wfLauf['id']])) ?>">Workflow „Rechnung“ (<?= e(Workflows::STATUS[$wfLauf['status']]) ?>)</a>
+        <a class="btn <?= in_array($wfLauf['status'], ['zu_pruefen', 'fehler'], true) ? 'btn-primaer' : 'btn-rand' ?> mb-2 w-full" href="<?= e($wfLauf['url']) ?>">Workflow „Rechnung“ (<?= e(Workflows::STATUS[$wfLauf['status']]) ?>)</a>
       <?php endif; ?>
       <?php if ($c['rechnung_id']): ?>
         <a class="btn btn-rand w-full" href="<?= e(url('rechnungen/ansehen.php', ['id' => $c['rechnung_id']])) ?>">Zur Rechnung</a>

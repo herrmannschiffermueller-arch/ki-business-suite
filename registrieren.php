@@ -79,8 +79,11 @@ if (istPost()) {
 function feld(array $w, string $name, string $label, string $typ = 'text', string $extra = '', string $hilfe = ''): string
 {
     $pflicht = (Organisationen::FELDER[$name][2] ?? false) || str_contains($extra, 'required');
+    // Spracheingabe (assets/js/spracheingabe.js): Art der Nachbearbeitung je Feld, sonst Text
+    $sprache = ['email' => 'email', 'website' => 'website', 'telefon' => 'telefon', 'plz' => 'plz',
+        'steuernummer' => 'steuernummer', 'ust_id' => 'kennung', 'iban' => 'kennung', 'bic' => 'kennung'][$name] ?? 'text';
     $html = '<div><label class="label" for="f-' . e($name) . '">' . e($label) . ($pflicht ? ' <span class="text-akzent-lesbar" aria-hidden="true">*</span>' : '') . '</label>'
-        . '<input class="input" id="f-' . e($name) . '" name="' . e($name) . '" type="' . e($typ) . '" value="' . e($w[$name] ?? '') . '"'
+        . '<input class="input" id="f-' . e($name) . '" name="' . e($name) . '" type="' . e($typ) . '" value="' . e($w[$name] ?? '') . '" data-sprache="' . $sprache . '"'
         . ($pflicht && !str_contains($extra, 'required') ? ' required' : '') . ' ' . $extra . '>';
     if ($hilfe !== '') {
         $html .= '<p class="hilfe">' . e($hilfe) . '</p>';
@@ -91,7 +94,7 @@ function feld(array $w, string $name, string $label, string $typ = 'text', strin
 // Erst im Erscheinungsbild der Suite; das gewählte Thema zeigt die Seite, sobald es ausgewählt wird
 // (nach einem Fehler beim Absenden gleich mit dem gewählten Thema).
 $themaVorschau = istPost() && $eingegangen === null;
-eingangKopf('Organisation registrieren', array_key_exists($w['thema'], Themen::THEMEN) && $w['thema'] !== 'logo' ? $w['thema'] : 'hanse', 'seite-wechsel',
+eingangKopf('Organisation registrieren', array_key_exists($w['thema'], Themen::THEMEN) && $w['thema'] !== 'logo' ? $w['thema'] : 'hanse', 'seite-wechsel waben-seite',
     $themaVorschau ? null : suiteCss());
 ?>
 <header class="sticky top-0 z-10 bg-flaeche/85 backdrop-blur">
@@ -102,11 +105,12 @@ eingangKopf('Organisation registrieren', array_key_exists($w['thema'], Themen::T
   <?= suiteLinie() ?>
 </header>
 
-<div class="mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6">
-  <div class="mx-auto max-w-2xl text-center">
+<div class="mx-auto max-w-4xl rounded-2xl border border-linie bg-flaeche px-4 pb-20 pt-10 sm:px-8" style="width:calc(100% - 1.5rem);margin-block:1.5rem">
+  <div class="mx-auto max-w-3xl text-center">
     <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[#085ec6]">Intelligente und automatisierte Lösungen für Unternehmen</p>
     <h1 class="mt-3 text-[2.2rem] font-bold leading-tight tracking-tight sm:text-[2.6rem]">Organisation registrieren</h1>
-    <p class="mt-3 text-[15px] leading-relaxed text-leise">Legen Sie Ihre Organisation an. Sie werden ihr erster Administrator und können danach weitere Benutzer einladen. Nach dem Absenden wird die Registrierung geprüft und freigeschaltet; Sie bekommen dann eine E-Mail. Alle Angaben lassen sich später unter „Einstellungen“ ändern.</p>
+    <p class="mt-3 text-justify text-[15px] leading-relaxed text-leise hyphens-auto">Legen Sie Ihre Organisation an, wobei man die meisten der Daten per Sprache eingeben kann. Sie werden ihr erster Administrator und können danach weitere Benutzer einladen. Nach dem Absenden wird die Registrierung geprüft und freigeschaltet; Sie bekommen dann eine <span class="whitespace-nowrap">E-Mail</span>. Alle Angaben lassen sich später unter „Einstellungen“ ändern.</p>
+    <p class="mt-3 text-justify text-[15px] leading-relaxed text-leise hyphens-auto">Gerne unterstütze ich Sie bei Bedarf (auch schon während der <?= Apps::TEST_TAGE ?>-tägigen Testphase) zu den Grundeinstellungen, damit Sie alle Möglichkeiten der KI Business Suite umfangreich kennen lernen und später nutzen können.</p>
   </div>
 
   <?php if ($eingegangen !== null): ?>
@@ -237,11 +241,11 @@ eingangKopf('Organisation registrieren', array_key_exists($w['thema'], Themen::T
       <fieldset class="grid gap-x-5 gap-y-4 sm:grid-cols-2">
         <legend class="mb-2 flex items-baseline gap-3 font-kopf text-xl font-semibold text-tinte"><span class="text-sm font-medium text-akzent-lesbar">6</span> Ihr Zugang</legend>
         <p class="text-sm text-leise sm:col-span-2">Damit melden Sie sich künftig an. Sie sind Administrator Ihrer Organisation.</p>
-        <div><label class="label" for="f-admin_name">Ihr Name <span class="text-akzent-lesbar" aria-hidden="true">*</span></label><input class="input" id="f-admin_name" name="admin_name" value="<?= e($w['admin_name']) ?>" autocomplete="name" maxlength="120" required></div>
-        <div><label class="label" for="f-admin_email">Ihre E-Mail <span class="text-akzent-lesbar" aria-hidden="true">*</span></label><input class="input" id="f-admin_email" name="admin_email" type="email" value="<?= e($w['admin_email']) ?>" autocomplete="email" maxlength="190" required></div>
+        <div><label class="label" for="f-admin_name">Ihr Name <span class="text-akzent-lesbar" aria-hidden="true">*</span></label><input class="input" id="f-admin_name" name="admin_name" data-sprache="text" value="<?= e($w['admin_name']) ?>" autocomplete="name" maxlength="120" required></div>
+        <div><label class="label" for="f-admin_email">Ihre E-Mail <span class="text-akzent-lesbar" aria-hidden="true">*</span></label><input class="input" id="f-admin_email" name="admin_email" data-sprache="email" type="email" value="<?= e($w['admin_email']) ?>" autocomplete="email" maxlength="190" required></div>
         <div class="sm:col-span-2">
           <label class="label" for="f-benutzername">Benutzername <span class="text-akzent-lesbar" aria-hidden="true">*</span></label>
-          <input class="input" id="f-benutzername" name="benutzername" value="<?= e($w['benutzername']) ?>" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{2,59}" maxlength="60" required>
+          <input class="input" id="f-benutzername" name="benutzername" data-sprache="benutzer" value="<?= e($w['benutzername']) ?>" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{2,59}" maxlength="60" required>
           <p class="hilfe">3 bis 60 Zeichen: Buchstaben, Ziffern, Punkt, Binde- und Unterstrich. Muss in der ganzen Suite eindeutig sein.</p>
         </div>
         <div><label class="label" for="f-passwort">Passwort <span class="text-akzent-lesbar" aria-hidden="true">*</span></label><?= passwortFeld('f-passwort', 'passwort', 'new-password', 'minlength="' . Benutzer::MIN_PASSWORT . '" required') ?><p class="hilfe">Mindestens <?= Benutzer::MIN_PASSWORT ?> Zeichen, mit Ziffer oder Sonderzeichen.</p></div>
@@ -263,4 +267,4 @@ eingangKopf('Organisation registrieren', array_key_exists($w['thema'], Themen::T
     </div>
   </form>
 </div>
-<?php eingangFuss(['js/captcha.js', 'js/registrierung.js', 'js/app-auswahl.js', 'js/passwort-auge.js']);
+<?php eingangFuss(['js/captcha.js', 'js/registrierung.js', 'js/app-auswahl.js', 'js/passwort-auge.js', 'js/spracheingabe.js']);

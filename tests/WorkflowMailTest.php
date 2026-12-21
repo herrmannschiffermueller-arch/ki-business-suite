@@ -33,7 +33,7 @@ foreach (['a@x.test, b@x.test', "a@x.test\r\nBcc: b@x.test", ''] as $an) {
     pruefe($post === [] && $e->lauf($id)['schritte'][0]['status'] === 'fehler', 'Mail: ungültiger Empfänger abgelehnt');
 }
 pruefe($e->lauf($id)['schritte'][0]['eingabe']['betreff'] === 'B', 'Mail: Eingaben bleiben nach Fehler');
-$ohne = Db::verbinden(TEST_DB_NAME);
+$ohne = Db::verbinden(KBS_TEST_DB);
 $ohne->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]); // liest ohne Entschlüsseln
 $roh = (string)$ohne->query("SELECT eingabe FROM kbs_workflow_schritte WHERE lauf_id = $id")->fetchColumn();
 pruefe(str_starts_with($roh, Tresor::PRAEFIX) && !str_contains($roh, '"betreff"'), 'Mail: Eingaben verschlüsselt gespeichert');

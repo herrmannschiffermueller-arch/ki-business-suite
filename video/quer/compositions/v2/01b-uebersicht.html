@@ -1,0 +1,105 @@
+<template>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:200 800;font-style:normal;font-display:block;src:url("assets/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");}
+#root{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;color:#ffffff;font-variant-numeric:tabular-nums;}
+.q01b-bg{position:absolute;inset:0;background:linear-gradient(120deg,#081133 0%,#0c184b 52%,#26236f 100%);}
+.q01b-glow{position:absolute;inset:0;background:radial-gradient(760px 420px at 96% 4%,rgba(76,181,224,.22),transparent 70%),radial-gradient(760px 520px at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(620px 460px at 0% 70%,rgba(8,94,198,.30),transparent 70%);}
+.q01b-ebene{position:absolute;inset:0;}
+.q01b-ebene > *{position:absolute;}
+.q01b-spalte{left:880px;right:120px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;}
+.q01b-kicker{font-size:28px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fc8ee;}
+.q01b-titel{margin-top:12px;font-size:58px;font-weight:800;letter-spacing:-.02em;line-height:1.12;}
+.q01b-titel span{display:block;}
+.q01b-verlauf{background:linear-gradient(90deg,#3fd4f0,#4f8dff 55%,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.q01b-karte{margin-top:32px;padding:34px 42px;border-radius:32px;background:rgba(255,255,255,.07);border:1.5px solid rgba(143,200,238,.28);}
+.q01b-karte + .q01b-karte{margin-top:22px;}
+.q01b-klein{font-size:28px;color:#b9c4e0;}
+.q01b-zahl{font-size:92px;font-weight:800;letter-spacing:-.03em;color:#19c6e8;line-height:1.05;}
+.q01b-pille{display:inline-block;padding:8px 22px;border-radius:100px;font-size:25px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.q01b-wabe{left:560px;top:160px;width:800px;height:760px;}
+.q01b-wabe > *{position:absolute;}
+.q01b-zelle{width:250px;height:289px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,rgba(143,200,238,.75),rgba(139,92,246,.6));}
+.q01b-innen{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(160deg,#13235f,#1b1a5a);}
+.q01b-an{position:absolute;inset:4px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(150deg,#19c6e8,#2563eb 50%,#8b5cf6);opacity:0;}
+.q01b-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:35px;font-weight:700;text-align:center;}
+.q01b-text i{width:110px;height:121px;display:block;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.q01b-text small{font-size:28px;font-weight:700;color:#e6f6ff;}
+
+.q01b-schein{left:-10px;top:90px;width:900px;height:900px;background:radial-gradient(closest-side,rgba(76,181,224,.38),rgba(131,106,220,.18) 55%,transparent);}
+.q01b-zeichen{left:260px;top:342px;width:360px;height:396px;background:url("assets/kbs-zeichen.png") center/contain no-repeat;}
+.q01b-endtext{left:820px;right:100px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;}
+.q01b-wortmarke{font-size:96px;font-weight:800;letter-spacing:-.02em;line-height:1.05;}
+.q01b-ki{background:linear-gradient(90deg,#3fd4f0,#4f8dff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.q01b-claim{margin-top:14px;font-size:26px;}
+.q01b-bereiche{margin-top:44px;font-size:38px;font-weight:600;color:#b9c4e0;line-height:1.45;}
+.q01b-bereiche span{display:block;}
+.q01b-linie{width:320px;height:8px;margin:34px 0;border-radius:8px;background:linear-gradient(90deg,#19c6e8,#2563eb 45%,#8b5cf6);}
+.q01b-name{margin-top:14px;font-size:62px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;}
+.q01b-kontaktzeile{display:flex;align-items:baseline;gap:34px;margin-top:10px;}
+.q01b-mail{font-size:52px;font-weight:700;color:#19c6e8;}
+.q01b-web{font-size:34px;color:#8a97b8;}
+.q01b-dsgvo{align-self:flex-start;display:inline-flex;align-items:center;gap:12px;margin-top:22px;padding:8px 26px;border-radius:100px;font-size:27px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.q01b-dsgvo svg{width:32px;height:32px;flex:none;}
+.q01b-test{align-self:flex-start;margin-top:30px;padding:12px 34px;border-radius:100px;font-size:34px;font-weight:800;color:#6ee7b7;background:rgba(52,211,153,.16);border:2px solid rgba(110,231,183,.55);}
+
+.q01b-fenster{left:820px;width:900px;top:500px;border-radius:28px;overflow:hidden;background:#fff;border:1.5px solid rgba(143,200,238,.35);box-shadow:0 36px 80px rgba(3,8,30,.55);}
+.q01b-leiste{height:52px;display:flex;align-items:center;gap:11px;padding:0 22px;background:#0e1a45;font-size:23px;font-weight:600;color:#b9c4e0;}
+.q01b-leiste i{width:15px;height:15px;border-radius:50%;background:#3b4a7d;display:block;}
+.q01b-bild{position:relative;height:426px;overflow:hidden;}
+.q01b-bild img{position:absolute;left:0;top:0;display:block;width:900px;height:426px;object-fit:cover;}
+.q01b-leiste span{position:relative;}
+.q01b-leiste b{position:absolute;left:104px;top:0;line-height:52px;font-weight:600;white-space:nowrap;}
+
+</style>
+<div id="root" data-composition-id="q2-01b-uebersicht" data-width="1920" data-height="1080" data-start="0" data-duration="12.1">
+  <div class="clip q01b-bg" id="q01b-hintergrund" data-start="0" data-duration="12.1" data-track-index="0"><div class="q01b-glow"></div></div>
+  <div class="clip q01b-ebene" id="q01b-inhalt" data-start="0" data-duration="12.1" data-track-index="1">
+    <div class="q01b-schein" id="q01b-schein"></div>
+    <div class="q01b-zeichen" id="q01b-zeichen"></div>
+    <div class="q01b-endtext" id="q01b-endtext">
+      <p class="q01b-wortmarke" id="q01b-wortmarke"><span class="q01b-ki">KI</span> Business Suite</p>
+      <p class="q01b-kicker q01b-claim" id="q01b-claim">Intelligente Lösungen für Unternehmen</p>
+      <p class="q01b-dsgvo" id="q01b-dsgvo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.4"/></svg>EU-DSGVO konform</p>
+      <div id="q01b-kontakt">
+        <p class="q01b-bereiche"><span id="q01b-b1"></span><span id="q01b-b2"></span></p>
+        <div class="q01b-linie" id="q01b-linie"></div>
+        <p class="q01b-kicker" id="q01b-jetzt">Jetzt kennenlernen</p>
+        <p class="q01b-name" id="q01b-name">Herrmann Schiffermüller</p>
+        <div class="q01b-kontaktzeile"><p class="q01b-mail" id="q01b-mail">hsc@hsc-sa.de</p><p class="q01b-web" id="q01b-web">hsc-sa.de/ki-business-suite</p></div>
+      </div>
+      
+    </div>
+    <div class="q01b-fenster" id="q01b-fenster"><div class="q01b-leiste"><i></i><i></i><i></i><b id="q01b-lt1">KI Business Suite · Anmeldung</b><b id="q01b-lt2">KI Business Suite · Übersicht</b><b id="q01b-lt3">KI Business Suite · KI-Agent</b></div>
+      <div class="q01b-bild"><img id="q01b-bild1" src="assets/kbs-startseite.png" alt="Startseite der KI Business Suite"><img id="q01b-bild2" src="assets/kbs-dashboard.png" alt="Dashboard der KI Business Suite"><img id="q01b-bild3" src="assets/kbs-ki-agent.png" alt="KI-Agent der KI Business Suite"></div></div>
+  </div>
+</div>
+<script>
+(function () {
+  const tl = gsap.timeline({ paused: true });
+  const q = (s) => document.querySelector(s);
+  const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  gsap.set("#q01b-dsgvo", {opacity:0});
+  gsap.set("#q01b-kontakt", {opacity:0});
+  gsap.set("#q01b-schein", {opacity:0.55});
+  gsap.set("#q01b-bild2", {opacity:0});
+  gsap.set("#q01b-lt2", {opacity:0});
+  gsap.set("#q01b-bild3", {opacity:0});
+  gsap.set("#q01b-lt3", {opacity:0});
+  tl.fromTo("#q01b-fenster", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.8, ease:"power3.out"}, 0.25);
+  tl.fromTo("#q01b-bild1", {scale:1, transformOrigin:"1% 28%"}, {scale:1.25, duration:3.4, ease:"sine.inOut"}, 0.9);
+  tl.to("#q01b-bild2", {opacity:1, duration:0.6, ease:"power2.inOut"}, 4.2);
+  tl.to("#q01b-lt1", {opacity:0, duration:0.4}, 4.2);
+  tl.to("#q01b-lt2", {opacity:1, duration:0.4}, 4.4);
+  tl.fromTo("#q01b-bild2", {scale:1, transformOrigin:"27% 30%"}, {scale:1.35, duration:1.6, ease:"sine.inOut", immediateRender:false}, 4.4);
+  tl.to("#q01b-bild2", {transformOrigin:"60% 85%", duration:1.0, ease:"sine.inOut"}, 6.0);
+  tl.to("#q01b-bild3", {opacity:1, duration:0.6, ease:"power2.inOut"}, 7.2);
+  tl.to("#q01b-lt2", {opacity:0, duration:0.4}, 7.2);
+  tl.to("#q01b-lt3", {opacity:1, duration:0.4}, 7.4);
+  tl.fromTo("#q01b-bild3", {scale:1, transformOrigin:"50% 30%"}, {scale:1.3, duration:2.2, ease:"sine.inOut", immediateRender:false}, 7.4);
+  tl.to("#q01b-bild3", {transformOrigin:"55% 82%", duration:1.0, ease:"sine.inOut"}, 9.5);
+  tl.to("#q01b-fenster", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 10.40);
+  window.__timelines["q2-01b-uebersicht"] = tl;
+})();
+</script>
+</template>

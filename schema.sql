@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS kbs_benutzer (
   apps_frei VARCHAR(255) NOT NULL DEFAULT '',      -- Controlling-Bereiche, die für die Rolle „Mitglied“ freigegeben sind (Apps::NUR_FREIGABE)
   postfach_org TINYINT(1) NOT NULL DEFAULT 0,      -- 1 = darf in „Kommunikation“ das Postfach der Organisation nutzen (Administratoren immer)
   profilbild VARCHAR(80) NULL DEFAULT NULL,
+  unterschrift VARCHAR(80) NULL DEFAULT NULL,  -- verschlüsseltes Unterschriftbild für Geschäftsbriefe
   agent_modell VARCHAR(180) NULL DEFAULT NULL,  -- im KI-Assistenten gewähltes Modell („anbieter:modell“), sonst Standard der Organisation
   mail_adresse TEXT NULL,  -- Adresse des Firmenpostfachs (sonst Vorschlag aus dem Namen)
   funktion TEXT NULL,      -- Funktion und Durchwahl für die Mailsignatur
@@ -156,8 +157,10 @@ CREATE TABLE IF NOT EXISTS kbs_kontakte (
   `land` TEXT NOT NULL,
   `website` TEXT NOT NULL,
   `ust_id` TEXT NOT NULL,
+  `kontaktperson` TEXT NULL,                  -- Ansprechpartner eines Lieferanten, so wie er in der Anrede steht
   kunde TINYINT(1) NOT NULL DEFAULT 0,
   lieferant TINYINT(1) NOT NULL DEFAULT 0,
+  partner TINYINT(1) NOT NULL DEFAULT 0,
   lieferantennummer VARCHAR(20) NULL DEFAULT NULL,
   `notiz` TEXT NULL,
   foto VARCHAR(40) NULL DEFAULT NULL,         -- Dateiname des Fotos/Logos unter daten/kontaktfotos (verschlüsselt abgelegt)
@@ -417,6 +420,7 @@ CREATE TABLE IF NOT EXISTS kbs_rechnungen (
   forderung_buchung_id INT UNSIGNED NULL DEFAULT NULL,  -- doppelte Buchführung: Buchung „Forderungen an Erlöse“ beim Stellen
   versendet_am DATETIME NULL DEFAULT NULL,
   `versendet_an` TEXT NULL,
+  `vorlage` MEDIUMTEXT NULL,  -- beim Stellen festgehaltene Rechnungsvorlage (JSON, verschlüsselt)
   chance_id INT UNSIGNED NULL DEFAULT NULL,
   projekt_id INT UNSIGNED NULL DEFAULT NULL,
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -459,6 +463,26 @@ CREATE TABLE IF NOT EXISTS kbs_rechnung_anhaenge (
   KEY idx_kbs_r_anhang (org_id, rechnung_id),
   CONSTRAINT fk_kbs_r_anhang_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
   CONSTRAINT fk_kbs_r_anhang_rechnung FOREIGN KEY (rechnung_id) REFERENCES kbs_rechnungen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Rechnungsvorlage je Organisation (RechnungVorlage): Einstellungen als verschlüsseltes JSON
+CREATE TABLE IF NOT EXISTS kbs_rechnung_vorlagen (
+  org_id INT UNSIGNED NOT NULL,
+  `vorlage` MEDIUMTEXT NOT NULL,
+  geaendert_am DATETIME NOT NULL,
+  PRIMARY KEY (org_id),
+  CONSTRAINT fk_kbs_rechnung_vorlage_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Briefpapier für Rechnungen: Dateien unter daten/briefpapier/<Organisation>/
+CREATE TABLE IF NOT EXISTS kbs_rechnung_briefpapier (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  datei VARCHAR(40) NOT NULL,
+  erstellt_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_rechnung_briefpapier_org (org_id),
+  CONSTRAINT fk_kbs_rechnung_briefpapier_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------- FIBU: EÜR ----------
@@ -582,7 +606,7 @@ CREATE TABLE IF NOT EXISTS kbs_agent_nachrichten (
   benutzer_id INT UNSIGNED NOT NULL,
   rolle ENUM('user','assistant') NOT NULL,
   inhalt MEDIUMTEXT NOT NULL,
-  kreis VARCHAR(10) NOT NULL DEFAULT '', -- getrennter Gesprächskreis reiner Chat-Anbieter (Venice)
+  kreis VARCHAR(10) NOT NULL DEFAULT '', -- getrennter Gesprächskreis reiner Chat-Anbieter (Bildmodelle)
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_kbs_agent_n (org_id, benutzer_id, id),
@@ -597,6 +621,7 @@ CREATE TABLE IF NOT EXISTS kbs_agent_zugaenge (
   anbieter VARCHAR(20) NOT NULL,
   url VARCHAR(255) NULL DEFAULT NULL,
   schluessel TEXT NOT NULL,
+  aws_zugang TEXT NULL DEFAULT NULL,  -- nur Bedrock: Zugangskennung und Geheimschlüssel (JSON, Krypto) für Claude und Bilder über bedrock-runtime (AwsSigV4)
   modelle TEXT NOT NULL,
   abgelehnt TINYINT(1) NOT NULL DEFAULT 0,  -- 1 = der Anbieter lehnt den Schlüssel ab (KiPruefung): nicht zur Auswahl
   pruefen_ab DATETIME NULL DEFAULT NULL,  -- nächste Schlüsselprüfung (NULL = bei der nächsten Gelegenheit)
@@ -1348,7 +1373,7 @@ CREATE TABLE IF NOT EXISTS kbs_agent_persoenlich (
   CONSTRAINT fk_kbs_agent_p_benutzer FOREIGN KEY (benutzer_id) REFERENCES kbs_benutzer (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Bilder und Videos des KI-Assistenten (Venice): Dateien verschlüsselt unter daten/agent-medien/, höchstens einen Tag (AgentMedien)
+-- Bilder des KI-Assistenten (Stability über Bedrock): Dateien verschlüsselt unter daten/agent-medien/, höchstens einen Tag (AgentMedien)
 CREATE TABLE IF NOT EXISTS kbs_agent_medien (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   org_id INT UNSIGNED NOT NULL,
@@ -1924,4 +1949,124 @@ CREATE TABLE IF NOT EXISTS kbs_kalender (
   UNIQUE KEY uq_kbs_kalender_benutzer (org_id, benutzer_id),
   CONSTRAINT fk_kbs_kalender_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
   CONSTRAINT fk_kbs_kalender_benutzer FOREIGN KEY (benutzer_id) REFERENCES kbs_benutzer (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kbs_einkauf_aus_dateien (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  ausschreibung_id INT UNSIGNED NOT NULL,
+  benutzer_id INT UNSIGNED NOT NULL,
+  `name` TEXT NOT NULL,
+  mime VARCHAR(100) NOT NULL,
+  groesse INT UNSIGNED NOT NULL,
+  datei CHAR(36) NOT NULL,
+  erstellt_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_aus_datei (org_id, ausschreibung_id),
+  CONSTRAINT fk_kbs_aus_datei_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_aus_datei_aus FOREIGN KEY (ausschreibung_id) REFERENCES kbs_einkauf_ausschreibungen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kbs_einkauf_anf_dateien (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  anfrage_id INT UNSIGNED NOT NULL,
+  benutzer_id INT UNSIGNED NOT NULL,
+  `name` TEXT NOT NULL,
+  mime VARCHAR(100) NOT NULL,
+  groesse INT UNSIGNED NOT NULL,
+  datei CHAR(36) NOT NULL,
+  erstellt_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_anf_datei (org_id, anfrage_id),
+  CONSTRAINT fk_kbs_anf_datei_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_anf_datei_anf FOREIGN KEY (anfrage_id) REFERENCES kbs_einkauf_anfragen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kbs_einkauf_best_dateien (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  bestellung_id INT UNSIGNED NOT NULL,
+  benutzer_id INT UNSIGNED NOT NULL,
+  `name` TEXT NOT NULL,
+  mime VARCHAR(100) NOT NULL,
+  groesse INT UNSIGNED NOT NULL,
+  datei CHAR(36) NOT NULL,
+  erstellt_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_best_datei (org_id, bestellung_id),
+  CONSTRAINT fk_kbs_best_datei_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_best_datei_best FOREIGN KEY (bestellung_id) REFERENCES kbs_einkauf_bestellungen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kbs_einkauf_vertrag_dateien (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  vertrag_id INT UNSIGNED NOT NULL,
+  benutzer_id INT UNSIGNED NOT NULL,
+  `name` TEXT NOT NULL,
+  mime VARCHAR(100) NOT NULL,
+  groesse INT UNSIGNED NOT NULL,
+  datei CHAR(36) NOT NULL,
+  erstellt_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_vertrag_datei (org_id, vertrag_id),
+  CONSTRAINT fk_kbs_vertrag_datei_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_vertrag_datei_vertrag FOREIGN KEY (vertrag_id) REFERENCES kbs_einkauf_vertraege (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------- Geschäftsbriefe (Kommunikation) ----------
+-- Inhalt (Empfänger, Betreff, Text …) als verschlüsseltes JSON in daten
+CREATE TABLE IF NOT EXISTS kbs_briefe (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  benutzer_id INT UNSIGNED NULL DEFAULT NULL,  -- Verfasser
+  kontakt_id INT UNSIGNED NULL DEFAULT NULL,
+  datum DATE NOT NULL,
+  status ENUM('entwurf','versendet') NOT NULL DEFAULT 'entwurf',
+  daten MEDIUMTEXT NOT NULL,
+  archiv_id INT UNSIGNED NULL DEFAULT NULL,    -- zuletzt angelegter Archiveintrag
+  erstellt_am DATETIME NOT NULL,
+  geaendert_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_briefe_org (org_id, benutzer_id),
+  CONSTRAINT fk_kbs_briefe_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_briefe_benutzer FOREIGN KEY (benutzer_id) REFERENCES kbs_benutzer (id) ON DELETE SET NULL,
+  CONSTRAINT fk_kbs_briefe_kontakt FOREIGN KEY (kontakt_id) REFERENCES kbs_kontakte (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Versendete Fassungen: PDF verschlüsselt unter daten/briefe/<Organisation>/
+CREATE TABLE IF NOT EXISTS kbs_brief_versand (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  brief_id INT UNSIGNED NOT NULL,
+  weg ENUM('selbst','letterxpress','pingen') NOT NULL DEFAULT 'selbst',
+  versendet_am DATE NOT NULL,
+  datei VARCHAR(80) NOT NULL,
+  sha256 CHAR(64) NOT NULL,
+  benutzer_id INT UNSIGNED NULL DEFAULT NULL,
+  erstellt_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_brief_versand (org_id, brief_id),
+  CONSTRAINT fk_kbs_brief_versand_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_brief_versand_brief FOREIGN KEY (brief_id) REFERENCES kbs_briefe (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kbs_brief_vorlagen (
+  org_id INT UNSIGNED NOT NULL,
+  `vorlage` MEDIUMTEXT NOT NULL,
+  geaendert_am DATETIME NOT NULL,
+  PRIMARY KEY (org_id),
+  CONSTRAINT fk_kbs_brief_vorlage_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Briefpapier für Geschäftsbriefe: Dateien unter daten/brief-papier/<Organisation>/
+CREATE TABLE IF NOT EXISTS kbs_brief_papier (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  datei VARCHAR(40) NOT NULL,
+  erstellt_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_brief_papier_org (org_id),
+  CONSTRAINT fk_kbs_brief_papier_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

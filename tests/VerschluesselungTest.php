@@ -1,7 +1,7 @@
 <?php
 // Verschlüsselung der Daten (Tresor): Geheimtext in der Datenbank, Klartext in der App, Migration, Manipulation
 $pdo = Db::get();
-$roh = Db::verbinden(TEST_DB_NAME);
+$roh = Db::verbinden(KBS_TEST_DB);
 $roh->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]); // liest ohne Entschlüsseln
 $rohWert = function (string $sql, array $p = []) use ($roh): mixed {
     $s = $roh->prepare($sql);

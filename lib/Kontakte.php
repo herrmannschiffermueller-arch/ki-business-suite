@@ -11,11 +11,14 @@ final class Kontakte
     /** Felder, die eine Person aus ihrer Firma übernimmt. */
     public const VON_FIRMA = ['strasse', 'plz', 'ort', 'land', 'website'];
     public const ANREDEN = ['', 'Frau', 'Herr', 'Divers'];
-    /** Rolle des Kontakts (Spalte kontakt_rolle): Schlüssel => Bezeichnung. */
+    /** Rolle einer Person (Spalte kontakt_rolle): Schlüssel => Bezeichnung. Firmen haben keine Rolle. */
     public const ROLLEN = [
-        'partner' => 'Partner', 'kunde' => 'Kunde', 'rechnungskontakt' => 'Rechnungskontakt',
-        'geschaeftsfuehrer' => 'Geschäftsführer', 'administrator' => 'Administrator',
+        'rechnungskontakt' => 'Rechnungskontakt', 'geschaeftsfuehrer' => 'Geschäftsführung', 'teamleitung' => 'Teamleitung', 'einkauf' => 'Einkauf',
+        'personal' => 'Personal', 'vertrieb' => 'Vertrieb', 'marketing' => 'Marketing', 'fuhrpark' => 'Fuhrpark', 'controlling' => 'Controlling',
+        'projektmanagement' => 'Projektmanagement', 'andere' => 'Andere',
     ];
+    /** Beziehung zur Organisation; eine Person mit Firma übernimmt sie von der Firma. */
+    public const BEZIEHUNGEN = ['kunde', 'lieferant', 'partner'];
 
     public function __construct(private PDO $pdo, private int $orgId)
     {
@@ -75,6 +78,8 @@ final class Kontakte
             $sql .= ' AND k.kunde = 1';
         } elseif ($rolle === 'lieferant') {
             $sql .= ' AND k.lieferant = 1';
+        } elseif ($rolle === 'partner') {
+            $sql .= ' AND k.partner = 1';
         }
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($p);
@@ -92,11 +97,14 @@ final class Kontakte
         return $stmt->fetch() ?: null;
     }
 
-    /** Für Auswahllisten: id => Anzeigename (Personen mit Firma). */
-    public function auswahl(?string $typ = null): array
+    /**
+     * Für Auswahllisten: id => Anzeigename (Personen mit Firma).
+     * $nurKunden beschränkt auf Kontakte mit dem Schalter „Kunde“; der Kontakt $behalten bleibt trotzdem wählbar.
+     */
+    public function auswahl(?string $typ = null, bool $nurKunden = false, int $behalten = 0): array
     {
         $liste = [];
-        foreach ($this->liste('', $typ ?? '', '', 5000) as $k) {
+        foreach ($this->kunden($typ ?? '', $nurKunden, $behalten) as $k) {
             $liste[(int)$k['id']] = self::name($k) . ($k['typ'] === 'person' && $k['firma_name'] ? ' (' . $k['firma_name'] . ')' : '');
         }
         asort($liste, SORT_NATURAL | SORT_FLAG_CASE);
@@ -104,15 +112,20 @@ final class Kontakte
     }
 
     /** Für die Auswahl eines Ansprechpartners: alle Personen mit id, Name, Firma und Rolle. */
-    public function personen(): array
+    public function personen(bool $nurKunden = false, int $behalten = 0): array
     {
         $liste = [];
-        foreach ($this->liste('', 'person', '', 5000) as $k) {
+        foreach ($this->kunden('person', $nurKunden, $behalten) as $k) {
             $liste[] = ['id' => (int)$k['id'], 'name' => self::name($k), 'firma_id' => $k['firma_id'] !== null ? (int)$k['firma_id'] : null,
                 'rolle' => self::rolleName($k), 'position' => (string)$k['position']];
         }
         usort($liste, fn($a, $b) => strnatcasecmp($a['name'], $b['name']));
         return $liste;
+    }
+
+    private function kunden(string $typ, bool $nurKunden, int $behalten): array
+    {
+        return array_filter($this->liste('', $typ, '', 5000), fn($k) => !$nurKunden || $k['kunde'] || (int)$k['id'] === $behalten);
     }
 
     public function personenDerFirma(int $firmaId): array
@@ -169,7 +182,7 @@ final class Kontakte
         } elseif ($w['land'] === '') {
             $w['land'] = 'Deutschland';
         }
-        $firmaId = null;
+        $firmaId = $firma = null;
         if ($typ === 'person' && !empty($d['firma_id'])) {
             $firma = $this->nachId((int)$d['firma_id']);
             if ($firma === null || $firma['typ'] !== 'firma') {
@@ -177,25 +190,35 @@ final class Kontakte
             }
             $firmaId = (int)$firma['id'];
         }
-        $rolle = (string)($d['kontakt_rolle'] ?? '');
+        $rolle = $typ === 'firma' ? '' : (string)($d['kontakt_rolle'] ?? '');
         if ($rolle !== '' && !isset(self::ROLLEN[$rolle])) {
             throw new EingabeFehler('Unbekannte Rolle.');
         }
         $w['typ'] = $typ;
         $w['firma_id'] = $firmaId;
         $w['kontakt_rolle'] = $rolle;
-        // Die Rechnungsmail gehört zur Rolle: ohne sie bliebe eine unsichtbare Adresse wirksam
-        if ($rolle !== 'rechnungskontakt') {
+        // Die Rechnungsmail gehört zur Firma oder zum Rechnungskontakt: sonst bliebe eine unsichtbare Adresse wirksam
+        if ($typ === 'person' && $rolle !== 'rechnungskontakt') {
             $w['rechnungsmail'] = '';
         }
         $w['kunde'] = !empty($d['kunde']) ? 1 : 0;
         $w['lieferant'] = !empty($d['lieferant']) ? 1 : 0;
+        $w['partner'] = !empty($d['partner']) ? 1 : 0;
+        if ($firma !== null) {
+            foreach (self::BEZIEHUNGEN as $feld) {
+                $w[$feld] = (int)$firma[$feld];
+            }
+        }
         $w['notiz'] = mb_substr(trim((string)($d['notiz'] ?? '')), 0, 5000);
+        // Nur setzen, wenn das Formular das Feld kennt – andere Wege (Kontakte, Import) lassen den Wert stehen
+        if (array_key_exists('kontaktperson', $d)) {
+            $w['kontaktperson'] = mb_substr(trim((string)$d['kontaktperson']), 0, 100);
+        }
         $w = Tresor::werteZu($this->orgId, 'kbs_kontakte', $w);
         $alt = $id === null ? null : ($this->nachId($id) ?? throw new EingabeFehler('Kontakt nicht gefunden.'));
         // Lieferantennummer „LI-0001-2026“: einmal beim ersten Mal als Lieferant, je Organisation und Jahr aufsteigend.
         // Von Hand ändern lässt sie sich nur über Lieferanten::bearbeiten(); solche Nummern überspringt die Automatik.
-        if ($w['lieferant'] === 1 && (int)($alt['lieferant'] ?? 0) === 0 && (string)($alt['lieferantennummer'] ?? '') === '') {
+        if ($w['lieferant'] === 1 && $firmaId === null && (int)($alt['lieferant'] ?? 0) === 0 && (string)($alt['lieferantennummer'] ?? '') === '') {
             $jahr = (int)date('Y');
             do {
                 $w['lieferantennummer'] = sprintf('LI-%04d-%d', Zaehler::naechste($this->pdo, $this->orgId, 'lieferant', $jahr), $jahr);
@@ -213,6 +236,10 @@ final class Kontakte
         }
         $setze = implode(', ', array_map(fn($s) => "$s = ?", array_keys($w)));
         $this->pdo->prepare("UPDATE kbs_kontakte SET $setze WHERE id = ? AND org_id = ?")->execute([...array_values($w), $id, $this->orgId]);
+        if ($typ === 'firma') {
+            $this->pdo->prepare("UPDATE kbs_kontakte SET kunde = ?, lieferant = ?, partner = ? WHERE org_id = ? AND firma_id = ? AND typ = 'person'")
+                ->execute([$w['kunde'], $w['lieferant'], $w['partner'], $this->orgId, $id]);
+        }
         return $id;
     }
 

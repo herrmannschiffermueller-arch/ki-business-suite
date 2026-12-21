@@ -13,7 +13,6 @@ pruefe(is_file(KBS_WURZEL . '/assets/img/konnektoren/' . Konnektoren::datei('not
 testSchalter($pdo, $knoOrg, ['notion']);
 Konnektor::appSpeichern($pdo, $knoOrg, $knoAdmin, 'notion', $knoApp);
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$knoOrg]);
-$pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$knoOrg]);
 pruefe(AgentNotion::fuer($knoLaden(), $knoAdmin, $pdo) === null, 'Ohne eigene Verbindung keine Werkzeuge');
 
 // ---------- Anmeldung ----------
@@ -105,6 +104,5 @@ erwarteFehler(fn() => $knoN->ausfuehren('notion_aendern', ['aktion' => 'text_anh
 erwarteFehler(fn() => $knoN->ausfuehren('notion_aendern', ['aktion' => 'text_anhaengen', 'ziel' => $knoSeite, 'text' => '<page url="https://www.notion.so/x">weg</page>']), 'Seiten', 'Kein Verschieben bestehender Seiten über den Text');
 erwarteFehler(fn() => $knoN->ausfuehren('notion_aendern', ['aktion' => 'seite_anlegen', 'ziel' => $knoSeite, 'ziel_art' => 'seite']), 'Titel', 'Unterseite braucht einen Titel');
 
-pruefe(AgentNotion::fuer(['agent_modus' => 'lokal'] + $knoLaden(), $knoAdmin, $pdo) === null, 'Lokaler Modus greift nie auf Notion zu');
 pruefe(AgentNotion::fuer(['agent_modus' => 'lokal'] + $knoLaden(), $knoAdmin, $pdo) === null, 'Lokaler Modus greift nie auf Notion zu');
 Konnektor::$http = null;

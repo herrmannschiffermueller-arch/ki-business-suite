@@ -125,7 +125,7 @@ final class WissenText
      * @param list<string>|null $namen genau diese Einträge; $muster alternativ ein regulärer Ausdruck
      * @return array<string,string>|null
      */
-    private static function zipLesen(string $zip, ?array $namen, ?string $muster = null): ?array
+    public static function zipLesen(string $zip, ?array $namen, ?string $muster = null): ?array
     {
         $laenge = strlen($zip);
         $pos = strrpos(substr($zip, max(0, $laenge - 66000)), "PK\x05\x06");

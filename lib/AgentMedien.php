@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Bild und Video im KI-Assistenten (Venice, mit dem Schlüssel der Organisation). Ergebnisse und Startbilder liegen mit dem
+ * Bilder im KI-Assistenten (Stability AI über Amazon Bedrock, mit dem Schlüssel der Organisation). Ergebnisse und eigene Bilder liegen mit dem
  * Datenschlüssel der Organisation verschlüsselt unter daten/agent-medien/<Organisation>/, sind nur für den
  * erzeugenden Benutzer abrufbar und werden nach einem Tag gelöscht.
  */
@@ -11,15 +11,13 @@ final class AgentMedien
     private const STUNDEN = 24;
     private const MAX_STARTBILD = 10 * 1024 * 1024;
     private const MIN_KANTE = 300;
-    private const HOECHSTDAUER = 900; // Sekunden, die ein Video höchstens brauchen darf
-    private const VIDEO_LAEUFT = 'Es wird noch ein Video erzeugt. Bitte warte, bis es fertig ist.';
-    private const NICHT_VERFUEGBAR = 'Bild und Video sind hier nicht verfügbar.';
-    private const WEG = 'Dieses Bild oder Video gibt es nicht mehr (es wird nach einem Tag gelöscht).';
-    private const KOSTEN_PRUEFEN = ' Ob dabei Kosten entstanden sind, bitte am Guthaben bei Venice prüfen.';
+    private const NICHT_VERFUEGBAR = 'Bilder sind hier nicht verfügbar.';
+    private const WEG = 'Dieses Bild gibt es nicht mehr (es wird nach einem Tag gelöscht).';
+    private const KOSTEN_PRUEFEN = ' Ob dabei Kosten entstanden sind, bitte in der AWS-Rechnung prüfen.';
 
     private static ?string $basis = null;
 
-    public function __construct(private PDO $pdo, private array $org, private int $benutzerId, private VeniceMedien $venice)
+    public function __construct(private PDO $pdo, private array $org, private int $benutzerId, private BedrockBild $bild)
     {
     }
 
@@ -29,32 +27,24 @@ final class AgentMedien
         self::$basis = $ordner !== null ? rtrim($ordner, '/\\') : null;
     }
 
-    /** Zugriff auf Venice mit dem hinterlegten Schlüssel der Organisation. */
-    public static function venice(int $orgId, PDO $pdo): VeniceMedien
+    /** Zugriff auf Stability über Bedrock mit dem Bedrock-Schlüssel der Organisation und dem gewählten Modell. */
+    public static function bildZugang(int $orgId, PDO $pdo, string $modell = KiAnbieter::STABILITY_MODELL_STANDARD): BedrockBild
     {
-        $schluessel = KiModelle::zugaenge($orgId, $pdo)['venice']['schluessel'] ?? null;
-        return new VeniceMedien($schluessel ?? throw new EingabeFehler('Für Venice ist kein Schlüssel hinterlegt. Ein Administrator kann ihn unter Einstellungen → KI-Assistent eintragen.'));
+        $z = KiModelle::zugaenge($orgId, $pdo)['bedrock'] ?? null;
+        $schluessel = $z['schluessel'] ?? null;
+        return new BedrockBild($schluessel ?? throw new EingabeFehler('Für Amazon Bedrock ist kein Schlüssel hinterlegt. Ein Administrator kann ihn unter Einstellungen → KI-Assistent eintragen.'),
+            isset(KiAnbieter::STABILITY_MODELLE[$modell]) ? $modell : KiAnbieter::STABILITY_MODELL_STANDARD, null, $z['aws'] ?? null);
     }
 
-    /** Wie venice(), aber ein fehlender Schlüssel scheitert erst beim Abfragen – so greift auch dann die Frist. */
-    public static function veniceZumAbfragen(int $orgId, PDO $pdo): VeniceMedien
-    {
-        try {
-            return self::venice($orgId, $pdo);
-        } catch (EingabeFehler $e) {
-            return new VeniceMedien('', static fn() => throw $e);
-        }
-    }
-
-    /** Erzeugt ein Bild aus der Beschreibung (kostet Guthaben) und legt es ab. */
+    /** Erzeugt ein Bild aus der Beschreibung (kostet Geld) und legt es ab. */
     public function erzeugeBild(string $wunsch): int
     {
         $this->pflicht();
         self::aufraeumen($this->pdo);
         $this->ablagePruefen();
         try {
-            $bild = $this->venice->bild($wunsch);
-        } catch (VeniceAbgelehnt $e) {
+            $bild = $this->bild->bild($wunsch);
+        } catch (BildAbgelehnt $e) {
             throw $e;
         } catch (EingabeFehler $e) {
             throw new EingabeFehler($e->getMessage() . self::KOSTEN_PRUEFEN);
@@ -62,7 +52,7 @@ final class AgentMedien
         try {
             return $this->anlegen('bild', 'fertig', $bild, ['wunsch' => $wunsch, 'typ' => 'image/png']);
         } catch (RuntimeException) {
-            throw new EingabeFehler('Das Bild wurde erzeugt und hat Guthaben gekostet, konnte aber nicht gespeichert werden. Bitte den Ablageordner auf dem Server prüfen.');
+            throw new EingabeFehler('Das Bild wurde erzeugt und hat Geld gekostet, konnte aber nicht gespeichert werden. Bitte den Ablageordner auf dem Server prüfen.');
         }
     }
 
@@ -86,19 +76,7 @@ final class AgentMedien
         return ['inhalt' => substr((string)Tresor::auf((string)file_get_contents($pfad)), 1), 'typ' => $typ, 'name' => "{$z['art']}-$id.$endung"];
     }
 
-    public function videoLaeuft(): bool
-    {
-        return self::laeuftVideo($this->pdo, (int)$this->org['id'], $this->benutzerId);
-    }
-
-    public static function laeuftVideo(PDO $pdo, int $orgId, int $benutzerId): bool
-    {
-        $stmt = $pdo->prepare("SELECT COUNT(*) FROM kbs_agent_medien WHERE org_id = ? AND benutzer_id = ? AND art = 'video' AND status = 'laeuft' AND erstellt_am >= ?");
-        $stmt->execute([$orgId, $benutzerId, self::grenze()]);
-        return (int)$stmt->fetchColumn() > 0;
-    }
-
-    // ---------- Startbild ----------
+    // ---------- Eigenes Bild (für Beiträge, z. B. LinkedIn) ----------
 
     /** Ein hochgeladenes Startbild ersetzt das vorige und gilt, bis es entfernt wird oder abläuft. @return array{id:int, name:string, quelle:string} */
     public function startbildSpeichern(string $inhalt, string $name): array
@@ -131,7 +109,7 @@ final class AgentMedien
         self::entfernen($this->pdo, "org_id = ? AND benutzer_id = ? AND art = 'startbild'", [(int)$this->org['id'], $this->benutzerId]);
     }
 
-    /** Startbild für das nächste Video: das hochgeladene, sonst das zuletzt erzeugte Bild. @return ?array{id:int, name:string, quelle:string} */
+    /** Bild für den nächsten Beitrag: das hochgeladene, sonst das zuletzt erzeugte Bild. @return ?array{id:int, name:string, quelle:string} */
     public function startbild(): ?array
     {
         $stmt = $this->pdo->prepare("SELECT id FROM kbs_agent_medien WHERE org_id = ? AND benutzer_id = ? AND art IN ('startbild', 'bild') AND status = 'fertig' AND erstellt_am >= ?
@@ -143,120 +121,6 @@ final class AgentMedien
         }
         $upload = $z['art'] === 'startbild';
         return ['id' => (int)$z['id'], 'name' => $upload ? (string)($z['daten']['name'] ?? 'Startbild') : 'zuletzt erzeugtes Bild', 'quelle' => $upload ? 'upload' : 'bild'];
-    }
-
-    // ---------- Video ----------
-
-    /** Vor der Freigabe: Startbild bestimmen und den Preis erfragen. Es entstehen keine Kosten. @return array{startbild:int, preis:float, beschreibung:string} */
-    public function videoVorbereiten(string $wunsch, string $modell = KiAnbieter::VIDEO_MODELL): array
-    {
-        $this->pflicht();
-        self::aufraeumen($this->pdo);
-        if ($this->videoLaeuft()) {
-            throw new EingabeFehler(self::VIDEO_LAEUFT);
-        }
-        $this->ablagePruefen();
-        $start = $this->startbild() ?? throw new EingabeFehler('Es gibt noch kein Startbild. Wähle eines mit „Startbild wählen“ oder erzeuge zuerst eines mit GPT Image.');
-        if ($modell === KiAnbieter::KLING_MODELL) {
-            $masse = @getimagesizefromstring($this->datei($start['id'])['inhalt']);
-            $verhaeltnis = $masse !== false && $masse[1] > 0 ? $masse[0] / $masse[1] : 0;
-            if ($verhaeltnis < 0.4 || $verhaeltnis > 2.5) {
-                throw new EingabeFehler('Für Kling darf das Startbild höchstens 2,5-mal so breit wie hoch (bzw. so hoch wie breit) sein. Bitte ein anderes Bild wählen.');
-            }
-        }
-        $preis = $this->venice->preis($modell);
-        $e = VeniceMedien::VIDEO_EINSTELLUNG;
-        return ['startbild' => $start['id'], 'preis' => $preis,
-            'beschreibung' => 'Video mit ' . (KiAnbieter::VIDEO_MODELLE[$modell] ?? $modell) . ' erzeugen – kostet ' . number_format($preis, 2, ',', '.') . " \$ Venice-Guthaben.\n"
-                . 'Länge: ' . str_replace('s', ' s', $e['duration']) . ", {$e['resolution']}, mit Ton\n"
-                . 'Startbild: ' . $start['name'] . "\n"
-                . 'Beschreibung: ' . $wunsch];
-    }
-
-    /** Bestellt das freigegebene Video (kostet Guthaben). Die Auftragsnummer bleibt bis zum Ergebnis gespeichert. */
-    public function videoStarten(string $wunsch, int $startbildId, string $modell = KiAnbieter::VIDEO_MODELL): int
-    {
-        $this->pflicht();
-        if ($this->videoLaeuft()) {
-            throw new EingabeFehler(self::VIDEO_LAEUFT);
-        }
-        $this->ablagePruefen();
-        $bild = $this->datei($startbildId);
-        try {
-            $auftrag = $this->venice->einreihen($wunsch, $bild['inhalt'], $bild['typ'], $modell);
-        } catch (VeniceAbgelehnt $e) {
-            throw $e;
-        } catch (EingabeFehler $e) {
-            throw new EingabeFehler($e->getMessage() . self::KOSTEN_PRUEFEN);
-        }
-        return $this->anlegen('video', 'laeuft', null, ['wunsch' => $wunsch, 'typ' => 'video/mp4', 'modell' => $modell] + $auftrag);
-    }
-
-    /**
-     * Stand eines Videos; solange es läuft, wird es bei Venice abgefragt und, wenn fertig, gespeichert.
-     * @return array{id:int, art:string, status:string, meldung:string}
-     */
-    public function stand(int $id, ?int $jetzt = null): array
-    {
-        $info = $this->info($id) ?? throw new EingabeFehler(self::WEG);
-        if ($info['art'] !== 'video' || $info['status'] !== 'laeuft') {
-            return $info;
-        }
-        // Nur eine Abfrage zur selben Zeit (zweiter Tab, Neuladen)
-        $sperre = "kbs_medium_$id";
-        if ((int)$this->pdo->query("SELECT GET_LOCK('$sperre', 0)")->fetchColumn() !== 1) {
-            return $info;
-        }
-        try {
-            $this->abfragen($id, $jetzt ?? time());
-        } finally {
-            $this->pdo->query("SELECT RELEASE_LOCK('$sperre')")->fetchColumn();
-        }
-        return $this->info($id) ?? throw new EingabeFehler(self::WEG);
-    }
-
-    private function abfragen(int $id, int $jetzt): void
-    {
-        $z = $this->zeile($id);
-        if ($z === null || $z['status'] !== 'laeuft') {
-            return;
-        }
-        $daten = $z['daten'];
-        $auftrag = (string)($daten['auftrag'] ?? '');
-        $modell = (string)($daten['modell'] ?? KiAnbieter::VIDEO_MODELL); // ältere Aufträge: Seedance
-        $video = null;
-        $grund = '';
-        try {
-            $video = $this->venice->abholen($auftrag, (string)($daten['adresse'] ?? ''), $modell);
-        } catch (VeniceAbgelehnt $e) {
-            $this->fehlgeschlagen($id, $daten, $e->getMessage() . " (Auftrag $auftrag)");
-            return;
-        } catch (EingabeFehler $e) {
-            $grund = ' ' . $e->getMessage(); // ein Aussetzer verwirft das bezahlte Video nicht
-        }
-        $datei = null;
-        if ($video !== null) {
-            try {
-                $datei = $this->ablegen($video);
-            } catch (RuntimeException $e) {
-                $grund = ' Das fertige Video konnte nicht gespeichert werden: ' . $e->getMessage();
-            }
-        }
-        unset($daten['meldung']);
-        if ($datei !== null) {
-            $this->pdo->prepare("UPDATE kbs_agent_medien SET status = 'fertig', datei = ?, daten = ? WHERE id = ?")->execute([$datei, $this->verpackt($daten), $id]);
-            $this->venice->abschliessen($auftrag, $modell); // erst nach dem Speichern: Venice räumt dabei auf
-            return;
-        }
-        // Die Frist zählt erst, wenn auch diese Abfrage kein gespeichertes Video gebracht hat
-        if ($jetzt - strtotime((string)$z['erstellt_am']) > self::HOECHSTDAUER) {
-            $this->fehlgeschlagen($id, $daten, ($grund === '' ? 'Das Video war nach 15 Minuten noch nicht fertig' : 'Das Video ließ sich 15 Minuten lang nicht abholen') . " (Auftrag $auftrag).$grund");
-            return;
-        }
-        // Der Grund wird schon während des Wartens angezeigt
-        if (trim($grund) !== (string)($z['daten']['meldung'] ?? '')) {
-            $this->pdo->prepare('UPDATE kbs_agent_medien SET daten = ? WHERE id = ?')->execute([$this->verpackt($daten + ($grund !== '' ? ['meldung' => trim($grund)] : [])), $id]);
-        }
     }
 
     /** Vor jedem bezahlten Auftrag: Lässt sich das Ergebnis überhaupt speichern? */
@@ -300,10 +164,10 @@ final class AgentMedien
         self::entfernen($pdo, 'org_id = ? AND benutzer_id = ?', [$orgId, $benutzerId]);
     }
 
-    /** „Neues Gespräch“: erzeugte Bilder und Videos gehen mit dem Verlauf, das Startbild bleibt. */
+    /** „Neues Gespräch“: erzeugte Bilder gehen mit dem Verlauf, das Startbild bleibt. */
     public static function verlaufLoeschen(PDO $pdo, int $orgId, int $benutzerId): void
     {
-        self::entfernen($pdo, "org_id = ? AND benutzer_id = ? AND art IN ('bild', 'video') AND status <> 'laeuft'", [$orgId, $benutzerId]);
+        self::entfernen($pdo, "org_id = ? AND benutzer_id = ? AND art = 'bild'", [$orgId, $benutzerId]);
     }
 
     /** Löscht Abgelaufenes aller Organisationen, auch liegen gebliebene Dateien ohne Datensatz. */
@@ -331,7 +195,7 @@ final class AgentMedien
 
     private function pflicht(): void
     {
-        if (Agent::lokal($this->org) || !isset(KiModelle::zugaenge((int)$this->org['id'], $this->pdo)['venice'])) {
+        if (Agent::lokal($this->org) || !KiModelle::bildFrei((int)$this->org['id'], $this->pdo)) {
             throw new EingabeFehler(self::NICHT_VERFUEGBAR);
         }
     }
@@ -384,11 +248,11 @@ final class AgentMedien
         $datei = bin2hex(random_bytes(16)) . '.bin';
         $pfad = (string)self::pfad($orgId, $datei);
         if (!is_dir(dirname($pfad)) && !@mkdir(dirname($pfad), 0775, true) && !is_dir(dirname($pfad))) {
-            throw new RuntimeException('Der Ordner für Bilder und Videos konnte nicht angelegt werden.');
+            throw new RuntimeException('Der Ordner für Bilder konnte nicht angelegt werden.');
         }
         // Das vorangestellte Byte stellt sicher, dass Tresor immer verschlüsselt (wie in AgentUpload)
         if (@file_put_contents($pfad, Tresor::zu($orgId, "\0" . $inhalt)) === false) {
-            throw new RuntimeException('Bild oder Video konnte nicht gespeichert werden.');
+            throw new RuntimeException('Das Bild konnte nicht gespeichert werden.');
         }
         return $datei;
     }

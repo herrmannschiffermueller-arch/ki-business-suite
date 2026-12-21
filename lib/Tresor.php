@@ -28,7 +28,7 @@ final class Tresor
             'steuernummer', 'handelsregister', 'geschaeftsfuehrung', 'bank', 'iban', 'bic'],
         'kbs_benutzer' => ['name', 'email', 'mail_adresse', 'funktion', 'telefon', 'termin_url'],
         'kbs_kontakte' => ['anrede', 'vorname', 'nachname', 'firmenname', 'position', 'email', 'rechnungsmail', 'telefon', 'mobil', 'fax', 'strasse', 'plz', 'ort', 'land',
-            'website', 'ust_id', 'notiz'],
+            'website', 'ust_id', 'notiz', 'kontaktperson'],
         'kbs_crm_chancen' => ['titel', 'wert', 'naechster_schritt', 'notiz'],
         'kbs_dauerbuchungen' => ['bezeichnung', 'buchungstext', 'brutto', 'letzter_fehler'],
         'kbs_dp_anlagen' => ['bezeichnung', 'betrag'],
@@ -48,7 +48,8 @@ final class Tresor
         'kbs_aufgaben' => ['titel', 'beschreibung'],
         'kbs_zeiten' => ['stunden', 'text'],
         'kbs_agil_projekte' => ['name', 'daten'],
-        'kbs_rechnungen' => ['empfaenger', 'leistungsdatum', 'betreff', 'einleitung', 'schluss', 'netto', 'ust', 'brutto', 'versendet_an'],
+        'kbs_rechnungen' => ['empfaenger', 'leistungsdatum', 'betreff', 'einleitung', 'schluss', 'netto', 'ust', 'brutto', 'versendet_an', 'vorlage'],
+        'kbs_rechnung_vorlagen' => ['vorlage'],
         'kbs_rechnung_positionen' => ['text', 'menge', 'einheit', 'einzelpreis'],
         'kbs_rechnung_anhaenge' => ['name'],
         'kbs_euer_konten' => ['anfangsbestand'],
@@ -90,6 +91,10 @@ final class Tresor
         'kbs_einkauf_wareneingaenge' => ['notiz'],
         'kbs_einkauf_ausschreibungen' => ['titel', 'beschreibung', 'unterlagen', 'begruendung'],
         'kbs_einkauf_bieter' => ['notiz'],
+        'kbs_einkauf_aus_dateien' => ['name'],
+        'kbs_einkauf_anf_dateien' => ['name'],
+        'kbs_einkauf_best_dateien' => ['name'],
+        'kbs_einkauf_vertrag_dateien' => ['name'],
         'kbs_mitglieder' => ['anrede', 'vorname', 'nachname', 'geburtsdatum', 'email', 'telefon', 'strasse', 'plz', 'ort', 'beitrag', 'iban', 'mandat', 'notiz'],
     ];
 
@@ -267,7 +272,11 @@ final class Tresor
     {
         $geaendert = 0;
         foreach (self::SPALTEN as $tabelle => $spalten) {
-            $pk = $tabelle === 'kbs_agent_freigaben' ? 'token' : 'id';
+            $pk = match ($tabelle) {
+                'kbs_agent_freigaben' => 'token',
+                'kbs_rechnung_vorlagen' => 'org_id',
+                default => 'id',
+            };
             $liste = implode(', ', array_map(fn($s) => "t.`$s`", $spalten));
             $bedingung = implode(' OR ', array_map(fn($s) => "(t.`$s` <> '' AND t.`$s` NOT LIKE 'kbs1:%')", $spalten));
             if (isset(self::ELTERN[$tabelle])) {

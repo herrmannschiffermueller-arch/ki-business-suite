@@ -87,7 +87,8 @@ $zusatzSkripte = ['js/crm-chance.js', 'js/spracheingabe.js'];
 $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('crm/index.php')) . '">← Zurück zur CRM-Startseite</a>';
 require __DIR__ . '/../includes/kopf.php';
 $benutzer = array_column((new Benutzer(db(), $ich['org_id']))->liste(), 'name', 'id');
-$firmen = $kontakte->auswahl('firma');
+// Zur Wahl stehen nur Kontakte mit dem Schalter „Kunde“; schon Zugeordnetes bleibt, damit Speichern nichts entfernt.
+$firmen = $kontakte->auswahl('firma', true, (int)$w['kontakt_id']);
 // Bestehende Chance mit einer Person ohne Firma als Kontakt: bleibt wählbar.
 if ($w['kontakt_id'] !== '' && $w['kontakt_id'] !== null && !isset($firmen[(int)$w['kontakt_id']]) && ($alt = $kontakte->nachId((int)$w['kontakt_id']))) {
     $firmen[(int)$alt['id']] = Kontakte::name($alt);
@@ -101,17 +102,17 @@ if ($w['kontakt_id'] !== '' && $w['kontakt_id'] !== null && !isset($firmen[(int)
     <div class="sm:col-span-2">
       <label class="label" for="kontakt">Firmenname</label>
       <select class="select" id="kontakt" name="kontakt_id" data-firma-auswahl><option value="">– ohne –</option><?= optionen($firmen, $w['kontakt_id']) ?></select>
-      <?php if (appAn('kontakte')): ?><p class="hilfe">Fehlt die Firma? <a class="underline" href="<?= e(url('kontakte/bearbeiten.php', ['typ' => 'firma'])) ?>">Zuerst anlegen</a>.</p><?php endif; ?>
+      <?php if (appAn('kontakte')): ?><p class="hilfe">Nur Kontakte, die als „Kunde“ markiert sind. Fehlt die Firma? <a class="underline" href="<?= e(url('kontakte/bearbeiten.php', ['typ' => 'firma'])) ?>">Zuerst anlegen</a>.</p><?php endif; ?>
     </div>
     <div class="sm:col-span-2">
       <label class="label" for="ansprechpartner">Ansprechpartner</label>
       <select class="select" id="ansprechpartner" name="ansprechpartner_id" data-ansprechpartner-auswahl>
         <option value="">– ohne –</option>
-        <?php foreach ($kontakte->personen() as $p): $zusatz = implode(', ', array_filter([$p['rolle'], $p['position']])); ?>
+        <?php foreach ($kontakte->personen(true, (int)$w['ansprechpartner_id']) as $p): $zusatz = implode(', ', array_filter([$p['rolle'], $p['position']])); ?>
           <option value="<?= $p['id'] ?>" data-firma="<?= (int)$p['firma_id'] ?>" <?= (string)$p['id'] === (string)$w['ansprechpartner_id'] ? 'selected' : '' ?>><?= e($p['name'] . ($zusatz !== '' ? ' – ' . $zusatz : '')) ?></option>
         <?php endforeach; ?>
       </select>
-      <p class="hilfe" data-ansprechpartner-hinweis>Personen der gewählten Firma (und Personen ohne Firma).<?php if (appAn('kontakte')): ?> <a class="underline" href="<?= e(url('kontakte/bearbeiten.php', ['typ' => 'person'])) ?>">Person anlegen</a>.<?php endif; ?></p>
+      <p class="hilfe" data-ansprechpartner-hinweis>Als „Kunde“ markierte Personen aus der gewählten Firma (und ohne Firma).<?php if (appAn('kontakte')): ?> <a class="underline" href="<?= e(url('kontakte/bearbeiten.php', ['typ' => 'person'])) ?>">Person anlegen</a>.<?php endif; ?></p>
     </div>
     <div><label class="label" for="phase">Phase</label><select class="select" id="phase" name="phase"><?= optionen(array_map(fn($p) => $p[0] . ' (' . $p[1] . ' %)', Crm::PHASEN), $w['phase']) ?></select></div>
     <div><label class="label" for="wkt">Wahrscheinlichkeit (%)</label><input class="input" id="wkt" name="wahrscheinlichkeit" type="number" min="0" max="100" value="<?= e((string)$w['wahrscheinlichkeit']) ?>" placeholder="Vorgabe der Phase"></div>

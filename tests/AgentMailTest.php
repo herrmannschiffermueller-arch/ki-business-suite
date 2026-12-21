@@ -10,7 +10,7 @@ $postfach = Krypto::verschluesseln(json_encode(['host' => 'mail.example.org', 'p
     'pass' => 'smtp-geheim', 'absender' => 'post@firma.test', 'absender_name' => 'Firma Muster']));
 foreach ([[$org, $admin], [$kunde, $kundeAdmin]] as [$o, $a]) {
     $pdo->prepare("UPDATE kbs_organisationen SET mkt_smtp = ?, agent_modus = 'ki' WHERE id = ?")->execute([$postfach, $o]);
-    Agent::schluesselSpeichern($pdo, $o, 'mistral', 'mistral-start-schluessel-123', 'mistral-large-latest');
+    Agent::schluesselSpeichern($pdo, $o, 'bedrock', 'mistral-start-schluessel-123', 'openai.gpt-oss-20b', 'eu-central-1');
     $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$o]);
 }
 

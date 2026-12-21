@@ -2,8 +2,10 @@
 // Neuer Lieferant aus einer Rechnung: Auslesen der Stammdaten mit der KI (Attrappe), Bereinigen, Dublettenhinweis
 $pdo = Db::get();
 [$org] = testOrg($pdo, 'liefre', 'euer');
-Agent::schluesselSpeichern($pdo, $org, 'mistral', 'test-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $org, 'anthropic', 'test-schluessel-123', 'claude-opus-5-5');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$org]);
+// Der Schlüssel gilt als geprüft: kein Aufruf beim Anbieter im Test
+$pdo->prepare("UPDATE kbs_agent_zugaenge SET abgelehnt = 0, pruefen_ab = DATE_ADD(NOW(), INTERVAL 1 DAY) WHERE org_id = ?")->execute([$org]);
 $pdf = "%PDF-1.4\n%%EOF";
 
 $modell = new class implements KiModell {
@@ -32,7 +34,12 @@ pruefe(mb_strlen($w['firmenname']) === 150 && mb_strlen($w['plz']) === 10 && !is
 $modell->antwort = ['firmenname' => ''];
 erwarteFehler(fn() => $agent->lieferantDateiAuslesen($pdf, 'application/pdf'), 'keine Angaben', 'Ohne Ergebnis klare Meldung');
 erwarteFehler(fn() => $agent->lieferantDateiAuslesen('x', 'text/plain'), 'nicht lesen', 'Anderes Format abgelehnt');
-erwarteFehler(fn() => (new EinkaufAgent($pdo, $org))->lieferantDateiAuslesen($pdf, 'application/pdf'), 'Claude-Modell', 'Modell ohne Dateiunterstützung bekommt die Datei nicht');
+// Organisation mit einem offenen Modell (kein Dateiunterstützung)
+[$orgOffen] = testOrg($pdo, 'liefoffen', 'euer');
+Agent::schluesselSpeichern($pdo, $orgOffen, 'bedrock', 'test-schluessel-123', 'openai.gpt-oss-20b', 'eu-central-1');
+$pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$orgOffen]);
+$pdo->prepare("UPDATE kbs_agent_zugaenge SET abgelehnt = 0, pruefen_ab = DATE_ADD(NOW(), INTERVAL 1 DAY) WHERE org_id = ?")->execute([$orgOffen]);
+erwarteFehler(fn() => (new EinkaufAgent($pdo, $orgOffen))->lieferantDateiAuslesen($pdf, 'application/pdf'), 'Claude-Modell', 'Modell ohne Dateiunterstützung bekommt die Datei nicht');
 
 // ---------- Dublettenhinweis ----------
 $l = new Lieferanten($pdo, $org);

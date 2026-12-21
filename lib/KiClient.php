@@ -2,15 +2,16 @@
 declare(strict_types=1);
 
 /**
- * Client für OpenAI-kompatible Chat-Completions-Schnittstellen (Mistral, IONOS, STACKIT, Scaleway, OVHcloud, OpenRouter,
+ * Client für OpenAI-kompatible Chat-Completions-Schnittstellen (offene Modelle bei Amazon Bedrock über bedrock-mantle,
  * eigener Server mit Ollama/vLLM). Übersetzt das interne Format des Agents (KiModell) in Nachrichten mit
  * tool_calls und zurück. curl ohne Composer; der Transport ist austauschbar, damit Tests ohne Netz laufen.
  */
 final class KiClient implements KiModell
 {
     public const MAX_TOKENS = 4096;
-    /** Denkende Modelle bei Venice verbrauchen einen großen Teil davon für das Nachdenken. */
-    public const VENICE_MAX_TOKENS = 16000;
+
+    /** OpenAI: Denkschritte der GPT-Modelle zählen zur Grenze mit; mit 4096 bliebe oft keine Antwort übrig. */
+    public const MAX_TOKENS_OPENAI = 16384;
 
     /**
      * Routing bei OpenRouter: nur Betreiber ohne Datenspeicherung (zdr) und ohne Training (data_collection), die alle
@@ -34,18 +35,15 @@ final class KiClient implements KiModell
             'messages' => self::nachrichten((string)($anfrage['system'] ?? ''), $anfrage['messages'] ?? []),
             'tools' => self::werkzeuge($anfrage['tools'] ?? []),
             'tool_choice' => 'auto',
-            'max_tokens' => min((int)($anfrage['max_tokens'] ?? self::MAX_TOKENS), self::MAX_TOKENS),
         ];
+        if ($this->anbieter === 'openai') {
+            // Die neuen GPT-Modelle kennen nur max_completion_tokens
+            $koerper['max_completion_tokens'] = self::MAX_TOKENS_OPENAI;
+        } else {
+            $koerper['max_tokens'] = min((int)($anfrage['max_tokens'] ?? self::MAX_TOKENS), self::MAX_TOKENS);
+        }
         if ($this->anbieter === 'openrouter') {
             $koerper['provider'] = self::OPENROUTER_PROVIDER;
-        }
-        if ($this->anbieter === 'venice') {
-            if ($koerper['tools'] === []) {
-                unset($koerper['tools'], $koerper['tool_choice']);
-            }
-            unset($koerper['max_tokens']);
-            $koerper += ['max_completion_tokens' => self::VENICE_MAX_TOKENS, 'reasoning_effort' => 'high',
-                'venice_parameters' => ['include_venice_system_prompt' => false]];
         }
         $daten = $this->aufruf('POST', '/chat/completions', $koerper);
         $m = $daten['choices'][0]['message'] ?? null;
@@ -53,9 +51,7 @@ final class KiClient implements KiModell
             throw new EingabeFehler(KiAnbieter::name($this->anbieter) . ' hat keine verwertbare Antwort geliefert.');
         }
         $antwort = self::antwort($m);
-        if ($this->anbieter !== 'venice') {
-            $antwort['content'] = array_map(fn($b) => array_diff_key($b, ['reasoning_content' => 0]), $antwort['content']);
-        }
+        $antwort['content'] = array_map(fn($b) => array_diff_key($b, ['reasoning_content' => 0]), $antwort['content']);
         return $antwort;
     }
 
@@ -85,7 +81,7 @@ final class KiClient implements KiModell
 
     // ---------- Übersetzung ----------
 
-    /** Werkzeug-IDs auf 9 Zeichen [a-z0-9] bringen (Mistral verlangt dieses Format; einheitlich für alle Anbieter). */
+    /** Werkzeug-IDs auf 9 Zeichen [a-z0-9] bringen (manche Anbieter verlangen dieses Format; einheitlich für alle Anbieter). */
     private static function id(string $id): string
     {
         return substr(hash('sha256', $id), 0, 9);
@@ -167,7 +163,7 @@ final class KiClient implements KiModell
                 'name' => (string)($t['function']['name'] ?? ''), 'input' => is_array($eingabe) ? $eingabe : []];
         }
         $werkzeug = array_filter($bloecke, fn($b) => $b['type'] === 'tool_use') !== [];
-        // Denktext denkender Modelle muss mit dem Werkzeugaufruf zurückgehen (nur Venice behält ihn, siehe nachricht())
+        // Denktext denkender Modelle muss mit dem Werkzeugaufruf zurückgehen (wird in nachricht() wieder entfernt)
         if ($werkzeug && is_string($m['reasoning_content'] ?? null) && $m['reasoning_content'] !== '') {
             foreach ($bloecke as &$b) {
                 if ($b['type'] === 'tool_use') {

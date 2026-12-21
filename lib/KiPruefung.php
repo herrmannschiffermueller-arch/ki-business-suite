@@ -33,7 +33,7 @@ final class KiPruefung
             $status = self::status($anbieter, (string)$z['url'], $z['schluessel'], $transport);
             $abgelehnt = in_array($status, [401, 403], true) ? 1 : null;
             // Angenommen: Modellliste (200) oder leere Anfrage, die erst an ihrem Inhalt scheitert (400, 422)
-            if ($status === 200 || (in_array($anbieter, ['venice', 'bedrock'], true) && in_array($status, [400, 422], true))) {
+            if ($status === 200 || (in_array($anbieter, ['bedrock'], true) && in_array($status, [400, 422], true))) {
                 $abgelehnt = 0;
             }
             $naechste = date('Y-m-d H:i:s', $jetzt + ($abgelehnt === 0 ? self::GUELTIG : self::WIEDERHOLEN));
@@ -51,8 +51,8 @@ final class KiPruefung
         try {
             return match ($anbieter) {
                 'anthropic' => $transport('GET', 'https://api.anthropic.com/v1/models', ['x-api-key: ' . $schluessel, 'anthropic-version: 2023-06-01'], null, null),
-                'bedrock' => $transport('POST', 'https://bedrock-mantle.' . $url . '.api.aws/anthropic/v1/messages', $leer, '{}', null),
-                'venice' => $transport('POST', KiAnbieter::url('venice') . '/chat/completions', $leer, '{}', null),
+                // Der Bearer-Schlüssel gilt für bedrock-mantle (offene Modelle); bedrock-runtime kann die Organisation per Richtlinie sperren
+                'bedrock' => $transport('POST', KiAnbieter::bedrockOffenUrl($url) . '/chat/completions', $leer, '{}', null),
                 'openrouter' => $transport('GET', KiAnbieter::url('openrouter') . '/key', $bearer, null, null),
                 'eigen' => (static function () use ($url, $bearer, $transport): int {
                     $p = KiAnbieter::eigeneUrlPruefen($url);

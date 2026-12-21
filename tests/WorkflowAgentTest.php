@@ -2,7 +2,7 @@
 // KI-Assistent-Werkzeug „workflow_vorschlagen“: nur für Administratoren, nur per Freigabe, Definition bleibt inaktiv, Rechte-Prüfung bei der Ausführung
 $pdo = Db::get();
 [$org, $adminId] = testOrg($pdo, 'wa-a');
-Agent::schluesselSpeichern($pdo, $org, 'mistral', 'mistral-start-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $org, 'bedrock', 'mistral-start-schluessel-123', 'openai.gpt-oss-20b', 'eu-central-1');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$org]);
 $orgs = new Organisationen($pdo);
 $ben = new Benutzer($pdo, $org);
@@ -124,7 +124,7 @@ pruefe(str_contains($ap2->invoke(null, ['name' => 'X', 'ausloeser' => 'vertrag_k
 
 // Neue Schritte über den KI-Assistenten (eigene Organisation)
 [$org2, $admin2Id] = testOrg($pdo, 'wa-neu');
-Agent::schluesselSpeichern($pdo, $org2, 'mistral', 'mistral-start-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $org2, 'bedrock', 'mistral-start-schluessel-123', 'openai.gpt-oss-20b', 'eu-central-1');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$org2]);
 $wd2 = new WorkflowDefinitionen($pdo, $org2);
 $admin2 = new Agent($pdo, $org2, $admin2Id, $attrappe);

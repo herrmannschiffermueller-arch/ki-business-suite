@@ -23,17 +23,17 @@ $logoUrl = $logoUrl ?? null;
 </div>
 <input type="hidden" name="thema_primaer" id="f-thema-primaer" value="<?= e((string)$themaPrimaer) ?>">
 <input type="hidden" name="thema_akzent" id="f-thema-akzent" value="<?= e((string)$themaAkzent) ?>">
-<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" role="radiogroup" aria-label="Farb- und Schriftthema">
+<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" style="grid-auto-rows:1fr" role="radiogroup" aria-label="Farb- und Schriftthema">
   <?php foreach (Themen::THEMEN as $schluessel => $t):
       $tw = Themen::werte($schluessel, $schluessel === 'logo' ? $themaPrimaer : null, $schluessel === 'logo' ? $themaAkzent : null); ?>
-    <label class="thema-karte block cursor-pointer rounded-xl" data-thema-karte="<?= e($schluessel) ?>">
+    <label class="thema-karte flex flex-col cursor-pointer rounded-xl" data-thema-karte="<?= e($schluessel) ?>">
       <input type="radio" name="thema" value="<?= e($schluessel) ?>" class="sr-only" <?= $themaGewaehlt === $schluessel ? 'checked' : '' ?>>
-      <span class="thema-vorschau block overflow-hidden rounded-xl border border-linie bg-flaeche">
+      <span class="thema-vorschau flex flex-1 flex-col overflow-hidden rounded-xl border border-linie bg-flaeche">
         <span class="flex h-9 items-center gap-2 px-3" style="background:<?= e($tw['primaer']) ?>;color:<?= e(Themen::textFarbe($tw['primaer'])) ?>" data-farbe-primaer>
           <span class="size-3.5 rounded-sm" style="background:<?= e($tw['akzent']) ?>" data-farbe-akzent></span>
           <span class="text-[11px] font-medium opacity-80" style="font-family:'<?= e($t['kopf']) ?>'">FIBU&nbsp;&nbsp;CRM&nbsp;&nbsp;Projekte</span>
         </span>
-        <span class="block px-3.5 pb-3.5 pt-3" style="background:<?= e($tw['papier']) ?>" data-farbe-papier>
+        <span class="block flex-1 px-3.5 pb-3.5 pt-3" style="background:<?= e($tw['papier']) ?>" data-farbe-papier>
           <span class="flex items-baseline justify-between gap-2">
             <span class="text-[1.35rem] font-semibold leading-none text-[#1b1f27]" style="font-family:'<?= e($t['kopf']) ?>'"><?= e($t['name']) ?></span>
             <span class="text-[11px] text-[#5b6170]" style="font-family:'<?= e($t['text']) ?>'"><?= e($t['kopf'] === $t['text'] ? $t['kopf'] : $t['kopf'] . ' + ' . $t['text']) ?></span>

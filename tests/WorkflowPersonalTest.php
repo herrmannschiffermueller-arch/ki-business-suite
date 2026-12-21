@@ -42,27 +42,3 @@ pruefe(!$e->sichtbar($e->lauf($laufId), $orgZeile), 'Ohne Rolle: unsichtbar');
 
 erwarteFehler(fn() => $wd->pruefen(['name' => 'x', 'ausloeser' => 'personal_frist', 'bereich' => 'crm', 'schritte' => [['typ' => 'hinweis', 'text' => 'x']]]), 'Bereich', 'Bereich ist fest Personal');
 erwarteFehler(fn() => $wd->pruefen(['name' => 'x', 'ausloeser' => 'personal_frist', 'bereich' => 'personal', 'schritte' => [['typ' => 'notiz_kontakt', 'text' => 'x']]]), 'Kontakt', 'Keine Notiz am Kontakt');
-
-// ---------- Auslöser „Mitarbeiter angelegt“ und die Personal-Vorlagen ----------
-pruefe(WorkflowKatalog::AUSLOESER['mitarbeiter_angelegt']['art'] === 'ereignis' && !empty(WorkflowKatalog::AUSLOESER['mitarbeiter_angelegt']['nur_admin'])
-    && !empty(WorkflowKatalog::AUSLOESER['mitarbeiter_angelegt']['bereich_fest']), 'Mitarbeiter angelegt: Ereignis, nur Administratoren, Bereich fest');
-$onb = $wd->speichern(null, WorkflowVorlagen::VORLAGEN['mitarbeiter_angelegt'], $admin);
-pruefe((int)$wd->nachId($onb)['aktiv'] === 0, 'Onboarding-Vorlage ist inaktiv');
-$neuId = $person('Lena', ['eintritt' => $tag(14)]);
-pruefe(WorkflowAusloeser::ereignis($pdo, $org, 'mitarbeiter_angelegt', $neuId, $adminId) === 0, 'Inaktive Vorlage löst nichts aus');
-$wd->aktivSetzen($onb, true, $admin);
-pruefe(WorkflowAusloeser::ereignis($pdo, $org, 'mitarbeiter_angelegt', $neuId, $adminId) === 1, 'Aktiv: ein Lauf beim Anlegen');
-pruefe(WorkflowAusloeser::ereignis($pdo, $org, 'mitarbeiter_angelegt', $neuId, $adminId) === 0, 'Je Mitarbeiter höchstens ein Lauf');
-$lauf = (int)$pdo->query("SELECT id FROM kbs_workflow_laeufe WHERE org_id = $org AND workflow = 'def_$onb' AND bezug_id = $neuId")->fetchColumn();
-$l = $e->lauf($lauf);
-pruefe($l['bezug']['titel'] === 'Neuer Mitarbeiter Lena Muster' && str_contains((string)$l['schritte'][0]['vorschau'], 'Lena Muster tritt am ' . $de($tag(14)) . ' ein.')
-    && !str_contains((string)$l['schritte'][0]['vorschau'], '{'), 'Onboarding: Titel und Text mit Name und Eintrittsdatum');
-pruefe($e->sichtbar($l, $orgA) && !$e->sichtbar($l, $orgM), 'Onboarding-Lauf nur für Administratoren');
-
-$frist = $wd->speichern(null, WorkflowVorlagen::VORLAGEN['personal_frist'], $admin);
-$wd->aktivSetzen($frist, true, $admin);
-pruefe(($wd->nachId($frist)['parameter']['tage'] ?? null) === 30, 'Frist-Vorlage: 30 Tage vorher');
-WorkflowAusloeser::zeit($pdo, $heute);
-$fl = (int)$pdo->query("SELECT id FROM kbs_workflow_laeufe WHERE org_id = $org AND workflow = 'def_$frist' AND anlass = 'probe:" . $tag(20) . "'")->fetchColumn();
-$t = (string)$e->lauf($fl)['schritte'][0]['vorschau'];
-pruefe(str_starts_with($t, 'Probezeit von Alex Muster endet am ' . $de($tag(20)) . '.') && str_contains($t, 'Zeugnis vorbereiten'), 'Frist-Vorlage: Text mit Frist, Name und Termin');

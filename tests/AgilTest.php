@@ -17,7 +17,7 @@ $p = $agA->anlegen($scrum, $adminA);
 pruefe($p['version'] === 1 && $p['name'] === 'Kundenportal' && $p['typ'] === 'scrum' && $p['daten']['stories'][0]['titel'] === 'Login', 'Agiles Projekt angelegt und geladen');
 pruefe($p['erstellt_von'] === 'Admin agil-a', 'Name des anlegenden Benutzers wird mitgeliefert');
 
-$rohText = (new PDO('mysql:host=' . DB_HOST . ';dbname=' . TEST_DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS))
+$rohText = (new PDO('mysql:host=' . DB_HOST . ';dbname=' . KBS_TEST_DB . ';charset=utf8mb4', DB_USER, DB_PASS))
     ->query('SELECT CONCAT(`name`, `daten`) FROM kbs_agil_projekte WHERE id = ' . (int)$p['id'])->fetchColumn();
 pruefe(str_starts_with((string)$rohText, Tresor::PRAEFIX) && !str_contains((string)$rohText, 'Kundenportal') && !str_contains((string)$rohText, 'Login'),
     'Name und Projektdaten stehen verschlüsselt in der Datenbank');

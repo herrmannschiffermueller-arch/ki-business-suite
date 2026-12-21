@@ -30,7 +30,7 @@ pruefe($id !== null && $l['definition']['name'] === 'Verzug melden' && $l['workf
 pruefe(count($l['schritte']) === 1 && $l['schritte'][0]['status'] === 'geplant' && $l['schritte'][0]['typ'] === 'hinweis'
     && str_contains($l['schritte'][0]['vorschau'], 'BE-') && !str_contains($l['schritte'][0]['vorschau'], '{nummer}'), 'Vorschau mit eingesetzter Bestellnummer');
 pruefe($l['bezug'] !== null && $l['bezug']['kontakt_id'] === $lid && str_contains($l['bezug']['link'], 'bestellungen/ansehen.php'), 'Bezug mit Kontakt und Link');
-$roh = Db::verbinden(TEST_DB_NAME);
+$roh = Db::verbinden(KBS_TEST_DB);
 $roh->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]);
 $rohZeile = $roh->query('SELECT definition_name, definition_json FROM kbs_workflow_laeufe WHERE id = ' . (int)$id)->fetch(PDO::FETCH_NUM);
 pruefe(str_starts_with((string)$rohZeile[0], Tresor::PRAEFIX) && str_starts_with((string)$rohZeile[1], Tresor::PRAEFIX), 'Schnappschuss liegt verschlüsselt in der Datenbank');
@@ -141,7 +141,7 @@ erwarteFehler(fn() => $engB->ausfuehren((int)$idF, $benB->nachId($adminBId), 'X'
 // ---------- Nur ein Aufruf führt aus (Sperre je Lauf) ----------
 $defS = $neueDef(['name' => 'Sperre']);
 $idS = $eng->ausloesen($defS, $neueBestellung(), $adminId);
-$zweite = Db::verbinden(TEST_DB_NAME);
+$zweite = Db::verbinden(KBS_TEST_DB);
 $sperrName = 'kbs_wf_' . $pdo->query('SELECT DATABASE()')->fetchColumn() . '_' . $idS;
 $gehalten = $zweite->prepare('SELECT GET_LOCK(?, 0)');
 $gehalten->execute([$sperrName]);

@@ -10,7 +10,7 @@ DirectoryIndex index.php
 </FilesMatch>
 
 RewriteEngine On
-RewriteRule ^(lib|includes|bin|tests|daten|src|node_modules|\.claude)(/|$) - [F,L]
+RewriteRule ^(lib|includes|bin|tests|daten|db-sql-exports|src|node_modules|\.claude)(/|$) - [F,L]
 # Teilvorlagen (_name.php) nie direkt aufrufbar
 RewriteRule (^|/)_[^/]*\.php$ - [F,L]
 

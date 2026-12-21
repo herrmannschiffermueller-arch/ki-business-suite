@@ -23,6 +23,7 @@ $unter = 'mitarbeiter';
 $exportFilter = ['nur' => $nur === 'alle' ? '' : $nur, 'abteilung' => $abteilung];
 $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('personal/export.php', $exportFilter)) . '">CSV-Export</a>'
     . '<a class="btn btn-rand" href="' . e(url('personal/export.php', ['format' => 'pdf'] + $exportFilter)) . '">PDF-Export</a>'
+    . '<a class="btn btn-rand" href="' . e(url('personal/import.php')) . '">Liste importieren</a>'
     . '<a class="btn btn-primaer" href="' . e(url('personal/mitarbeiter.php')) . '">Neuer Mitarbeiter</a>';
 require __DIR__ . '/../includes/kopf.php';
 ?>

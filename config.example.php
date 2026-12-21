@@ -42,8 +42,7 @@ const FREIGABE_AN = 'kbs-admin@hsc-sa.de';
 // (z. B. bin/kuendigungen.php mit dem Download-Link nach dem Vertragsende) bauen ihre Links daraus.
 const OEFFENTLICHE_URL = '';   // z. B. 'https://hsc-sa.de/ki-business-suite'
 
-// Mails der Suite (eigenes Design, lib/MailVorlage.php) werden über Mailversand/PHPMailer der hsc-fbd-apps verschickt.
-const HSC_APPS_PFAD = __DIR__ . '/../hsc-fbd-apps';
+// Mails der Suite (eigenes Design, lib/MailVorlage.php) werden über lib/Mailversand.php und lib/PHPMailer/ verschickt.
 // 'datei' = lokal nichts senden, Mails als HTML nach daten/test-mails/; 'mail' = PHP mail() des Webspace;
 // 'smtp' = über den SMTP-Server unten; 'auto' = erst SMTP, bei fehlender Verbindung mail().
 const MAIL_MODUS = 'datei';

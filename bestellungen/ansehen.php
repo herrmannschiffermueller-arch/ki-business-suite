@@ -82,11 +82,24 @@ $menge = fn($x) => rtrim(rtrim(number_format((float)$x, 3, ',', ''), '0'), ',');
 
 $titel = 'Bestellung ' . $b['nummer'];
 $app = 'bestellungen';
+$zusatzSkripte = ['js/spracheingabe.js'];
 $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('bestellungen/index.php')) . '">Zur Liste</a>'
     . ($b['status'] === 'entwurf' ? '<a class="btn btn-primaer" href="' . e(url('bestellungen/bearbeiten.php', ['id' => $id])) . '">Bearbeiten</a>' : '');
+$anhaenge = (new BestellungDateien(db(), $orgId))->liste($id);
 require __DIR__ . '/../includes/kopf.php';
 $zeile = fn(string $label, string $wert) => '<div class="grid grid-cols-[8rem_1fr] gap-3 py-2"><dt class="text-leise">' . e($label) . '</dt><dd class="min-w-0 text-tinte">' . $wert . '</dd></div>';
 ?>
+<?php if ($anhaenge !== []): ?>
+<section class="karte mb-5">
+  <div class="karte-inhalt">
+    <h2 class="mb-2 text-base font-semibold text-tinte">Dateien zur Bestellung</h2>
+    <ul class="divide-y divide-linie text-sm">
+      <?php foreach ($anhaenge as $d): ?><li class="py-2"><a class="break-all font-medium underline" href="<?= e(url('bestellungen/datei.php', ['id' => $d['id']])) ?>"><?= e($d['name']) ?></a> <span class="text-leise">(<?= e(Archiv::groesseText($d['groesse'])) ?>)</span></li><?php endforeach; ?>
+    </ul>
+  </div>
+</section>
+<?php endif; ?>
+
 <div class="grid gap-5 lg:grid-cols-3">
   <section class="karte">
     <div class="karte-inhalt">
@@ -101,6 +114,7 @@ $zeile = fn(string $label, string $wert) => '<div class="grid grid-cols-[8rem_1f
       <?php if ($b['status'] === 'zur_freigabe'): ?><p class="hinweis mt-3" role="note">Über <?= e(Geld::format(Bestellungen::FREIGABEGRENZE_CENT)) ?> € netto: Eine zweite Person muss freigeben.</p><?php endif; ?>
     </div>
   </section>
+
   <section class="karte lg:col-span-2">
     <div class="karte-inhalt">
       <h2 class="mb-3 text-base font-semibold text-tinte">Positionen</h2>
@@ -117,7 +131,7 @@ $zeile = fn(string $label, string $wert) => '<div class="grid grid-cols-[8rem_1f
         </tbody>
       </table></div>
       <form method="post" class="mt-4 flex flex-wrap gap-2"><?= csrfFeld() ?>
-        <?php if ($b['status'] === 'entwurf'): ?><button class="btn btn-primaer" name="aktion" value="anfordern"><?= $summe > Bestellungen::FREIGABEGRENZE_CENT ? 'Zur Freigabe geben' : 'Freigeben' ?></button><?php endif; ?>
+        <?php if ($b['status'] === 'entwurf'): ?><button class="btn btn-primaer" name="aktion" value="anfordern"><?= $summe > Bestellungen::FREIGABEGRENZE_CENT ? 'Zur Freigabe geben' : 'Freigeben' ?></button><a class="btn btn-rand" href="<?= e(url('bestellungen/bearbeiten.php', ['id' => $id])) ?>">Ändern</a><?php endif; ?>
         <?php if ($b['status'] === 'zur_freigabe'): ?><button class="btn btn-primaer" name="aktion" value="freigeben">Freigeben</button><button class="btn btn-rand" name="aktion" value="zurueckweisen">Zurückweisen</button><?php endif; ?>
         <?php if ($b['status'] === 'freigegeben'): ?><button class="btn btn-primaer" name="aktion" value="bestellt" title="Nach dem Versand der Bestellmail">Als bestellt vermerken</button><?php endif; ?>
         <?php if (in_array($b['status'], ['entwurf', 'zur_freigabe', 'freigegeben', 'bestellt'], true) && $eingaenge === []): ?><button class="btn btn-rand" name="aktion" value="stornieren" data-bestaetigen="Bestellung stornieren?">Stornieren</button><?php endif; ?>
@@ -152,7 +166,7 @@ $zeile = fn(string $label, string $wert) => '<div class="grid grid-cols-[8rem_1f
         <input class="input" id="m-<?= (int)$p['id'] ?>" name="menge[<?= (int)$p['id'] ?>]" inputmode="decimal" placeholder="eingegangene Menge"></div>
     <?php endforeach; ?>
     <div><label class="label" for="w-datum">Eingangsdatum</label><input class="input" id="w-datum" type="date" name="datum" value="<?= e(date('Y-m-d')) ?>" required></div>
-    <div class="sm:col-span-3"><label class="label" for="w-notiz">Notiz (z. B. Lieferschein-Nr., Mängel)</label><input class="input" id="w-notiz" name="notiz" maxlength="500"></div>
+    <div class="sm:col-span-3"><label class="label" for="w-notiz">Notiz (z. B. Lieferschein-Nr., Mängel)</label><input class="input" id="w-notiz" name="notiz" data-sprache="text" maxlength="500"></div>
     <div class="sm:col-span-4"><button class="btn btn-primaer">Wareneingang buchen</button></div>
   </form>
 </section>

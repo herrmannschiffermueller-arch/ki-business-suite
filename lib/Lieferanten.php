@@ -97,6 +97,20 @@ final class Lieferanten
         return $stmt->fetchAll();
     }
 
+    /** Briefanrede für Schreiben an den Lieferanten; ohne Ansprechpartner „Sehr geehrte Damen und Herren,“. */
+    public static function anrede(array $k): string
+    {
+        $name = trim((string)($k['kontaktperson'] ?? ''));
+        if ($name === '') {
+            return 'Sehr geehrte Damen und Herren,';
+        }
+        return match ((string)($k['anrede'] ?? '')) {
+            'Frau' => "Sehr geehrte Frau {$name},",
+            'Herr' => "Sehr geehrter Herr {$name},",
+            default => "Guten Tag {$name},",
+        };
+    }
+
     /** Lieferant (Firma mit Rolle Lieferant) nach id, sonst null. */
     public function lieferant(int $id): ?array
     {

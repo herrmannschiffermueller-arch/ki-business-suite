@@ -49,6 +49,19 @@ foreach ($verlauf as $n) {
     }
 }
 $vorschlaege = ['Welche Rechnungen sind überfällig?', 'Wie steht die Vertriebspipeline?', 'Wie hoch ist der Gewinn in diesem Jahr?', 'Wie stelle ich eine Rechnung?'];
+// Vereinsverwaltung: Anfragen aus dem Vereinsalltag (kein CRM; Texte schreibt nur ein KI-Modell). Keine Fragen zu einzelnen
+// Mitgliedern – dafür hat der KI-Assistent kein Werkzeug.
+$verein = in_array('verein', Apps::pakete((string)($ich['org']['paket'] ?? '')), true);
+if ($verein) {
+    $vorschlaege = array_values(array_filter([
+        $lokal ? '' : 'Schreibe eine Einladung zur Mitgliederversammlung',
+        appAn('rechnungen') ? 'Welche Rechnungen sind überfällig?' : '',
+        appAn('fibu') ? 'Wie hoch sind Einnahmen und Ausgaben in diesem Jahr?' : '',
+        appAn('projekte') ? 'Wie steht es um unsere Projekte?' : '',
+        $lokal ? '' : 'Entwirf ein Dankschreiben an unsere Sponsoren',
+        appAn('mitglieder') ? 'Wie lege ich Mitgliedsbeiträge fest?' : '',
+    ]));
+}
 // Persönliche Postfächer (Baustein „mail“): nur für den Besitzer, nutzbar mit KI-Modell
 $mailFrei = AgentBausteine::postfaecher($ich['org'], $ich['benutzer_id']) !== [];
 $googleFrei = AgentBausteine::darf($ich['org'], $ich['benutzer_id'], 'google') && (AgentBausteine::google($ich['org'])['refresh_token'] ?? '') !== '' && AgentBausteine::googleApps($ich['org']) !== [];
@@ -66,6 +79,11 @@ $zeichen = [
     'Wie steht die Vertriebspipeline?' => '<path d="M3.5 5h17L14 12.5V19l-4 2v-8.5z"/>',
     'Wie hoch ist der Gewinn in diesem Jahr?' => '<path d="M3.5 17 9 11.5l4 4 7.5-8"/><path d="M15 7.5h5.5V13"/>',
     'Wie stelle ich eine Rechnung?' => '<circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6.9c0 2-2.8 2.3-2.8 4M12 17.5h.01"/>',
+    'Schreibe eine Einladung zur Mitgliederversammlung' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M17.5 14.2A6.5 6.5 0 0 1 21.5 20"/>',
+    'Wie hoch sind Einnahmen und Ausgaben in diesem Jahr?' => '<path d="M3.5 17 9 11.5l4 4 7.5-8"/><path d="M15 7.5h5.5V13"/>',
+    'Wie steht es um unsere Projekte?' => '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M8 8v8M12 8v5M16 8v3"/>',
+    'Entwirf ein Dankschreiben an unsere Sponsoren' => '<path d="M12 20s-8-4.6-8-10.5A4.5 4.5 0 0 1 12 6.7a4.5 4.5 0 0 1 8 2.8C20 15.4 12 20 12 20z"/>',
+    'Wie lege ich Mitgliedsbeiträge fest?' => '<circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6.9c0 2-2.8 2.3-2.8 4M12 17.5h.01"/>',
 ];
 $zugriffe = implode(' und ', array_keys(array_filter(['deine Postfächer' => $mailFrei, 'deine Google-Apps' => $googleFrei])));
 $webFrei = AgentWeb::fuer($ich['org']) !== null;
@@ -73,12 +91,10 @@ $elevenlabs = AgentStimme::fuer($ich['org'], $ich['benutzer_id'], db()) !== null
 // Mailanhänge: hochladen und erhaltene Anhänge laden
 $anhaengeFrei = $mailFrei && !$lokal;
 AgentUpload::aufraeumen(db());
-// Bild und Video (Venice): Anzeige im Verlauf, Startbild nur mit eingerichtetem Videomodell
-$ablage = new AgentMedien(db(), $ich['org'], $ich['benutzer_id'], new VeniceMedien(''));
-$medienFrei = isset(KiModelle::zugaenge($ich['org_id'], db())['venice']);
-$videoFrei = $medienFrei && !$lokal && KiAnbieter::videoErlaubt($ich['org_id']);
+// Bilder (Stability über Bedrock): Anzeige im Verlauf
+$ablage = new AgentMedien(db(), $ich['org'], $ich['benutzer_id'], new BedrockBild('', KiAnbieter::STABILITY_MODELL_STANDARD));
+$medienFrei = KiModelle::bildFrei($ich['org_id'], db());
 AgentMedien::aufraeumen(db());
-$startbild = $videoFrei ? $ablage->startbild() : null;
 foreach ($blasen as &$bl) {
     foreach ($bl['medien'] ?? [] as $i => $id) {
         $bl['medien'][$i] = $ablage->info($id) ?? ['id' => $id, 'art' => '', 'status' => 'weg', 'meldung' => ''];
@@ -91,16 +107,16 @@ $uploads = $anhaengeFrei ? array_map(fn($u) => ['id' => $u['id'], 'name' => $u['
   <div class="leer max-w-3xl">Der KI-Assistent ist auf „Mit KI-Modell“ gestellt, aber <?= array_filter(KiModelle::zugaenge($ich['org_id']), fn($z) => $z['abgelehnt']) !== [] ? 'der hinterlegte API-Schlüssel wird vom Anbieter abgelehnt.' : 'es ist noch kein KI-Anbieter eingerichtet.' ?>
     <?= $ich['benutzer']['rolle'] === 'admin' ? '<a class="text-akzent-lesbar underline" href="' . e(url('einstellungen/webagent.php')) . '">Jetzt einrichten</a>' : 'Bitte einen Administrator, ihn unter Einstellungen → KI-Assistent einzutragen.' ?></div>
 <?php else: ?>
-<div class="wa mx-auto flex w-full max-w-3xl flex-col" id="webagent" data-zustand="ruhe" data-api="<?= e(url('webagent/api.php')) ?>"<?= $vorfrage !== '' ? ' data-vorfrage="' . e($vorfrage) . '"' : '' ?><?= is_file(KBS_WURZEL . '/assets/stimme/de_DE-thorsten-medium.onnx') ? ' data-stimme="' . e(url('assets/stimme/')) . '"' : '' ?><?= $elevenlabs ? ' data-elevenlabs="' . e(url('webagent/stimme.php')) . '"' : '' ?><?= $medienFrei ? ' data-medien="' . e(url('webagent/medien.php')) . '"' : '' ?><?= $videoFrei ? ' data-startbild="' . e((string)json_encode($startbild, JSON_UNESCAPED_UNICODE)) . '"' : '' ?><?= $anhaengeFrei ? ' data-anhang="' . e(url('webagent/anhang.php')) . '" data-uploads="' . e((string)json_encode($uploads, JSON_UNESCAPED_UNICODE)) . '"' : '' ?>>
+<div class="wa mx-auto flex w-full max-w-3xl flex-col" id="webagent" data-zustand="ruhe" data-api="<?= e(url('webagent/api.php')) ?>"<?= $vorfrage !== '' ? ' data-vorfrage="' . e($vorfrage) . '"' : '' ?><?= is_file(KBS_WURZEL . '/assets/stimme/de_DE-thorsten-medium.onnx') ? ' data-stimme="' . e(url('assets/stimme/')) . '"' : '' ?><?= $elevenlabs ? ' data-elevenlabs="' . e(url('webagent/stimme.php')) . '"' : '' ?><?= $medienFrei ? ' data-medien="' . e(url('webagent/medien.php')) . '"' : '' ?><?= $videoFrei ? '' : '' ?><?= $anhaengeFrei ? ' data-anhang="' . e(url('webagent/anhang.php')) . '" data-uploads="' . e((string)json_encode($uploads, JSON_UNESCAPED_UNICODE)) . '"' : '' ?>>
   <ol class="flex flex-1 flex-col gap-5" id="verlauf" aria-live="polite">
     <?php if ($blasen === []): ?>
       <li class="wa-start" id="begruessung">
         <span class="wa-kern wa-kern-gross" aria-hidden="true"></span>
         <h2 class="wa-titel">Wobei kann ich helfen, <?= e(explode(' ', $ich['benutzer']['name'])[0]) ?>?</h2>
         <?php if ($lokal): ?>
-          <p class="wa-intro">Lokaler Modus: Ich suche nach Stichwörtern in den Kontakten, im CRM, in Rechnungen, Projekten und Buchungen von <?= e($ich['org']['name']) ?> und in der Hilfe zur Suite – ohne KI-Modell, nichts verlässt den Server. Am besten mit Namen, Firmen, Rechnungsnummern oder Begriffen wie „offene Rechnungen“, „Pipeline“, „Gewinn“ oder „Projekte“ fragen.</p>
+          <p class="wa-intro">Lokaler Modus: Ich suche nach Stichwörtern in den Kontakten, <?= $verein ? '' : 'im CRM, ' ?>in Rechnungen, Projekten und Buchungen von <?= e($ich['org']['name']) ?> und in der Hilfe zur Suite – ohne KI-Modell, nichts verlässt den Server. Am besten mit Namen, Firmen, Rechnungsnummern oder Begriffen wie „offene Rechnungen“, <?= $verein ? '' : '„Pipeline“, ' ?>„Gewinn“ oder „Projekte“ fragen.</p>
         <?php else: ?>
-          <p class="wa-intro">Ich kenne die Kontakte, das CRM, die Rechnungen, Projekte und Zahlen der FIBU von <?= e($ich['org']['name']) ?> und weiß, wie die Suite funktioniert. <?= $zugriffe !== '' ? e("Außerdem nutze ich $zugriffe; senden, ändern und löschen nur nach deiner Freigabe. ") . ($webFrei ? 'Bei Bedarf suche ich auch im Internet.' : 'Im Internet suche ich nicht.') : ($webFrei ? 'Bei Bedarf suche ich auch im Internet.' : 'Ich suche nur hier – nicht im Internet.') ?></p>
+          <p class="wa-intro">Ich kenne die Kontakte, <?= $verein ? '' : 'das CRM, ' ?>die Rechnungen, Projekte und Zahlen der FIBU von <?= e($ich['org']['name']) ?> und weiß, wie die Suite funktioniert. <?= $zugriffe !== '' ? e("Außerdem nutze ich $zugriffe; senden, ändern und löschen nur nach deiner Freigabe. ") . ($webFrei ? 'Bei Bedarf suche ich auch im Internet.' : 'Im Internet suche ich nicht.') : ($webFrei ? 'Bei Bedarf suche ich auch im Internet.' : 'Ich suche nur hier – nicht im Internet.') ?></p>
         <?php endif; ?>
         <?php if ($zugriffe !== '' && $lokal): ?>
           <p class="wa-intro"><?= e(ucfirst($zugriffe)) ?> nutzt der KI-Assistent erst mit der Arbeitsweise „Mit KI-Modell“ (<a class="text-akzent-lesbar underline" href="<?= e(url('einstellungen/webagent.php')) ?>">Einstellungen → KI-Assistent</a>).</p>
@@ -149,7 +165,7 @@ $uploads = $anhaengeFrei ? array_map(fn($u) => ['id' => $u['id'], 'name' => $u['
           <select id="modell-wahl" class="wa-wahl max-w-56" title="Modell – gilt für deine nächsten Fragen und wird gemerkt">
             <?php foreach ($modellGruppen as $g): ?>
               <optgroup label="<?= e($g['anbieterName']) ?>">
-                <?php foreach ($g['modelle'] as $m): ?><option value="<?= e($m['id']) ?>"<?php $art = $g['anbieter'] === 'venice' ? KiAnbieter::medienArt(KiModelle::modellName($m['id'])) : null; ?><?= $art !== null ? ' data-medium="' . $art . '"' : (KiAnbieter::nurChat($g['anbieter']) ? ' data-nurchat' : '') ?><?= $m['id'] === $modellWahl ? ' selected' : '' ?>><?= e($m['name']) ?></option><?php endforeach; ?>
+                <?php foreach ($g['modelle'] as $m): ?><option value="<?= e($m['id']) ?>"<?php $art = $g['anbieter'] === 'bedrock' ? KiAnbieter::medienArt(KiModelle::modellName($m['id'])) : null; ?><?= $art !== null ? ' data-medium="' . $art . '"' : (KiAnbieter::nurChat($g['anbieter'], KiModelle::modellName($m['id'])) ? ' data-nurchat' : '') ?><?= $m['id'] === $modellWahl ? ' selected' : '' ?>><?= e($m['name']) ?></option><?php endforeach; ?>
               </optgroup>
             <?php endforeach; ?>
           </select>
@@ -177,14 +193,6 @@ $uploads = $anhaengeFrei ? array_map(fn($u) => ['id' => $u['id'], 'name' => $u['
   <p class="mt-2 text-xs text-leise"><?= $lokal ? 'Lokaler Modus: Stichwortsuche ohne KI-Modell, es wird nichts geändert.' : 'Antworten können Fehler enthalten. Ändernde Aktionen laufen erst nach deiner Freigabe.' ?></p>
   <?php if ($modellGruppen !== []): ?><p class="mt-1 text-xs text-leise" id="nurchat-hinweis" hidden>Dieses Modell kann nur chatten<?= $webFrei ? ' und im Internet suchen' : '' ?>: Es sieht weder eure Daten noch Postfächer, Google oder das Gespräch mit den anderen Modellen. Für Fragen dazu bitte ein anderes Modell wählen.</p><?php endif; ?>
   <?php if ($medienFrei && !$lokal): ?><p class="mt-1 text-xs text-leise" id="medien-hinweis" hidden></p><?php endif; ?>
-  <?php if ($videoFrei): ?>
-  <div class="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-leise" id="startbild-feld" hidden>
-    <input type="file" id="startbild-datei" accept="image/png,image/jpeg,image/webp" hidden>
-    <button type="button" class="btn btn-rand btn-klein" id="startbild-knopf">Startbild wählen</button>
-    <span class="min-w-0 break-all" id="startbild-name" role="status" aria-live="polite"></span>
-    <button type="button" class="wa-link" id="startbild-weg" hidden>Entfernen</button>
-  </div>
-  <?php endif; ?>
   <?php if ($elevenlabs): ?><p class="mt-1 text-xs text-leise" id="stimme-dienst" hidden>ElevenLabs-Stimme gewählt: Der vorgelesene Text geht an ElevenLabs und verbraucht dort Guthaben.</p><?php endif; ?>
   <p class="mt-1 text-xs text-leise" id="stimme-status" role="status" aria-live="polite" hidden></p>
   <p class="mt-1 hidden text-xs text-leise" id="vorlesen-hinweis">Vorlesen nicht möglich: Auf diesem Gerät ist keine deutsche Stimme installiert, die lokal arbeitet.</p>

@@ -2,6 +2,18 @@
 (function () {
   'use strict';
 
+  // Die Titelzeile (#seitenkopf) steht ab Desktop-Breite fest unter der Kopfzeile: Sprungziele (#…) um beide Höhen tiefer anzeigen
+  const seitenkopf = document.getElementById('seitenkopf');
+  if (seitenkopf) {
+    const abstand = () => {
+      const kopf = document.querySelector('.app-kopf');
+      document.documentElement.style.scrollPaddingTop = getComputedStyle(seitenkopf).position === 'sticky'
+        ? ((kopf ? kopf.offsetHeight : 0) + seitenkopf.offsetHeight) + 'px' : '';
+    };
+    abstand();
+    window.addEventListener('resize', abstand);
+  }
+
   // Rückfrage vor gefährlichen Aktionen: <button data-bestaetigen="Wirklich …?">
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-bestaetigen]');

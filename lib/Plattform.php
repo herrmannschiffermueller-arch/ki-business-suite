@@ -212,7 +212,7 @@ final class Plattform
     }
 
     /**
-     * Löscht eine Organisation endgültig: alle Daten (über ON DELETE CASCADE), Logo, Profilbilder, Personaldokumente und Archivdateien.
+     * Löscht eine Organisation endgültig: alle Daten (über ON DELETE CASCADE), Logo, Briefpapier, Profilbilder, Personaldokumente und Archivdateien.
      * Mit dem Datenschlüssel der Organisation verschwindet auch die Lesbarkeit von Resten in Sicherungen.
      * Läuft eine Kündigung, geschieht das unter deren Sperre (sonst EingabeFehler Kuendigung::BESCHAEFTIGT); danach wird
      * der Protokolleintrag abgeschlossen und das ZIP entfernt (Kuendigung::abschliessen) – erst, wenn die Daten weg sind.
@@ -365,20 +365,24 @@ final class Plattform
      * Erst die Datenbank, dann die Dateien: Die Namen der Dateien, die nur über Datenbankzeilen zu finden sind
      * (Profilbilder, Personaldokumente), werden vorher gemerkt; dann löscht ein einziges DELETE die Organisation samt
      * allen Zeilen (ON DELETE CASCADE, atomar). Scheitert es, ist nichts gelöscht – auch keine Datei.
-     * @return array{bilder:array,dokumente:array} die gemerkten Dateinamen für dateienLoeschen()
+     * @return array{bilder:array,unterschriften:array,dokumente:array} die gemerkten Dateinamen für dateienLoeschen()
      */
     private function datenbankLoeschen(int $orgId): array
     {
         $stmt = $this->pdo->prepare('SELECT profilbild FROM kbs_benutzer WHERE org_id = ? AND profilbild IS NOT NULL');
         $stmt->execute([$orgId]);
         $bilder = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        $stmt = $this->pdo->prepare('SELECT unterschrift FROM kbs_benutzer WHERE org_id = ? AND unterschrift IS NOT NULL');
+        $stmt->execute([$orgId]);
+        $unterschriften = $stmt->fetchAll(PDO::FETCH_COLUMN);
         $stmt = $this->pdo->prepare('SELECT datei FROM kbs_personal_dokumente WHERE org_id = ?');
         $stmt->execute([$orgId]);
         $dokumente = $stmt->fetchAll(PDO::FETCH_COLUMN);
         $kontaktfotos = KontaktFoto::namenDerOrganisation($this->pdo, $orgId);
 
         $this->pdo->prepare('DELETE FROM kbs_organisationen WHERE id = ?')->execute([$orgId]);
-        return ['bilder' => $bilder, 'dokumente' => $dokumente, 'kontaktfotos' => $kontaktfotos];
+        Datensicherung::entfernen($orgId);
+        return ['bilder' => $bilder, 'unterschriften' => $unterschriften, 'dokumente' => $dokumente, 'kontaktfotos' => $kontaktfotos];
     }
 
     /**
@@ -387,9 +391,10 @@ final class Plattform
      */
     private function dateienLoeschen(int $orgId, array $org, array $dateien): void
     {
-        ['bilder' => $bilder, 'dokumente' => $dokumente, 'kontaktfotos' => $kontaktfotos] = $dateien;
+        ['bilder' => $bilder, 'unterschriften' => $unterschriften, 'dokumente' => $dokumente, 'kontaktfotos' => $kontaktfotos] = $dateien;
         $schritte = [
             'Profilbilder' => fn() => Profilbild::dateienLoeschen($bilder),
+            'Unterschriften' => fn() => Unterschrift::dateienLoeschen($unterschriften),
             'Personaldokumente' => fn() => PersonalDokument::dateienLoeschen($dokumente),
             'Kontaktfotos' => fn() => KontaktFoto::dateienLoeschen($kontaktfotos),
             'Archiv' => fn() => Archiv::dateienDerOrganisationLoeschen($orgId),
@@ -398,7 +403,14 @@ final class Plattform
             'Rechnungsanhänge' => fn() => RechnungAnhaenge::dateienDerOrganisationLoeschen($orgId),
             'Notiz-Anhänge' => fn() => Notizen::dateienDerOrganisationLoeschen($orgId),
             'Eingangsrechnungs-Dateien' => fn() => EingangsrechnungDateien::dateienDerOrganisationLoeschen($orgId),
+            'Ausschreibungs-Dateien' => fn() => AusschreibungDateien::dateienDerOrganisationLoeschen($orgId),
+            'Anfrage-Dateien' => fn() => AnfrageDateien::dateienDerOrganisationLoeschen($orgId),
+            'Bestell-Dateien' => fn() => BestellungDateien::dateienDerOrganisationLoeschen($orgId),
+            'Vertrags-Dateien' => fn() => VertragDateien::dateienDerOrganisationLoeschen($orgId),
             'Logo' => fn() => Logo::loeschen($org['logo_datei'] ?: null),
+            'Briefpapier' => fn() => RechnungBriefpapier::dateienDerOrganisationLoeschen($orgId),
+            'Geschäftsbriefe' => fn() => Briefe::dateienDerOrganisationLoeschen($orgId),
+            'Briefpapier der Briefe' => fn() => BriefPapier::dateienDerOrganisationLoeschen($orgId),
         ];
         foreach ($schritte as $was => $schritt) {
             try {

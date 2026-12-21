@@ -1,5 +1,6 @@
 <?php
-// Testläufer ohne PHPUnit: baut TEST_DB_NAME (lokale XAMPP-MariaDB) neu auf und führt tests/*Test.php aus.
+// Testläufer ohne PHPUnit: legt je Lauf eine eigene Datenbank in der lokalen XAMPP-MariaDB an (KBS_TEST_DB = TEST_DB_NAME + Prozessnummer),
+// führt tests/*Test.php aus und löscht sie am Ende wieder. Mehrere Läufe können damit gleichzeitig laufen.
 // Aufruf: php tests/run.php [Filter]
 declare(strict_types=1);
 require __DIR__ . '/../includes/bootstrap.php';
@@ -13,10 +14,28 @@ if (!in_array(DB_HOST, ['127.0.0.1', 'localhost'], true)) {
     exit(2);
 }
 
+define('KBS_TEST_DB', TEST_DB_NAME . '_' . getmypid());
 $server = Db::server();
-$server->exec('DROP DATABASE IF EXISTS `' . TEST_DB_NAME . '`');
-$server->exec('CREATE DATABASE `' . TEST_DB_NAME . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
-$pdo = Db::verbinden(TEST_DB_NAME);
+// Reste abgebrochener Läufe (z. B. mit Strg+C beendet) nach einem Tag entfernen
+$alte = $server->prepare('SELECT TABLE_SCHEMA FROM information_schema.TABLES WHERE TABLE_SCHEMA REGEXP ? GROUP BY TABLE_SCHEMA HAVING MAX(CREATE_TIME) < NOW() - INTERVAL 1 DAY');
+$alte->execute(['^' . TEST_DB_NAME . '_[0-9]+(_import)?$']);
+foreach ($alte->fetchAll(PDO::FETCH_COLUMN) as $alt) {
+    $server->exec('DROP DATABASE IF EXISTS `' . $alt . '`');
+}
+$server->exec('DROP DATABASE IF EXISTS `' . KBS_TEST_DB . '`');
+$server->exec('CREATE DATABASE `' . KBS_TEST_DB . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+// Läuft auch nach einem Abbruch (Fatal error, exit). Eine neue Verbindung, weil Tests die alte schließen oder sperren können.
+register_shutdown_function(static function (): void {
+    try {
+        $s = Db::server();
+        foreach ([KBS_TEST_DB, KBS_TEST_DB . '_import'] as $db) {
+            $s->exec('DROP DATABASE IF EXISTS `' . $db . '`');
+        }
+    } catch (Throwable $e) {
+        fwrite(STDERR, 'Testdatenbank ' . KBS_TEST_DB . ' nicht gelöscht: ' . $e->getMessage() . "\n");
+    }
+});
+$pdo = Db::verbinden(KBS_TEST_DB);
 Db::setzen($pdo);
 Db::schemaAnlegen($pdo);
 
@@ -28,6 +47,19 @@ Archiv::setzeBasis($archivTestOrdner);
 // ebenso die verschlüsselten Exportdateien (nicht nach daten/kuendigungen)
 $ablageTestOrdner = sys_get_temp_dir() . '/kbs-kuendigungen-test-' . getmypid();
 ExportAblage::setzeBasis($ablageTestOrdner);
+// ebenso die Datensicherungen (nicht nach db-sql-exports)
+$sicherungTestOrdner = sys_get_temp_dir() . '/kbs-sicherung-test-' . getmypid();
+Datensicherung::setzeBasis($sicherungTestOrdner);
+
+// ebenso das Briefpapier (nicht nach daten/briefpapier)
+$briefpapierTestOrdner = sys_get_temp_dir() . '/kbs-briefpapier-test-' . getmypid();
+RechnungBriefpapier::setzeBasis($briefpapierTestOrdner);
+$briefPapierTestOrdner = sys_get_temp_dir() . '/kbs-brief-papier-test-' . getmypid();
+BriefPapier::setzeBasis($briefPapierTestOrdner);
+$unterschriftTestOrdner = sys_get_temp_dir() . '/kbs-unterschrift-test-' . getmypid();
+Unterschrift::setzeBasis($unterschriftTestOrdner);
+$briefTestOrdner = sys_get_temp_dir() . '/kbs-briefe-test-' . getmypid();
+Briefe::setzeBasis($briefTestOrdner);
 
 function pruefe(bool $bedingung, string $text): void
 {
@@ -88,5 +120,24 @@ foreach (glob($archivTestOrdner . '/*', GLOB_ONLYDIR) ?: [] as $ordner) {
 @rmdir($archivTestOrdner);
 array_map('unlink', glob($ablageTestOrdner . '/*') ?: []);
 @rmdir($ablageTestOrdner);
+foreach (glob($sicherungTestOrdner . '/*', GLOB_ONLYDIR) ?: [] as $ordner) {
+    Datensicherung::entfernen((int)basename($ordner));
+}
+@unlink($sicherungTestOrdner . '/.htaccess');
+@rmdir($sicherungTestOrdner);
+foreach (glob($briefpapierTestOrdner . '/*', GLOB_ONLYDIR) ?: [] as $ordner) {
+    RechnungBriefpapier::dateienDerOrganisationLoeschen((int)basename($ordner));
+}
+@rmdir($briefpapierTestOrdner);
+foreach (glob($briefPapierTestOrdner . '/*', GLOB_ONLYDIR) ?: [] as $ordner) {
+    BriefPapier::dateienDerOrganisationLoeschen((int)basename($ordner));
+}
+@rmdir($briefPapierTestOrdner);
+array_map('unlink', glob($unterschriftTestOrdner . '/*') ?: []);
+@rmdir($unterschriftTestOrdner);
+foreach (glob($briefTestOrdner . '/*', GLOB_ONLYDIR) ?: [] as $ordner) {
+    Briefe::dateienDerOrganisationLoeschen((int)basename($ordner));
+}
+@rmdir($briefTestOrdner);
 echo "\n{$GLOBALS['ok']} OK, {$GLOBALS['fail']} FAIL\n";
 exit($GLOBALS['fail'] > 0 ? 1 : 0);

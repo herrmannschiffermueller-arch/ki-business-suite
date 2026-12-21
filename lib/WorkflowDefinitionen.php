@@ -37,7 +37,11 @@ final class WorkflowDefinitionen
         $org = (new Organisationen($this->pdo))->nachId($this->orgId) ?? throw new EingabeFehler('Organisation nicht gefunden.');
         // Der Bereich bestimmt, wer die Läufe sieht: jede freigeschaltete App, dazu immer der Bereich, der zum Auslöser gehört
         $bereich = (string)($d['bereich'] ?? '');
-        if (!in_array($bereich, $ausloeser['bereiche'], true) && !(isset(Apps::SCHALTBAR[$bereich]) && Apps::an($org, $bereich))) {
+        if ($schluessel !== 'manuell' && !isset(WorkflowKatalog::imPaket($org)[$schluessel])) {
+            throw new EingabeFehler('Den Auslöser „' . $ausloeser['name'] . '“ gibt es in eurem Paket nicht.');
+        }
+        $vomAusloeser = array_diff($ausloeser['bereiche'], Apps::paketOhne($org['paket'] ?? null));
+        if (!in_array($bereich, $vomAusloeser, true) && !(isset(Apps::SCHALTBAR[$bereich]) && Apps::an($org, $bereich))) {
             throw new EingabeFehler('Der Bereich „' . $bereich . '“ ist keine freigeschaltete App.');
         }
         if (!empty($ausloeser['bereich_fest']) && $bereich !== $ausloeser['bereiche'][0]) {

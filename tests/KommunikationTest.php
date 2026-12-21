@@ -64,7 +64,7 @@ foreach (['komplett', 'verein', ''] as $paket) {
 }
 require_once KBS_WURZEL . '/includes/seitenleiste.php';
 $kommGruppe = array_values(array_filter(menueGruppen(['paket' => null, 'fibu_modus' => null]), fn($g) => $g[0] === 'kommunikation'))[0];
-pruefe($kommGruppe[2] === null && array_column($kommGruppe[3], 0) === ['E-Mail', 'Konnektoren'], 'Kommunikation klappt auf: E-Mail und Konnektoren');
+pruefe($kommGruppe[2] === null && array_column($kommGruppe[3], 0) === ['E-Mail', 'Geschäftsbrief', 'Konnektoren'], 'Kommunikation klappt auf: E-Mail, Geschäftsbrief und Konnektoren');
 $leiste = seitenleisteHtml([$kommGruppe, ['webagent', 'KI-Assistent', 'webagent/index.php', []]], 'kommunikation');
 $obenTeil = explode('border-t border-linie', $leiste)[0];
 pruefe(str_contains($obenTeil, '>Kommunikation</span>') && str_contains($obenTeil, 'kommunikation/index.php') && str_contains($obenTeil, 'kommunikation/konnektoren.php')
@@ -74,7 +74,7 @@ pruefe(str_contains(seitenleisteHtml([$kommGruppe], 'start'), '<details class="g
 pruefe(preg_match('/<details class="group\/kon"[^>]*data-zur-uebersicht/', $leiste) === 0, 'Seitenleiste: die Unterklappe „Konnektoren“ führt nicht zur Übersicht');
 $vorher = $_SERVER['SCRIPT_FILENAME'] ?? '';
 $_SERVER['SCRIPT_FILENAME'] = KBS_WURZEL . '/kommunikation/konnektoren.php';
-pruefe(!menueAktiv($kommGruppe[3][0], 'kommunikation') && menueAktiv($kommGruppe[3][1], 'kommunikation'), 'Auf „Konnektoren“ ist nur dieser Eintrag aktiv');
+pruefe(!menueAktiv($kommGruppe[3][0], 'kommunikation') && menueAktiv($kommGruppe[3][2], 'kommunikation'), 'Auf „Konnektoren“ ist nur dieser Eintrag aktiv');
 $_SERVER['SCRIPT_FILENAME'] = KBS_WURZEL . '/kommunikation/schreiben.php';
 pruefe(menueAktiv($kommGruppe[3][0], 'kommunikation') && !menueAktiv($kommGruppe[3][1], 'kommunikation'), 'Beim Schreiben bleibt „E-Mail“ aktiv');
 $_SERVER['SCRIPT_FILENAME'] = $vorher;

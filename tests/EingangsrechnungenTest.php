@@ -33,7 +33,7 @@ erwarteFehler(fn() => $er->speichern(null, ['datum' => '2026-02-30'] + $basis), 
 $id = $er->speichern(null, $basis);
 $r = $er->nachId($id);
 pruefe((int)$r['brutto_cent'] === 1190000 && (int)$r['netto_cent'] === 1000000 && $r['rechnungsnummer'] === 'RE-1' && $r['status'] === 'erfasst', 'Brutto aus Netto berechnet, gespeichert und gelesen');
-$rohDb = Db::verbinden(TEST_DB_NAME);
+$rohDb = Db::verbinden(KBS_TEST_DB);
 $rohDb->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]); // liest ohne Entschlüsseln
 pruefe(str_starts_with((string)$rohDb->query("SELECT rechnungsnummer FROM kbs_einkauf_eingangsrechnungen WHERE id = $id")->fetchColumn(), Tresor::PRAEFIX), 'Rechnungsnummer liegt verschlüsselt in der Datenbank');
 $aus = $er->speichern(null, ['rechnungsnummer' => 'RE-2', 'brutto' => '119,00', 'netto' => ''] + $basis);
@@ -116,7 +116,7 @@ $attrappe = new class ($antworten, $anfragenAnKi) implements KiModell {
     }
 };
 $ki = new EinkaufAgent($pdo, $org, $attrappe);
-Agent::schluesselSpeichern($pdo, $org, 'mistral', 'test-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $org, 'bedrock', 'test-schluessel-123', 'openai.gpt-oss-20b', 'eu-central-1');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$org]);
 erwarteFehler(fn() => $ki->rechnungAuslesen('  '), 'Rechnungstext', 'Ohne Text kein Auslesen');
 $antworten = [['content' => [['type' => 'tool_use', 'id' => 'r1', 'name' => 'rechnung_speichern', 'input' => ['rechnungsnummer' => 'A-77', 'datum' => '2026-10-01', 'faellig' => '', 'netto' => '500,00', 'ust_satz' => '19', 'brutto' => '595,00', 'skonto_prozent' => '', 'skonto_tage' => '']]], 'stop_reason' => 'tool_use']];

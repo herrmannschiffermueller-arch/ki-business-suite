@@ -15,7 +15,7 @@ final class WorkflowAusloeser
     public static function ereignis(PDO $pdo, int $orgId, string $ausloeser, int $bezugId, ?int $benutzerId, string $anlass = ''): int
     {
         $katalog = WorkflowKatalog::AUSLOESER[$ausloeser] ?? null;
-        if ($katalog === null || $katalog['art'] !== 'ereignis') {
+        if ($katalog === null || $katalog['art'] !== 'ereignis' || Datensicherung::pausiert($orgId)) {
             return 0;
         }
         $definitionen = (new WorkflowDefinitionen($pdo, $orgId))->aktiveFuerAusloeser($ausloeser);
@@ -42,7 +42,7 @@ final class WorkflowAusloeser
      */
     public static function fahrtGespeichert(PDO $pdo, int $orgId, int $fahrtId, ?int $benutzerId): int
     {
-        $definitionen = (new WorkflowDefinitionen($pdo, $orgId))->aktiveFuerAusloeser('fahrt_km_sprung');
+        $definitionen = Datensicherung::pausiert($orgId) ? [] : (new WorkflowDefinitionen($pdo, $orgId))->aktiveFuerAusloeser('fahrt_km_sprung');
         if ($definitionen === []) {
             return 0;
         }
@@ -75,7 +75,7 @@ final class WorkflowAusloeser
      */
     public static function archivGeprueft(PDO $pdo, int $orgId, array $ergebnis, ?int $benutzerId): int
     {
-        if (!empty($ergebnis['kette_ok']) && empty($ergebnis['fehler'])) {
+        if ((!empty($ergebnis['kette_ok']) && empty($ergebnis['fehler'])) || Datensicherung::pausiert($orgId)) {
             return 0;
         }
         $engine = new WorkflowEngine($pdo, $orgId);
@@ -134,6 +134,9 @@ final class WorkflowAusloeser
         $fehler = 0;
         foreach ($pdo->query("SELECT id FROM kbs_organisationen WHERE freigabe_status = 'freigegeben' ORDER BY id")->fetchAll() as $o) {
             $orgId = (int)$o['id'];
+            if (Datensicherung::pausiert($orgId)) {
+                continue;
+            }
             $organisationen++;
             $definitionen = new WorkflowDefinitionen($pdo, $orgId);
             $engine = new WorkflowEngine($pdo, $orgId);

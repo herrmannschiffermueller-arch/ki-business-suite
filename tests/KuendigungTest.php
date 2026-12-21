@@ -216,14 +216,14 @@ pruefe(!$pdo->inTransaction() && $offene($mf) === 0, 'Danach keine offene Transa
 $skript = tempnam(sys_get_temp_dir(), 'kbs');
 file_put_contents($skript, '<?php require ' . var_export(KBS_WURZEL . '/includes/bootstrap.php', true) . ';
 Mail::$abfangen = function (): void {};
-Db::setzen(Db::verbinden(TEST_DB_NAME));
+Db::setzen(Db::verbinden(' . var_export(KBS_TEST_DB, true) . '));
 try {
     (new Kuendigung(Db::get()))->kuendigen((int)$argv[1], ["id" => (int)$argv[2]], "Geheim-Wort-1", $argv[3]);
     echo "gekuendigt";
 } catch (Throwable $e) {
     echo get_class($e), ": ", $e->getMessage();
 }');
-$sperre = Db::verbinden(TEST_DB_NAME);
+$sperre = Db::verbinden(KBS_TEST_DB);
 $sperre->beginTransaction();
 $sperre->query("SELECT id FROM kbs_organisationen WHERE id = $gz FOR UPDATE")->fetchAll();
 $laeufe = [];

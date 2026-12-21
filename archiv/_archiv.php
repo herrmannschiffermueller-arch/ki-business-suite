@@ -27,6 +27,7 @@ function archivBezug(array $e, bool $istAdmin): ?array
         'dp_buchung' => appAn('fibu') ? url('fibu/journal.php') : null,
         'rechnung' => appAn('rechnungen') ? url('rechnungen/ansehen.php', ['id' => $id]) : null,
         'chance' => appAn('crm') ? url('crm/ansehen.php', ['id' => $id]) : null,
+        'brief' => url('kommunikation/brief.php', ['id' => $id]),
         'mitarbeiter' => $istAdmin && appAn('personal') ? url('personal/mitarbeiter.php', ['id' => $id]) . '#dokumente' : null,
         default => null,
     };

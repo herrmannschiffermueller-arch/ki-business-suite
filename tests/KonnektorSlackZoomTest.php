@@ -114,7 +114,7 @@ erwarteFehler(fn() => Konnektor::trennen($pdo, $kszOrg, $kszDritter, $kszMitglie
 pruefe(Konnektor::darf($kszLaden(), $kszMitglied, 'slack', $pdo) && !Konnektor::darf($kszLaden(), $kszAdmin, 'slack', $pdo), 'Nur verbundene Benutzer dürfen Slack nutzen');
 
 // ---------- Werkzeuge des KI-Assistenten ----------
-Agent::schluesselSpeichern($pdo, $kszOrg, 'mistral', 'mistral-start-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $kszOrg, 'bedrock', 'mistral-start-schluessel-123', 'openai.gpt-oss-20b', 'eu-central-1');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$kszOrg]);
 $kszModellAntworten = [];
 $kszAnfragen = [];

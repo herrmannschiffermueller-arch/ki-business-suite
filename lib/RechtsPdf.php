@@ -15,8 +15,10 @@ final class RechtsPdf
 
     /**
      * @param array<string, string[]> $abschnitte Überschrift => Absätze
+     * @param array{ueberschrift: string, zeilen: string[], name: string, datum: string, bild: string}|null $unterschrift
+     *        Unterschriftsblock am Ende (bild = Pfad zur PNG mit der Unterschrift, 206 × 52 Pixel)
      */
-    public static function erzeugen(string $kopf, string $titel, string $untertitel, string $stand, string $fuss, array $abschnitte): string
+    public static function erzeugen(string $kopf, string $titel, string $untertitel, string $stand, string $fuss, array $abschnitte, ?array $unterschrift = null): string
     {
         $pdf = new MinimalPdf();
         $links = 56.0;
@@ -84,6 +86,28 @@ final class RechtsPdf
                 $y -= $punkt || $fett ? 2 : 5;
             }
             $y -= 6;
+        }
+
+        if ($unterschrift !== null) {
+            // Der Block bleibt zusammen auf einer Seite
+            $platz(105 + 13 * count($unterschrift['zeilen']));
+            $y -= 10;
+            $pdf->textFarbe(self::NAVY);
+            $pdf->text($unterschrift['ueberschrift'], $links, $y, 11.5, true);
+            $pdf->textFarbe(self::TEXT);
+            $y -= 17;
+            foreach ($unterschrift['zeilen'] as $zeile) {
+                $pdf->text($zeile, $links, $y, 9.5);
+                $y -= 13;
+            }
+            $y -= 8;
+            $pdf->text('Datum: ' . $unterschrift['datum'], $links, $y, 9.5);
+            $y -= 52;
+            $pdf->bild($unterschrift['bild'], $links, $y, 165, 165 * 52 / 206);
+            $y -= 4;
+            $pdf->linie($links, $y, $links + 220, $y);
+            $y -= 13;
+            $pdf->text($unterschrift['name'], $links, $y, 9.5);
         }
 
         $anzahl = $pdf->seitenAnzahl();

@@ -34,9 +34,9 @@
 .q03-pillen{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px;}
 
 </style>
-<div id="root" data-composition-id="q2-03-fibu" data-width="1920" data-height="1080" data-start="0" data-duration="10.6">
-  <div class="clip q03-bg" id="q03-hintergrund" data-start="0" data-duration="10.6" data-track-index="0"><div class="q03-glow"></div></div>
-  <div class="clip q03-ebene" id="q03-inhalt" data-start="0" data-duration="10.6" data-track-index="1">
+<div id="root" data-composition-id="q2-03-fibu" data-width="1920" data-height="1080" data-start="0" data-duration="9.85">
+  <div class="clip q03-bg" id="q03-hintergrund" data-start="0" data-duration="9.85" data-track-index="0"><div class="q03-glow"></div></div>
+  <div class="clip q03-ebene" id="q03-inhalt" data-start="0" data-duration="9.85" data-track-index="1">
     <div class="q03-wabe" id="q03-wabe"><div class="q03-zelle" id="q03-z-agent" style="left:275px;top:236px"><div class="q03-innen"></div><div class="q03-an" id="q03-an-agent"></div><div class="q03-text"><i></i><small>KI-Agent</small></div></div><div class="q03-zelle" id="q03-z-fibu" style="left:142px;top:4px"><div class="q03-innen"></div><div class="q03-an" id="q03-an-fibu"></div><div class="q03-text">FIBU</div></div><div class="q03-zelle" id="q03-z-kontakte" style="left:408px;top:4px"><div class="q03-innen"></div><div class="q03-an" id="q03-an-kontakte"></div><div class="q03-text">Kontakte</div></div><div class="q03-zelle" id="q03-z-crm" style="left:541px;top:236px"><div class="q03-innen"></div><div class="q03-an" id="q03-an-crm"></div><div class="q03-text">CRM</div></div><div class="q03-zelle" id="q03-z-rechnungen" style="left:408px;top:466px"><div class="q03-innen"></div><div class="q03-an" id="q03-an-rechnungen"></div><div class="q03-text">Rechnungen</div></div><div class="q03-zelle" id="q03-z-projekte" style="left:142px;top:466px"><div class="q03-innen"></div><div class="q03-an" id="q03-an-projekte"></div><div class="q03-text">Projekte</div></div><div class="q03-zelle" id="q03-z-marketing" style="left:9px;top:236px"><div class="q03-innen"></div><div class="q03-an" id="q03-an-marketing"></div><div class="q03-text">Marketing</div></div></div>
     <div class="q03-spalte">
       <p class="q03-kicker" id="q03-kick">FIBU</p>
@@ -58,12 +58,19 @@
   const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
   gsap.set("#q03-wabe", {x:-520, y:0, scale:0.62, transformOrigin:"50% 50%"});
   gsap.set("#q03-an-agent", {opacity:0});
+  gsap.set("#q03-z-agent", {opacity:0});
   gsap.set("#q03-an-fibu", {opacity:0});
+  gsap.set("#q03-z-fibu", {opacity:0});
   gsap.set("#q03-an-kontakte", {opacity:0});
+  gsap.set("#q03-z-kontakte", {opacity:0});
   gsap.set("#q03-an-crm", {opacity:0});
+  gsap.set("#q03-z-crm", {opacity:0});
   gsap.set("#q03-an-rechnungen", {opacity:0});
+  gsap.set("#q03-z-rechnungen", {opacity:0});
   gsap.set("#q03-an-projekte", {opacity:0});
+  gsap.set("#q03-z-projekte", {opacity:0});
   gsap.set("#q03-an-marketing", {opacity:0});
+  gsap.set("#q03-z-marketing", {opacity:0});
   tl.to("#q03-an-fibu", {opacity:1, duration:0.65, ease:"power2.out"}, 0.455);
   tl.fromTo("#q03-kick", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.91, ease:"power3.out"}, 0.325);
   tl.fromTo("#q03-titel", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:1.04, ease:"power3.out"}, 0.52);
@@ -79,10 +86,17 @@
   tl.fromTo("#q03-p3", {opacity:0, y:14, scale:0.9}, {opacity:1, y:0, scale:1, duration:0.52, ease:"back.out(2)"}, 3.757);
   tl.fromTo("#q03-p4", {opacity:0, y:14, scale:0.9}, {opacity:1, y:0, scale:1, duration:0.52, ease:"back.out(2)"}, 3.926);
   tl.fromTo("#q03-p5", {opacity:0, y:14, scale:0.9}, {opacity:1, y:0, scale:1, duration:0.52, ease:"back.out(2)"}, 4.095);
-  tl.to("#q03-an-fibu", {opacity:0.6, duration:0.9, yoyo:true, repeat:3, ease:"sine.inOut"}, 4.80);
-  tl.to("#q03-kick", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.90);
-  tl.to("#q03-titel", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.98);
-  tl.to("#q03-karte", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 9.06);
+  tl.fromTo("#q03-z-agent", {opacity:0, scale:0.85}, {opacity:1, scale:1, duration:0.585, ease:"power2.out"}, 0.13);
+  tl.fromTo("#q03-z-fibu", {opacity:0, x:93, y:162, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 0.39);
+  tl.fromTo("#q03-z-kontakte", {opacity:0, x:-93, y:162, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 0.572);
+  tl.fromTo("#q03-z-crm", {opacity:0, x:-186, y:0, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 0.754);
+  tl.fromTo("#q03-z-rechnungen", {opacity:0, x:-93, y:-162, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 0.936);
+  tl.fromTo("#q03-z-projekte", {opacity:0, x:93, y:-162, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 1.118);
+  tl.fromTo("#q03-z-marketing", {opacity:0, x:186, y:0, scale:0.4}, {opacity:1, x:0, y:0, scale:1, duration:0.78, ease:"back.out(1.5)"}, 1.3);
+  tl.to("#q03-an-fibu", {opacity:0.6, duration:0.9, yoyo:true, repeat:3, ease:"sine.inOut"}, 4.05);
+  tl.to("#q03-kick", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.15);
+  tl.to("#q03-titel", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.23);
+  tl.to("#q03-karte", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.31);
   window.__timelines["q2-03-fibu"] = tl;
 })();
 </script>

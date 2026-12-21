@@ -348,6 +348,9 @@ final class Marketing
         if ($k['status'] !== 'versand') {
             throw new EingabeFehler('Die Kampagne wird gerade nicht gesendet.');
         }
+        if (Datensicherung::pausiert($this->orgId)) {
+            throw new EingabeFehler('Der Versand ist nach einer Datensicherung angehalten. Ein Administrator schaltet ihn unter Einstellungen → Datensicherung wieder ein.');
+        }
         $org = $this->org();
         $konfig = MarketingMail::konfig($org);
         $absender = $this->absenderName($k);
@@ -519,6 +522,9 @@ final class Marketing
         $fehler = 0;
         foreach ($stmt->fetchAll() as $z) {
             if (strtotime((string)$z['gesendet_am']) + (int)$z['followup_tage'] * 86400 > $jetzt) {
+                continue;
+            }
+            if (Datensicherung::pausiert((int)$z['org_id'])) {
                 continue;
             }
             $m = new self($pdo, (int)$z['org_id']);

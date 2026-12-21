@@ -9,7 +9,7 @@ $a = $neu('Anna Adler', 'bpa-anna');
 $b = $neu('Bruno Bauer', 'bpa-bruno');
 $ohne = $neu('Olga Ohne', 'bpa-olga');
 testSchalter($pdo, $org, ['mail']);
-Agent::schluesselSpeichern($pdo, $org, 'mistral', 'mistral-start-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $org, 'bedrock', 'mistral-start-schluessel-123', 'openai.gpt-oss-20b', 'eu-central-1');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki', mkt_smtp = ? WHERE id = ?")->execute([Krypto::verschluesseln(json_encode(
     ['host' => 'mail.example.org', 'port' => 587, 'sicherheit' => 'tls', 'user' => 'post@bpa.test', 'pass' => 'smtp-geheim', 'absender' => 'post@bpa.test', 'absender_name' => 'Firma'])), $org]);
 

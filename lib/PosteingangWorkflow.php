@@ -214,6 +214,9 @@ final class PosteingangWorkflow
             $regeln = $pdo->query("SELECT r.id, r.org_id FROM kbs_posteingang_regeln r JOIN kbs_organisationen o ON o.id = r.org_id
                 WHERE r.aktiv = 1 AND o.freigabe_status = 'freigegeben' ORDER BY r.org_id, r.id")->fetchAll();
             foreach ($regeln as $z) {
+                if (Datensicherung::pausiert((int)$z['org_id'])) {
+                    continue;
+                }
                 $erg['regeln']++;
                 try {
                     [$gesendet, $fehler] = (new self($pdo, (int)$z['org_id']))->pruefeRegel((int)$z['id'], $heute ?? date('Y-m-d'));

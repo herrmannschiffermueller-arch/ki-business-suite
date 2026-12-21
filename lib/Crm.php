@@ -56,7 +56,7 @@ final class Crm
     }
 
     /** Verkaufschancen, immer nach dem Startdatum (Start des Projekts) aufsteigend; ohne Startdatum zuletzt. */
-    public function liste(string $suche = '', string $phase = '', ?int $kontaktId = null): array
+    public function liste(string $suche = '', string $phase = '', ?int $kontaktId = null, string $jahr = ''): array
     {
         $sql = self::AUSWAHL . ' WHERE c.org_id = ?';
         $p = [$this->orgId];
@@ -70,11 +70,38 @@ final class Crm
             $sql .= ' AND (c.kontakt_id = ? OR k.firma_id = ? OR c.ansprechpartner_id = ?)';
             array_push($p, $kontaktId, $kontaktId, $kontaktId);
         }
+        [$imJahr, $jahrWerte] = self::jahrBedingung($jahr, 'c.projektstart_am');
+        $sql .= $imJahr;
+        array_push($p, ...$jahrWerte);
         $stmt = $this->pdo->prepare($sql . ' ORDER BY (c.projektstart_am IS NULL), c.projektstart_am, (c.naechster_schritt_am IS NULL), c.naechster_schritt_am, c.geaendert_am DESC');
         $stmt->execute($p);
         // Suche in PHP (verschlüsselte Spalten)
         return array_values(array_filter($stmt->fetchAll(), fn($c) => Tresor::passt($suche, $c['titel'], $c['firmenname'], $c['nachname'], $c['kontakt_firma'], $c['ap_nachname'],
             trim($c['ap_vorname'] . ' ' . $c['ap_nachname']))));
+    }
+
+    /** Auswahl „Jahr“ aus einer Eingabe: vierstellig, „ohne“ (ohne Startdatum) oder '' für alle. */
+    public static function jahrWert(mixed $wert): string
+    {
+        return is_string($wert) && ($wert === 'ohne' || preg_match('/^\d{4}$/D', $wert)) ? $wert : '';
+    }
+
+    /** @return array{0: string, 1: list<string>} SQL-Zusatz und Werte für das Jahr des Projektstarts */
+    private static function jahrBedingung(string $jahr, string $spalte): array
+    {
+        return match (self::jahrWert($jahr)) {
+            '' => ['', []],
+            'ohne' => [" AND $spalte IS NULL", []],
+            default => [" AND $spalte BETWEEN ? AND ?", ["$jahr-01-01", "$jahr-12-31"]],
+        };
+    }
+
+    /** Vorhandene Jahre des Projektstarts, neuestes zuerst. */
+    public function jahre(): array
+    {
+        $stmt = $this->pdo->prepare('SELECT DISTINCT YEAR(projektstart_am) AS jahr FROM kbs_crm_chancen WHERE org_id = ? AND projektstart_am IS NOT NULL ORDER BY jahr DESC');
+        $stmt->execute([$this->orgId]);
+        return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 
     public function nachId(int $id): ?array
@@ -227,7 +254,7 @@ final class Crm
     }
 
     /** PDF (A4 quer) der Verkaufschancen aus liste(), mit denselben Spalten wie die Liste und den Summen. */
-    public static function pdf(array $liste, string $organisation, string $suche = ''): string
+    public static function pdf(array $liste, string $organisation, string $suche = '', string $jahr = ''): string
     {
         // Spalten: Überschrift => [Breite, rechtsbündig]
         $spalten = ['Titel' => [130, false], 'Kontakt' => [108, false], 'Phase' => [62, false], 'Wert' => [60, true], 'Lokation' => [70, false], 'Start' => [54, false], 'Ende' => [54, false],
@@ -261,7 +288,7 @@ final class Crm
         };
 
         $pdf->addPage();
-        $pdf->heading('Verkaufschancen', 17);
+        $pdf->heading('Verkaufschancen' . match ($jahr) { '' => '', 'ohne' => ' ohne Startdatum', default => ' ' . $jahr }, 17);
         $wert = $gewichtet = 0;
         foreach ($liste as $c) {
             $cent = Geld::ausDb($c['wert']);
@@ -299,9 +326,10 @@ final class Crm
     }
 
     /** Dateiname der Exporte, durch die Organisations-ID eindeutig: verkaufschancen-KBS-123456-JJJJ-MM-TT.pdf */
-    public static function exportName(array $org, string $endung, ?string $datum = null): string
+    public static function exportName(array $org, string $endung, ?string $datum = null, string $jahr = ''): string
     {
-        return 'verkaufschancen-' . $org['kennung'] . '-' . ($datum ?? date('Y-m-d')) . '.' . $endung;
+        $auswahl = match ($jahr) { '' => '', 'ohne' => 'ohne-Startdatum-', default => $jahr . '-' };
+        return 'verkaufschancen-' . $org['kennung'] . '-' . $auswahl . ($datum ?? date('Y-m-d')) . '.' . $endung;
     }
 
     // ---------- Historie (frühere Eingaben von „Nächster Schritt“ und „Notiz“) ----------
@@ -377,10 +405,11 @@ final class Crm
     }
 
     /** Summe und gewichtete Summe je Phase. */
-    public function pipeline(): array
+    public function pipeline(string $jahr = ''): array
     {
-        $stmt = $this->pdo->prepare('SELECT phase, wert, wahrscheinlichkeit FROM kbs_crm_chancen WHERE org_id = ?');
-        $stmt->execute([$this->orgId]);
+        [$imJahr, $jahrWerte] = self::jahrBedingung($jahr, 'projektstart_am');
+        $stmt = $this->pdo->prepare('SELECT phase, wert, wahrscheinlichkeit FROM kbs_crm_chancen WHERE org_id = ?' . $imJahr);
+        $stmt->execute([$this->orgId, ...$jahrWerte]);
         $p = [];
         foreach (self::PHASEN as $k => [$name]) {
             $p[$k] = ['name' => $name, 'anzahl' => 0, 'summe' => 0, 'gewichtet' => 0];

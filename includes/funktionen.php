@@ -151,6 +151,12 @@ function anmeldungPflicht(): array
         Auth::abmelden();
         umleiten('anmelden.php');
     }
+    if (Datensicherung::gesperrtFuer((int)$org['id'], (int)$b['id'])) {
+        http_response_code(503);
+        header('Retry-After: 60');
+        header('Content-Type: text/plain; charset=utf-8');
+        exit('Gerade wird eine Datensicherung eurer Organisation zurückgespielt. Bitte lade die Seite in einer Minute neu.');
+    }
     // Mit dem Erstpasswort aus der Willkommensmail angemeldet: erst ein eigenes Passwort festlegen.
     if ((int)($b['passwort_wechseln'] ?? 0) === 1 && basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) !== 'passwort-festlegen.php') {
         umleiten('passwort-festlegen.php');
@@ -248,6 +254,7 @@ function optionen(array $werte, string|int|null $gewaehlt): string
  * nutzen darf (appAn); Gruppen ohne Einträge entfallen. Bilanz und GuV gibt es nur in der doppelten Buchführung;
  * die EÜR-Auswertung ist kein eigener Menüeintrag, sondern in der FIBU über „EÜR“ erreichbar. Mit gebuchtem Paket Vereinsverwaltung ersetzt dessen Pull-Down
  * die Gruppen Finanzen, Vertrieb und Arbeit.
+ * Workflows gibt es in beiden Paketen.
  */
 function menue(): array
 {
@@ -312,12 +319,11 @@ function menueGruppen(array $org): array
     $gruppen[] = ['controlling', 'Controlling', null, array_map(fn($a) => $app($a, Apps::SCHALTBAR[$a][0]), Apps::NUR_FREIGABE)];
     // Werkzeuge: kleine Hilfsmittel, die in jeder Organisation enthalten sind (Apps::IMMER)
     $gruppen[] = ['werkzeuge', 'Werkzeuge', null, [['Taschenrechner', 'werkzeuge/taschenrechner.php', 'taschenrechner', 'werkzeuge/taschenrechner.php'], ['Notizblock', 'notizen/index.php', 'notizen', 'notizen/index.php'], ['To-Do-Liste', 'todos/index.php', 'todos', 'todos/index.php']]];
-    if (!Apps::hatPaket($org['paket'] ?? null, 'verein')) {
-        $gruppen[] = ['workflows', 'Workflows', 'workflows/index.php', []];
-    }
-    // Kommunikation ist immer freigeschaltet (Schlüssel „kommunikation“ für beide Einträge); Apps per MCP/API kommen unter Konnektoren dazu
+    $gruppen[] = ['workflows', 'Workflows', 'workflows/index.php', []];
+    // Kommunikation ist immer freigeschaltet (Schlüssel „kommunikation“ für alle Einträge); Apps per MCP/API kommen unter Konnektoren dazu
     $gruppen[] = ['kommunikation', 'Kommunikation', null, [
         ['E-Mail', 'kommunikation/index.php', 'kommunikation', null],
+        ['Geschäftsbrief', 'kommunikation/briefe.php', 'kommunikation', 'kommunikation/briefe.php'],
         ['Konnektoren', 'kommunikation/konnektoren.php', 'kommunikation', 'kommunikation/konnektoren.php'],
     ]];
     $gruppen[] = ['webagent', 'KI-Assistent', 'webagent/index.php', []];
@@ -329,10 +335,13 @@ function menueAktiv(array $eintrag, string $app): bool
 {
     $seite = ltrim(substr((string)realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')), strlen((string)realpath(KBS_WURZEL))), '\\/');
     $seite = str_replace('\\', '/', $seite);
+    if ($eintrag[3] === 'kommunikation/briefe.php') {
+        return in_array($seite, ['kommunikation/briefe.php', 'kommunikation/brief.php'], true);
+    }
     if ($eintrag[3] !== null && $eintrag[3] !== 'fibu/index.php') {
         return $seite === $eintrag[3];
     }
-    $andere = ['fibu/bilanz.php', 'fibu/guv.php', 'kommunikation/konnektoren.php'];
+    $andere = ['fibu/bilanz.php', 'fibu/guv.php', 'kommunikation/konnektoren.php', 'kommunikation/briefe.php', 'kommunikation/brief.php'];
     return $eintrag[2] === $app && !in_array($seite, $andere, true);
 }
 
@@ -370,8 +379,8 @@ function appAn(string $app): bool
 }
 
 /**
- * Auslöser „Verkaufschance gewonnen“: legt den Workflow an (mit CRM und Rechnungen für den Benutzer) und gibt die
- * Adresse seiner Kontrollansicht zurück, sonst null.
+ * Auslöser „Verkaufschance gewonnen“: startet die eigenen Workflows und gibt die Adresse der Kontrollansicht des
+ * Rechnungs-Workflows zurück, sonst null.
  */
 function workflowNachGewinn(int $chanceId): ?string
 {
@@ -381,11 +390,29 @@ function workflowNachGewinn(int $chanceId): ?string
     } catch (Throwable $ex) {
         error_log('[KBS] Eigene Workflows (Chance gewonnen) gescheitert: ' . $ex->getMessage());
     }
+    return offenerRechnungsLauf($ich, $chanceId);
+}
+
+/** Adresse des noch nicht ausgeführten Rechnungs-Workflows zur Chance (eigener Workflow, sonst alter fester Lauf), sonst null. */
+function offenerRechnungsLauf(array $ich, int $chanceId): ?string
+{
+    $l = rechnungsLaufZurChance($ich, $chanceId);
+    return $l !== null && in_array($l['status'], ['zu_pruefen', 'fehler'], true) ? $l['url'] : null;
+}
+
+/** @return array{status:string,url:string}|null Rechnungs-Workflow zur Chance, soweit der Benutzer ihn sehen darf. */
+function rechnungsLaufZurChance(array $ich, int $chanceId): ?array
+{
+    $engine = new WorkflowEngine(db(), $ich['org_id']);
+    $l = $engine->rechnungsLauf($chanceId);
+    if ($l !== null) {
+        return $engine->sichtbar($l, $ich['org']) ? ['status' => $l['status'], 'url' => url('workflows/eigener-lauf.php', ['id' => $l['id']])] : null;
+    }
     if (!Workflows::chanceGewonnenAktiv($ich['org'])) {
         return null;
     }
-    $lauf = (new Workflows(db(), $ich['org_id']))->ausloesen('chance_gewonnen', $chanceId, $ich['benutzer_id']);
-    return $lauf !== null ? url('workflows/lauf.php', ['id' => $lauf]) : null;
+    $alt = (new Workflows(db(), $ich['org_id']))->laufZuBezug('chance_gewonnen', $chanceId);
+    return $alt === null ? null : ['status' => (string)$alt['status'], 'url' => url('workflows/lauf.php', ['id' => $alt['id']])];
 }
 
 /** Kürzel (g, t, k, q) der Ampeln, die in $neu auf Rot stehen und in $alt (leer = neues Projekt) nicht. */

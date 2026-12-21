@@ -370,7 +370,7 @@ final class Rechnungen
     }
 
     /**
-     * Stellt die Rechnung: vergibt die Nummer, danach unveränderlich. Mit der App „Archiv“ wird das PDF in derselben
+     * Stellt die Rechnung: vergibt die Nummer und hält die gültige Vorlage fest, danach unveränderlich. Mit der App „Archiv“ wird das PDF in derselben
      * Transaktion archiviert (scheitert das, wird die Rechnung nicht gestellt).
      */
     public function stellen(int $id): string
@@ -403,7 +403,11 @@ final class Rechnungen
             }
             $jahr = (int)substr($r['datum'], 0, 4);
             $nummer = sprintf('RE-%04d-%d', Zaehler::naechste($this->pdo, $this->orgId, 'rechnung', $jahr), $jahr);
-            $this->pdo->prepare("UPDATE kbs_rechnungen SET status = 'offen', nummer = ? WHERE id = ? AND org_id = ?")->execute([$nummer, $id, $this->orgId]);
+            // Stand der Vorlage an der Rechnung festhalten: spätere Änderungen lassen sie unverändert
+            $vorlage = $this->istPlattform($r) ? RechnungVorlage::standard() : (new RechnungVorlage($this->pdo, $this->orgId))->laden();
+            $festgehalten = Tresor::zu($this->orgId, json_encode($vorlage, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+            $this->pdo->prepare("UPDATE kbs_rechnungen SET status = 'offen', nummer = ?, vorlage = ? WHERE id = ? AND org_id = ?")
+                ->execute([$nummer, $festgehalten, $id, $this->orgId]);
             // Doppelte Buchführung: Forderung zum Rechnungsdatum buchen (Forderungen an Erlöse mit Umsatzsteuer); bei einer
             // Gutschrift mit vertauschten Seiten (Erlöse und Umsatzsteuer an Forderungen, positive Beträge wie beim Storno)
             if ($this->fibuModus() === 'doppik') {
@@ -673,7 +677,8 @@ final class Rechnungen
      */
     private function rechnungskontakt(Kontakte $kontakte, ?array $kontakt, ?array $ansprechpartner): ?array
     {
-        $gilt = static fn(?array $k): bool => $k !== null && ($k['kontakt_rolle'] ?? '') === 'rechnungskontakt' && trim((string)$k['rechnungsmail']) !== '';
+        // Eine Firma hat keine Rolle: ihre Rechnungsmail gilt ohne weiteres, die einer Person nur beim Rechnungskontakt
+        $gilt = static fn(?array $k): bool => $k !== null && ($k['typ'] === 'firma' || ($k['kontakt_rolle'] ?? '') === 'rechnungskontakt') && trim((string)$k['rechnungsmail']) !== '';
         foreach ([$kontakt, $ansprechpartner] as $k) {
             if ($gilt($k)) {
                 return $k;
@@ -863,59 +868,135 @@ final class Rechnungen
 
     // ---------- PDF ----------
 
-    public function pdf(int $id): string
+    /**
+     * PDF der Rechnung. $vorlage null: bei Entwürfen die gespeicherte Rechnungsvorlage der Organisation, bei gestellten
+     * Rechnungen der festgehaltene Stand (ohne einen solchen der Standard). Plattform-Abrechnung: immer der Standard.
+     */
+    public function pdf(int $id, ?array $vorlage = null): string
     {
         $r = $this->nachId($id) ?? throw new EingabeFehler('Rechnung nicht gefunden.');
+        // Abrechnung der Plattform: immer die Standardvorlage. Sonst gilt die übergebene Vorlage, bei Entwürfen die
+        // gespeicherte, bei gestellten Rechnungen die festgehaltene (ohne festgehaltenen Stand der Standard).
+        $plattform = $this->istPlattform($r);
+        $vorlage = match (true) {
+            $plattform => RechnungVorlage::standard(),
+            $vorlage !== null => $vorlage,
+            $r['status'] === 'entwurf' => (new RechnungVorlage($this->pdo, $this->orgId))->laden(),
+            default => RechnungVorlage::ausJson($r['vorlage'] ?? null),
+        };
+        return $this->zeichnen($r, $this->org(), $vorlage, $plattform);
+    }
+
+    /** Gehört die Rechnung (oder die Ursprungsrechnung der Gutschrift) zur Abrechnung der Plattform? */
+    private function istPlattform(array $r): bool
+    {
+        $stmt = $this->pdo->prepare('SELECT 1 FROM kbs_plattform_abrechnungen WHERE rechnung_id IN (?, ?) LIMIT 1');
+        $stmt->execute([(int)$r['id'], (int)($r['bezug_id'] ?? 0)]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
+     * Muster-PDF mit erfundenem Empfänger und Positionen für die Vorschau einer Vorlage; speichert nichts. Unbekannte
+     * Platzhalter der Vorlagentexte nennt ein Hinweis am Ende des Musters.
+     */
+    public function musterPdf(array $vorlage): string
+    {
         $org = $this->org();
+        $unbekannt = RechnungVorlage::unbekannte(($vorlage['betreff'] ?? '') . "\n" . ($vorlage['einleitung'] ?? '') . "\n" . ($vorlage['schluss'] ?? ''));
+        $hinweis = $unbekannt === [] ? '' : 'Hinweis zur Vorschau – unbekannte Platzhalter: ' . implode(', ', $unbekannt) . '. Sie stehen unverändert auf der Rechnung.';
+        $satz = (int)$org['kleinunternehmer'] === 1 ? 0 : 19;
+        $position = fn(int $pos, string $text, string $menge, string $einheit, string $preis): array =>
+            ['pos' => $pos, 'text' => $text, 'menge' => $menge, 'einheit' => $einheit, 'einzelpreis' => $preis, 'ust_satz' => $satz];
+        return $this->zeichnen([
+            'art' => 'rechnung', 'status' => 'offen', 'nummer' => 'RE-0001-' . date('Y'), 'bezug_id' => null,
+            'datum' => date('Y-m-d'), 'faellig_am' => date('Y-m-d', strtotime('+14 days')), 'leistungsdatum' => '',
+            'empfaenger' => "Beispiel AG\nMusterstraße 1\n12345 Musterstadt", 'betreff' => 'Rechnung', 'einleitung' => '', 'schluss' => '',
+            'positionen' => [$position(1, 'Beratung', '3.00', 'Std.', '120.00'), $position(2, 'Schulungsunterlagen', '2.00', 'Stk.', '45.50')],
+        ], $org, $vorlage, false, $hinweis);
+    }
+
+    private function zeichnen(array $r, array $org, array $vorlage, bool $plattform, string $hinweis = ''): string
+    {
+        $v = array_replace(RechnungVorlage::standard(), $vorlage);
+        // Schriftfaktor auf Größen und Zeilenabstände; die Seitenränder bleiben
+        $faktor = ['klein' => 0.9, 'gross' => 1.1][$v['schrift']] ?? 1.0;
+        $g = fn(float $wert): float => round($wert * $faktor, 2);
+        $gutschrift = $r['art'] === 'gutschrift';
+        $vz = $gutschrift ? -1 : 1;
+        $summen = $gutschrift ? self::betraege($this->summenJeSatz($r)) : $this->summenJeSatz($r);
+        // Texte der Vorlage (nie bei Gutschriften); was in der Rechnung steht, geht vor
+        $werte = ['{nummer}' => $r['nummer'] ?? 'ENTWURF', '{datum}' => datumDe($r['datum']), '{faellig}' => datumDe($r['faellig_am']),
+            '{betrag}' => Geld::format($summen['brutto']) . ' €', '{empfaenger}' => trim(explode("\n", $r['empfaenger'])[0])];
+        $vorlagenText = fn(string $schluessel): string => $gutschrift ? '' : RechnungVorlage::einsetzen((string)$v[$schluessel], $werte);
         $farben = Themen::werte((string)$org['thema'], $org['thema_primaer'], $org['thema_akzent']);
+        // Eigenes Briefpapier (nur mit lesbarer Datei für die erste Seite): Seitenhintergrund statt Kopfband und Logo,
+        // freie Ränder oben und unten. Ohne bleibt alles wie in der Standardvorlage, auch die Fußzeile (Pflichtangaben).
+        $briefpapier = new RechnungBriefpapier($this->pdo, $this->orgId);
+        $papier = $plattform || $v['briefpapier_seite1'] === null ? null : $briefpapier->pfad((int)$v['briefpapier_seite1']);
+        $papierFolge = $papier === null || $v['briefpapier_folge'] === null ? null : $briefpapier->pfad((int)$v['briefpapier_folge']);
+        $mitFuss = $papier === null || $v['fusszeile'];
+        $pt = 2.834645; // 1 mm in PDF-Punkten
+        $oben = 842 - $v['rand_oben'] * $pt;
+        $unten = $v['rand_unten'] * $pt;
+        // Verschiebung des Kopfblocks (Absender, Empfänger, Rechnungsdaten, Betreff)
+        $versatz = $papier === null ? 0.0 : $oben - 712;
         $pdf = new MinimalPdf();
         $pdf->addPage();
+        if ($papier !== null) {
+            $pdf->bild($papier, 0, 0, 595, 842);
+        }
         $links = 56.0;
         $rechts = 539.0;
 
         // Kopfband in der Primärfarbe
-        $pdf->farbFlaeche(0, 806, 595, 36, $farben['primaer']);
-        $pdf->farbFlaeche(0, 803, 595, 3, $farben['akzent']);
-        // Abrechnung der Plattform (auch Gutschriften dazu): tritt als „KI Business Suite“ mit deren Logo auf. Der
-        // rechtliche Name der Betreiber-Organisation bleibt in der Fußzeile (Pflichtangabe auf Rechnungen).
-        $stmt = $this->pdo->prepare('SELECT 1 FROM kbs_plattform_abrechnungen WHERE rechnung_id IN (?, ?) LIMIT 1');
-        $stmt->execute([$id, (int)($r['bezug_id'] ?? 0)]);
-        $plattform = $stmt->fetchColumn() !== false;
+        if ($v['kopfband'] && $papier === null) {
+            $pdf->farbFlaeche(0, 806, 595, 36, $farben['primaer']);
+            $pdf->farbFlaeche(0, 803, 595, 3, $farben['akzent']);
+        }
+        // Abrechnung der Plattform: tritt als „KI Business Suite“ mit deren Logo auf. Der rechtliche Name der
+        // Betreiber-Organisation bleibt in der Fußzeile (Pflichtangabe auf Rechnungen).
         $kopfName = $plattform ? 'KI Business Suite' : $org['name'];
         $logo = $plattform ? __DIR__ . '/../assets/img/mail-logo.jpg' : Logo::pfad($org['logo_datei']);
         $logoGezeigt = false;
-        if ($logo !== null) {
+        if ($logo !== null && $v['logo'] !== 'aus' && $papier === null) {
             $info = @getimagesize($logo);
             if ($info !== false && in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG], true) && $info[0] * $info[1] <= 800000) {
                 try {
                     $h = $plattform ? 56.0 : 46.0;  // KBS-Logo trägt Schrift und braucht mehr Höhe
                     $b = min(150.0, $h * $info[0] / $info[1]);
                     $h = $b * $info[1] / $info[0];
-                    $pdf->bild($logo, $rechts - $b, $plattform ? 736 : 742, $b, $h);
+                    $pdf->bild($logo, $v['logo'] === 'links' ? $links : $rechts - $b, $plattform ? 736 : 742, $b, $h);
                     $logoGezeigt = true;
                 } catch (Throwable) {
                     $logoGezeigt = false;
                 }
             }
         }
-        $pdf->textFarbe(Themen::textFarbe($farben['primaer']));
-        $pdf->text($kopfName, $links, 819, 12, true);
-        $pdf->textFarbe('#1f2430');
+        if ($v['kopfband'] && $papier === null) {
+            $pdf->textFarbe(Themen::textFarbe($farben['primaer']));
+            // Steht das Logo links, rückt der Name nach rechts
+            if ($logoGezeigt && $v['logo'] === 'links') {
+                $pdf->textRechts($kopfName, $rechts, 819, $g(12), true);
+            } else {
+                $pdf->text($kopfName, $links, 819, $g(12), true);
+            }
+            $pdf->textFarbe('#1f2430');
+        }
 
         // Absenderzeile und Empfänger
-        $pdf->textFarbe('#6b7280');
-        $pdf->text(implode(' · ', array_filter([$kopfName, $org['strasse'], trim($org['plz'] . ' ' . $org['ort'])])), $links, 712, 7);
-        $pdf->linie($links, 708, $links + 240, 708);
+        if ($v['absenderzeile']) {
+            $pdf->textFarbe('#6b7280');
+            $pdf->text(implode(' · ', array_filter([$kopfName, $org['strasse'], trim($org['plz'] . ' ' . $org['ort'])])), $links, 712 + $versatz, $g(7));
+            $pdf->linie($links, 708 + $versatz, $links + 240, 708 + $versatz);
+        }
         $pdf->textFarbe('#1f2430');
-        $y = 694.0;
+        $y = 694.0 + $versatz;
         foreach (explode("\n", $r['empfaenger']) as $zeile) {
-            $pdf->text($zeile, $links, $y, 10.5);
-            $y -= 14;
+            $pdf->text($zeile, $links, $y, $g(10.5));
+            $y -= $g(14);
         }
 
         // Rechnungsdaten rechts (Gutschrift: eigene Überschriften, Bezug statt Fälligkeit, Beträge positiv)
-        $gutschrift = $r['art'] === 'gutschrift';
-        $vz = $gutschrift ? -1 : 1;
         $bezug = $this->bezug($r);
         $daten = $gutschrift ? [
             'Gutschriftsnummer' => $r['nummer'] ?? 'ENTWURF',
@@ -933,90 +1014,165 @@ final class Rechnungen
         } elseif ($org['steuernummer'] !== '') {
             $daten['Steuernummer'] = $org['steuernummer'];
         }
-        $y = 700.0;
-        foreach ($daten as $k => $v) {
+        $y = 700.0 + $versatz;
+        foreach ($daten as $k => $wert) {
             $pdf->textFarbe('#6b7280');
-            $pdf->text($k, 360, $y, 8.5);
+            $pdf->text($k, 360, $y, $g(8.5));
             $pdf->textFarbe('#1f2430');
-            $pdf->textRechts((string)$v, $rechts, $y, 9, in_array($k, ['Rechnungsnummer', 'Gutschriftsnummer'], true));
-            $y -= 13;
+            $pdf->textRechts((string)$wert, $rechts, $y, $g(9), in_array($k, ['Rechnungsnummer', 'Gutschriftsnummer'], true));
+            $y -= $g(13);
         }
 
-        // Betreff und Einleitung
-        $y = 590.0;
+        // Tiefste Grundlinien: Positionen wie bisher; Einleitung, Summenblock und Schluss erst kurz vor der Fußzeilenlinie (y = 92),
+        // damit eine Rechnung ohne Vorlage unverändert bleibt
+        $grenzePositionen = 140.0;
+        $grenzeText = 96.0;
+        $seitenAnfang = 780.0;
+        if ($papier !== null) {
+            // Über der Fußzeile (Linie bei unten + 48) bzw. ohne sie über der Zeile der Seitenzahl
+            $grenzePositionen = $grenzeText = $unten + ($mitFuss ? 96 : 14);
+            $seitenAnfang = $oben - 16;
+        }
+        $neueSeite = function () use ($pdf, &$y, $papierFolge, $seitenAnfang): void {
+            $pdf->addPage();
+            if ($papierFolge !== null) {
+                $pdf->bild($papierFolge, 0, 0, 595, 842);
+            }
+            $y = $seitenAnfang;
+        };
+
+        // Betreff und Einleitung; der Betreff der Vorlage ersetzt nur die Formularvorgabe „Rechnung“
+        $y = 590.0 + $versatz;
+        $betreff = $r['betreff'] === 'Rechnung' ? ($vorlagenText('betreff') ?: $r['betreff']) : $r['betreff'];
+        $betreff = (string)preg_replace('/\s*\R\s*/u', ' ', $betreff);
+        $titel = $r['status'] === 'entwurf' ? 'ENTWURF – ' . $betreff : $betreff;
+        // Umbrechen erst, wenn die Zeile über den rechten Blattrand (595) liefe
+        $titelBreite = $pdf->breiteFett($titel, $g(15));
+        $titelZeilen = $links + $titelBreite > 595
+            ? $pdf->umbrechen($titel, ($rechts - $links) * $pdf->breite($titel, $g(15)) / $titelBreite, $g(15)) : [$titel];
         $pdf->textFarbe($farben['primaer']);
-        $pdf->text($r['status'] === 'entwurf' ? 'ENTWURF – ' . $r['betreff'] : $r['betreff'], $links, $y, 15, true);
+        foreach ($titelZeilen as $i => $zeile) {
+            $y -= $i > 0 ? $g(18) : 0;
+            $pdf->text($zeile, $links, $y, $g(15), true);
+        }
         $pdf->textFarbe('#1f2430');
-        $y -= 22;
-        $einleitung = $r['einleitung'] ?: ($gutschrift ? 'wir schreiben Ihnen folgenden Betrag gut:' : 'vielen Dank für Ihren Auftrag. Wir berechnen Ihnen folgende Leistungen:');
-        foreach ($pdf->umbrechen($einleitung, $rechts - $links, 10) as $zeile) {
-            $pdf->text($zeile, $links, $y, 10);
-            $y -= 14;
+        $y -= $g(22);
+        $einleitung = $r['einleitung'] ?: ($vorlagenText('einleitung')
+            ?: ($gutschrift ? 'wir schreiben Ihnen folgenden Betrag gut:' : 'vielen Dank für Ihren Auftrag. Wir berechnen Ihnen folgende Leistungen:'));
+        foreach ($pdf->umbrechen($einleitung, $rechts - $links, $g(10)) as $zeile) {
+            if ($y < $grenzeText) {
+                $neueSeite();
+            }
+            $pdf->text($zeile, $links, $y, $g(10));
+            $y -= $g(14);
         }
 
         // Positionstabelle
-        $y -= 10;
-        $spalten = ['Pos.' => $links, 'Bezeichnung' => $links + 30, 'Menge' => 365, 'Einzelpreis' => 455, 'Betrag' => $rechts];
-        $pdf->farbFlaeche($links - 4, $y - 5, $rechts - $links + 8, 18, Themen::mischen($farben['primaer'], '#ffffff', 0.9));
-        $pdf->text('Pos.', $links, $y, 8.5, true);
-        $pdf->text('Bezeichnung', $links + 30, $y, 8.5, true);
-        $pdf->textRechts('Menge', 400, $y, 8.5, true);
-        $pdf->textRechts('Einzelpreis', 470, $y, 8.5, true);
-        $pdf->textRechts('Betrag', $rechts, $y, 8.5, true);
-        $y -= 20;
-        $ku = (int)$org['kleinunternehmer'] === 1;
+        $y -= $g(10);
+        $textX = $v['spalte_pos'] ? $links + 30 : $links;
+        $textBreite = $links + 250 - $textX;
         $mehrereSaetze = count(array_unique(array_column($r['positionen'], 'ust_satz'))) > 1;
+        $positionen = [];
         foreach ($r['positionen'] as $p) {
-            $zeilen = $pdf->umbrechen($p['text'] . ($mehrereSaetze ? ' (' . (int)$p['ust_satz'] . ' %)' : ''), 220, 9.5);
-            if ($y - 14 * count($zeilen) < 140) {
-                $pdf->addPage();
-                $y = 780.0;
+            $positionen[] = [$p, $pdf->umbrechen($p['text'] . ($mehrereSaetze ? ' (' . (int)$p['ust_satz'] . ' %)' : ''), $textBreite, $g(9.5))];
+        }
+        // Tabellenkopf nicht in die Fußzeile setzen
+        if ($y < $grenzeText) {
+            $neueSeite();
+        }
+        $pdf->farbFlaeche($links - 4, $y - $g(5), $rechts - $links + 8, $g(18), Themen::mischen($farben['primaer'], '#ffffff', 0.9));
+        if ($v['spalte_pos']) {
+            $pdf->text('Pos.', $links, $y, $g(8.5), true);
+        }
+        $pdf->text('Bezeichnung', $textX, $y, $g(8.5), true);
+        $pdf->textRechts('Menge', 400, $y, $g(8.5), true);
+        $pdf->textRechts('Einzelpreis', 470, $y, $g(8.5), true);
+        $pdf->textRechts('Betrag', $rechts, $y, $g(8.5), true);
+        $y -= $g(20);
+        $ku = (int)$org['kleinunternehmer'] === 1;
+        foreach ($positionen as [$p, $zeilen]) {
+            if ($y - $g(14) * count($zeilen) < $grenzePositionen) {
+                $neueSeite();
             }
-            $pdf->text((string)$p['pos'], $links, $y, 9.5);
+            if ($v['spalte_pos']) {
+                $pdf->text((string)$p['pos'], $links, $y, $g(9.5));
+            }
             foreach ($zeilen as $i => $z) {
-                $pdf->text($z, $links + 30, $y - 13 * $i, 9.5);
+                $pdf->text($z, $textX, $y - $g(13) * $i, $g(9.5));
             }
             $menge = rtrim(rtrim(number_format((float)$p['menge'], 2, ',', '.'), '0'), ',');
-            $pdf->textRechts($menge . ' ' . $p['einheit'], 400, $y, 9.5);
-            $pdf->textRechts(Geld::format($vz * Geld::ausDb($p['einzelpreis'])) . ' €', 470, $y, 9.5);
-            $pdf->textRechts(Geld::format($vz * (int)round((float)$p['menge'] * Geld::ausDb($p['einzelpreis']))) . ' €', $rechts, $y, 9.5);
-            $y -= 13 * count($zeilen) + 6;
+            $pdf->textRechts($v['spalte_einheit'] ? $menge . ' ' . $p['einheit'] : $menge, 400, $y, $g(9.5));
+            $pdf->textRechts(Geld::format($vz * Geld::ausDb($p['einzelpreis'])) . ' €', 470, $y, $g(9.5));
+            $pdf->textRechts(Geld::format($vz * (int)round((float)$p['menge'] * Geld::ausDb($p['einzelpreis']))) . ' €', $rechts, $y, $g(9.5));
+            $y -= $g(13) * count($zeilen) + $g(6);
         }
-        $pdf->linie(330, $y + 2, $rechts, $y + 2);
-        $y -= 12;
-        $summen = $gutschrift ? self::betraege($this->summenJeSatz($r)) : $this->summenJeSatz($r);
-        $zeile = function (string $titel, int $cent, bool $fett = false) use ($pdf, &$y, $rechts) {
-            $pdf->text($titel, 340, $y, 9.5, $fett);
-            $pdf->textRechts(Geld::format($cent) . ' €', $rechts, $y, 9.5, $fett);
-            $y -= 15;
-        };
-        $zeile('Summe netto', $summen['netto']);
+
+        // Summenblock: bleibt zusammen auf einer Seite
+        $summenZeilen = [['Summe netto', $summen['netto'], false]];
         if (!$ku) {
             foreach ($summen['je_satz'] as $satz => $s) {
                 if ($satz > 0) {
-                    $zeile('zzgl. ' . $satz . ' % USt auf ' . Geld::format($s['netto']) . ' €', $s['ust']);
+                    $summenZeilen[] = ['zzgl. ' . $satz . ' % USt auf ' . Geld::format($s['netto']) . ' €', $s['ust'], false];
                 }
             }
         }
-        $pdf->farbFlaeche(334, $y - 5, $rechts - 330, 16, Themen::mischen($farben['akzent'], '#ffffff', 0.85));
-        $zeile($gutschrift ? 'Gutschriftsbetrag' : 'Rechnungsbetrag', $summen['brutto'], true);
+        $summenZeilen[] = [$gutschrift ? 'Gutschriftsbetrag' : 'Rechnungsbetrag', $summen['brutto'], true];
+        if ($y - $g(12) - $g(15) * (count($summenZeilen) - 1) < $grenzeText) {
+            $neueSeite();
+        }
+        // Beschriftungen rücken nach links, wenn sie sonst in den Betrag liefen
+        $summenX = 340.0;
+        foreach ($summenZeilen as [$titel, $cent, $fett]) {
+            $messen = fn(string $text): float => $fett ? $pdf->breiteFett($text, $g(9.5)) : $pdf->breite($text, $g(9.5));
+            $beschriftung = $messen($titel);
+            $betragBreite = $messen(Geld::format($cent) . ' €');
+            if (340 + $beschriftung > $rechts - $betragBreite) {
+                $summenX = min($summenX, floor($rechts - $betragBreite - $beschriftung - 6));
+            }
+        }
+        $pdf->linie($summenX - 10, $y + 2, $rechts, $y + 2);
+        $y -= $g(12);
+        foreach ($summenZeilen as [$titel, $cent, $fett]) {
+            if ($fett) {
+                $pdf->farbFlaeche($summenX - 6, $y - $g(5), $rechts - $summenX + 10, $g(16), Themen::mischen($farben['akzent'], '#ffffff', 0.85));
+            }
+            $pdf->text($titel, $summenX, $y, $g(9.5), $fett);
+            $pdf->textRechts(Geld::format($cent) . ' €', $rechts, $y, $g(9.5), $fett);
+            $y -= $g(15);
+        }
 
-        // Schlusstext
-        $y -= 14;
-        $schluss = $r['schluss'] ?: ($gutschrift ? $this->gutschriftSchluss($r)
+        // Schlusstext; die Hinweise zur Umsatzsteuer stehen auch hinter dem Text der Vorlage
+        $y -= $g(14);
+        $schluss = $r['schluss'] ?: ($vorlagenText('schluss') ?: ($gutschrift ? $this->gutschriftSchluss($r)
             : 'Bitte überweisen Sie den Rechnungsbetrag bis zum ' . datumDe($r['faellig_am']) . ' unter Angabe der Rechnungsnummer'
-            . ($org['iban'] !== '' ? ' auf das unten genannte Konto.' : '.'));
+            . ($org['iban'] !== '' ? ' auf das ' . ($mitFuss ? 'unten ' : '') . 'genannte Konto.' : '.')));
         if ($ku) {
             $schluss .= "\nGemäß § 19 UStG wird keine Umsatzsteuer berechnet.";
         } elseif (isset($summen['je_satz'][0])) {
             $schluss .= "\nPositionen mit 0 % sind nicht steuerbar bzw. steuerfrei.";
         }
-        foreach ($pdf->umbrechen($schluss, $rechts - $links, 10) as $z) {
-            $pdf->text($z, $links, $y, 10);
-            $y -= 14;
+        foreach ($pdf->umbrechen($schluss, $rechts - $links, $g(10)) as $z) {
+            if ($y < $grenzeText) {
+                $neueSeite();
+            }
+            $pdf->text($z, $links, $y, $g(10));
+            $y -= $g(14);
         }
 
-        // Fußzeile auf jeder Seite
+        // Nur im Muster der Vorschau
+        if ($hinweis !== '') {
+            $y -= $g(14);
+            $pdf->textFarbe('#b42318');
+            foreach ($pdf->umbrechen($hinweis, $rechts - $links, $g(9)) as $z) {
+                if ($y < $grenzeText) {
+                    $neueSeite();
+                }
+                $pdf->text($z, $links, $y, $g(9));
+                $y -= $g(13);
+            }
+        }
+
+        // Fußzeile auf jeder Seite (mit Briefpapier über dem freien Rand, abschaltbar)
         $fuss = [
             [$org['name'], $org['strasse'], trim($org['plz'] . ' ' . $org['ort']), $org['geschaeftsfuehrung'] !== '' ? 'Vertreten durch ' . $org['geschaeftsfuehrung'] : ''],
             [trim($org['telefon']) !== '' ? 'Telefon: ' . trim($org['telefon']) : '', trim($org['email']) !== '' ? 'E-Mail: ' . trim($org['email']) : '',
@@ -1027,16 +1183,28 @@ final class Rechnungen
         for ($s = 0; $s < $pdf->seitenAnzahl(); $s++) {
             $pdf->waehleSeite($s);
             $pdf->textFarbe('#6b7280');
-            $pdf->linie($links, 92, $rechts, 92);
-            foreach ($fuss as $sp => $zeilen) {
-                $yy = 80.0;
+            if ($mitFuss) {
+                $linie = $papier === null ? 92.0 : $unten + 48;
+                $pdf->linie($links, $linie, $rechts, $linie);
+            }
+            foreach ($mitFuss ? $fuss : [] as $sp => $zeilen) {
+                $yy = $papier === null ? 80.0 : $unten + 36;
                 foreach (array_filter($zeilen, fn($z) => trim((string)$z) !== '') as $z) {
-                    $pdf->text((string)$z, $links + $sp * 165, $yy, 7.5);
-                    $yy -= 10;
+                    $pdf->text((string)$z, $links + $sp * 165, $yy, $g(7.5));
+                    $yy -= $g(10);
                 }
             }
             if ($pdf->seitenAnzahl() > 1) {
-                $pdf->textRechts('Seite ' . ($s + 1) . ' von ' . $pdf->seitenAnzahl(), $rechts, 40, 7.5);
+                $seite = 'Seite ' . ($s + 1) . ' von ' . $pdf->seitenAnzahl();
+                if ($papier === null) {
+                    $pdf->textRechts($seite, $rechts, 40, $g(7.5));
+                } elseif ($mitFuss) {
+                    // Unter der Fußzeile läge sie im freien Rand, deshalb über der Linie
+                    $pdf->textRechts($seite, $rechts, $unten + 52, $g(7.5));
+                } else {
+                    // Eigene Zeile unter dem Text (Umbruchgrenze unten + 14)
+                    $pdf->textRechts($seite, $rechts, $unten, $g(7.5));
+                }
             }
         }
         return $pdf->alsString();

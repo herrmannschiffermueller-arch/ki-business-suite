@@ -22,6 +22,7 @@ $quelle = $vorgaenger['quelle'] ?? match ($bezugTyp) {
     'euer_buchung', 'dp_buchung' => 'fibu',
     'rechnung' => 'rechnungen',
     'chance' => 'crm',
+    'brief' => 'briefe',
     'mitarbeiter' => 'personal',
     default => 'manuell',
 };

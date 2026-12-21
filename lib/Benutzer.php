@@ -327,6 +327,7 @@ final class Benutzer
             throw new EingabeFehler('Die Organisation braucht mindestens einen aktiven Administrator.');
         }
         Profilbild::entfernen($this->pdo, $this->orgId, $id);
+        Unterschrift::entfernen($this->pdo, $this->orgId, $id);
         AgentUpload::benutzerLoeschen($this->pdo, $this->orgId, $id);
         AgentMedien::benutzerLoeschen($this->pdo, $this->orgId, $id);
         Notizen::benutzerLoeschen($this->pdo, $this->orgId, $id);

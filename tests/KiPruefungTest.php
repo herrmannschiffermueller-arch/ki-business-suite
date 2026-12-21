@@ -20,54 +20,52 @@ $anbieterDa = fn() => array_column(KiModelle::auswahl($org, $pdo), 'anbieter');
 $pruefen = fn(int $spaeter = 0, ?string $nur = null) => KiPruefung::pruefen($pdo, $org, $transport, $nur, time() + $spaeter);
 
 pruefe(KiModelle::auswahl($org, $pdo) === [], 'Ohne Schlüssel gibt es nichts zur Auswahl');
-KiModelle::zugangSpeichern($pdo, $org, 'mistral', 'mistral-pruefung-123', ['mistral-large-latest']);
+KiModelle::zugangSpeichern($pdo, $org, 'bedrock', 'bedrock-pruefung-123', ['anthropic.claude-opus-5-5'], 'eu-west-1');
 KiModelle::zugangSpeichern($pdo, $org, 'anthropic', 'anthropic-pruefung-123', ['claude-sonnet-5-5']);
-KiModelle::zugangSpeichern($pdo, $org, 'venice', 'venice-pruefung-123', ['kimi-k3-1-pro']);
-pruefe($anbieterDa() === ['mistral', 'anthropic', 'venice'], 'Nur eingerichtete Anbieter stehen zur Auswahl, keine gesperrten Vorschläge');
+pruefe($anbieterDa() === ['bedrock', 'anthropic'], 'Nur eingerichtete Anbieter stehen zur Auswahl, keine gesperrten Vorschläge');
 pruefe(array_column(KiModelle::auswahl($org, $pdo)[1]['modelle'], 'id') === ['anthropic:claude-sonnet-5-5'], 'Nur die freigegebenen Modelle');
 
 // ---------- Anfragen ----------
-$status = ['mistral' => 401];
+$status = ['bedrock-mantle' => 401];
 $pruefen();
 $nach = [];
 foreach ($gesehen as $a) {
     $nach[$a[1]] = $a;
 }
-pruefe(($nach['https://api.eu.mistral.ai/v1/models'] ?? null) === ['GET', 'https://api.eu.mistral.ai/v1/models', ['authorization: Bearer mistral-pruefung-123'], null], 'Mistral: Modellliste mit dem Schlüssel');
 pruefe(($nach['https://api.anthropic.com/v1/models'] ?? null) === ['GET', 'https://api.anthropic.com/v1/models', ['x-api-key: anthropic-pruefung-123', 'anthropic-version: 2023-06-01'], null], 'Anthropic: Modellliste mit x-api-key');
-pruefe(($nach['https://api.venice.ai/api/v1/chat/completions'] ?? null) === ['POST', 'https://api.venice.ai/api/v1/chat/completions', ['authorization: Bearer venice-pruefung-123', 'content-type: application/json'], '{}'], 'Venice: leere Anfrage ohne Kosten (die Modellliste ist dort öffentlich)');
-pruefe(count($gesehen) === 3, 'Je Anbieter eine Anfrage');
+pruefe(($nach['https://bedrock-mantle.eu-west-1.api.aws/v1/chat/completions'] ?? null) === ['POST', 'https://bedrock-mantle.eu-west-1.api.aws/v1/chat/completions', ['authorization: Bearer bedrock-pruefung-123', 'content-type: application/json'], '{}'], 'Bedrock: leere Anfrage ohne Kosten (nach dem Zugriff scheitert sie erst am Inhalt)');
+pruefe(count($gesehen) === 2, 'Je Anbieter eine Anfrage');
 
 // ---------- Abgelehnt ----------
-pruefe($anbieterDa() === ['anthropic', 'venice'], 'Abgelehnter Schlüssel: Anbieter verschwindet aus der Auswahl');
-pruefe(!KiModelle::erlaubt($org, 'mistral:mistral-large-latest', $pdo) && KiModelle::zugaenge($org, $pdo)['mistral']['abgelehnt'] === true, 'Das Modell ist auch nicht mehr wählbar');
+pruefe($anbieterDa() === ['anthropic'], 'Abgelehnter Schlüssel: Anbieter verschwindet aus der Auswahl');
+pruefe(!KiModelle::erlaubt($org, 'bedrock:anthropic.claude-opus-5-5', $pdo) && KiModelle::zugaenge($org, $pdo)['bedrock']['abgelehnt'] === true, 'Das Modell ist auch nicht mehr wählbar');
 pruefe(KiModelle::standard((new Organisationen($pdo))->nachId($org), $pdo) === 'anthropic:claude-sonnet-5-5', 'Statt des Standardmodells gilt ein gültiges');
 $gesehen = [];
 $pruefen(60);
 pruefe($gesehen === [], 'Kurz danach wird nicht erneut gefragt');
 $status = [];
 $pruefen(6 * 60);
-pruefe(count($gesehen) === 1 && str_contains($gesehen[0][1], 'mistral') && $anbieterDa() === ['mistral', 'anthropic', 'venice'], 'Abgelehnte werden nach 5 Minuten erneut geprüft, gültige nicht');
-pruefe(KiModelle::standard((new Organisationen($pdo))->nachId($org), $pdo) === 'mistral:mistral-large-latest', 'Das gewählte Standardmodell bleibt erhalten');
+pruefe(count($gesehen) === 1 && str_contains($gesehen[0][1], 'bedrock-mantle') && $anbieterDa() === ['bedrock', 'anthropic'], 'Abgelehnte werden nach 5 Minuten erneut geprüft, gültige nicht');
+pruefe(KiModelle::standard((new Organisationen($pdo))->nachId($org), $pdo) === 'bedrock:anthropic.claude-opus-5-5', 'Das gewählte Standardmodell bleibt erhalten');
 $gesehen = [];
 $pruefen(13 * 3600);
-pruefe(count($gesehen) === 3, 'Gültige Schlüssel werden nach 12 Stunden erneut geprüft');
+pruefe(count($gesehen) === 2, 'Gültige Schlüssel werden nach 12 Stunden erneut geprüft');
 
 // ---------- Aussetzer ----------
-$status = ['anthropic' => 403];
+$status = ['api.anthropic.com' => 403];
 $pruefen(0, 'anthropic');
-pruefe($anbieterDa() === ['mistral', 'venice'], '403 gilt als abgelehnt; gezielte Prüfung wirkt sofort');
-$status = ['anthropic' => 0, 'mistral' => 500, 'venice' => 400];
+pruefe($anbieterDa() === ['bedrock'], '403 gilt als abgelehnt; gezielte Prüfung wirkt sofort');
+$status = ['api.anthropic.com' => 0, 'bedrock-mantle' => 400];
 $pruefen(26 * 3600);
-pruefe($anbieterDa() === ['mistral', 'venice'], 'Netzfehler und Serverfehler ändern nichts am letzten Ergebnis');
+pruefe($anbieterDa() === ['bedrock'], 'Netzfehler und Serverfehler ändern nichts am letzten Ergebnis');
 $gesehen = [];
 $pruefen(26 * 3600 + 6 * 60);
-pruefe(count($gesehen) === 2 && !str_contains(json_encode($gesehen), 'venice'), 'Unklare Ergebnisse werden nach 5 Minuten wiederholt');
+pruefe(count($gesehen) === 1 && !str_contains(json_encode($gesehen), 'bedrock'), 'Unklare Ergebnisse werden nach 5 Minuten wiederholt');
 
 // ---------- Neuer Schlüssel ----------
 $status = [];
 KiModelle::zugangSpeichern($pdo, $org, 'anthropic', 'anthropic-neu-1234567', ['claude-sonnet-5-5']);
-pruefe($anbieterDa() === ['mistral', 'anthropic', 'venice'], 'Ein neu gespeicherter Schlüssel gilt wieder');
+pruefe($anbieterDa() === ['bedrock', 'anthropic'], 'Ein neu gespeicherter Schlüssel gilt wieder');
 $gesehen = [];
 $pruefen(0);
 pruefe(count($gesehen) === 1 && str_contains($gesehen[0][1], 'anthropic'), 'und wird beim nächsten Mal geprüft');
@@ -75,12 +73,9 @@ pruefe(count($gesehen) === 1 && str_contains($gesehen[0][1], 'anthropic'), 'und 
 // ---------- Weitere Anbieter ----------
 $status = [];
 KiModelle::zugangSpeichern($pdo, $org, 'bedrock', 'ABSKpruefung-123456', ['anthropic.claude-opus-5-5'], 'eu-north-1');
-KiModelle::zugangSpeichern($pdo, $org, 'openrouter', 'openrouter-pruefung-1', [], '');
 $gesehen = [];
 $pruefen(0, 'bedrock');
-$pruefen(0, 'openrouter');
-pruefe($gesehen[0][0] === 'POST' && $gesehen[0][1] === 'https://bedrock-mantle.eu-north-1.api.aws/anthropic/v1/messages' && $gesehen[0][3] === '{}', 'Bedrock: leere Anfrage in der gewählten Region');
-pruefe($gesehen[1][1] === 'https://openrouter.ai/api/v1/key', 'OpenRouter: Schlüsselabfrage (die Modellliste ist öffentlich)');
+pruefe($gesehen[0][0] === 'POST' && $gesehen[0][1] === 'https://bedrock-mantle.eu-north-1.api.aws/v1/chat/completions' && $gesehen[0][3] === '{}', 'Bedrock: leere Anfrage an bedrock-mantle in der gewählten Region');
 
 // ---------- Nachrüsten ----------
 $pdo->exec('ALTER TABLE kbs_agent_zugaenge DROP COLUMN abgelehnt, DROP COLUMN pruefen_ab');

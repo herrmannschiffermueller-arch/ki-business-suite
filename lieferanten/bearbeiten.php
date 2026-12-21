@@ -4,7 +4,7 @@ require __DIR__ . '/../includes/bootstrap.php';
 $ich = anmeldungPflicht();
 $lieferanten = new Lieferanten(db(), $ich['org_id']);
 
-$w = array_fill_keys(['firmenname', 'email', 'telefon', 'fax', 'strasse', 'plz', 'ort', 'land', 'website', 'ust_id', 'notiz'], '') + [];
+$w = array_fill_keys(['firmenname', 'email', 'telefon', 'fax', 'strasse', 'plz', 'ort', 'land', 'website', 'ust_id', 'notiz', 'anrede', 'kontaktperson'], '') + [];
 $w['land'] = 'Deutschland';
 // Mit ?id= wird ein vorhandener Lieferant geändert
 $id = (int)($_GET['id'] ?? 0);
@@ -95,6 +95,8 @@ $feld = fn(string $name, string $label, string $typ = 'text', string $extra = ''
   <div class="karte-inhalt grid gap-4 sm:grid-cols-6">
     <div class="sm:col-span-4"><?= $feld('firmenname', 'Firmenname *', 'text', 'required autofocus data-sprache="text"') ?></div>
     <div class="sm:col-span-2"><label class="label" for="f-liefnr">Lieferantennummer</label><input class="input" id="f-liefnr" type="text"<?= $alt === null ? ' placeholder="wird automatisch vergeben" disabled' : ' name="lieferantennummer" maxlength="20" required value="' . e((string)$w['lieferantennummer']) . '"' ?>></div>
+    <div class="sm:col-span-2"><label class="label" for="f-anrede">Anrede</label><select class="select" id="f-anrede" name="anrede"><?= optionen(array_combine(Kontakte::ANREDEN, ['–', 'Frau', 'Herr', 'Divers']), (string)$w['anrede']) ?></select></div>
+    <div class="sm:col-span-4"><label class="label" for="f-kontaktperson">Kontakt</label><input class="input" id="f-kontaktperson" name="kontaktperson" maxlength="100" data-sprache="text" value="<?= e((string)$w['kontaktperson']) ?>" aria-describedby="kontakt-hilfe"><p class="hilfe mt-1" id="kontakt-hilfe">Mit Anrede genügt der Nachname („Müller“), ohne Anrede bitte den vollen Namen eintragen. Leer: „Sehr geehrte Damen und Herren“.</p></div>
     <div class="sm:col-span-2"><?= $feld('email', 'E-Mail', 'email') ?></div>
     <div class="sm:col-span-2"><?= $feld('telefon', 'Telefon', 'tel') ?></div>
     <div class="sm:col-span-2"><?= $feld('fax', 'Faxnummer', 'tel') ?></div>

@@ -229,10 +229,37 @@ final class Personal
         return (int)($m['gehalt'] !== '' ? $m['gehalt'] : 0);
     }
 
+    /** Prüft die Angaben für einen neuen Mitarbeiter wie beim Speichern, schreibt aber nichts (Vorschau beim Import). */
+    public function mitarbeiterPruefen(array $d): void
+    {
+        $this->zeileAus(null, null, $d);
+    }
+
+    /** Ob die Personalnummer in der Organisation schon vergeben ist. */
+    public function personalnummerVergeben(string $nummer): bool
+    {
+        return $this->nummerVergeben($nummer, 0);
+    }
+
     /** Legt einen Mitarbeiter an oder ändert ihn. */
     public function mitarbeiterSpeichern(?int $id, array $d): int
     {
         $alt = $id !== null ? ($this->mitarbeiter($id) ?? throw new EingabeFehler('Mitarbeiter nicht gefunden.')) : null;
+        $zeile = $this->zeileAus($alt, $id, $d);
+        if ($alt === null) {
+            $spalten = array_keys($zeile);
+            $this->pdo->prepare('INSERT INTO kbs_mitarbeiter (org_id, ' . implode(', ', $spalten) . ') VALUES (?, ' . implode(', ', array_fill(0, count($spalten), '?')) . ')')
+                ->execute([$this->orgId, ...array_values($zeile)]);
+            return (int)$this->pdo->lastInsertId();
+        }
+        $setze = implode(', ', array_map(fn($s) => "$s = ?", array_keys($zeile)));
+        $this->pdo->prepare("UPDATE kbs_mitarbeiter SET $setze WHERE id = ? AND org_id = ?")->execute([...array_values($zeile), $id, $this->orgId]);
+        return (int)$id;
+    }
+
+    /** Prüft die Angaben und liefert die Zeile für die Datenbank (Textfelder verschlüsselt). Wirft EingabeFehler. */
+    private function zeileAus(?array $alt, ?int $id, array $d): array
+    {
         $text = function (string $feld, string $name, int $max, bool $pflicht = false) use ($d): string {
             $w = trim((string)($d[$feld] ?? ''));
             if ($pflicht && $w === '') {
@@ -319,15 +346,7 @@ final class Personal
             'arbeitstage' => implode(',', $tage), 'urlaubstage' => $urlaub, 'eintritt' => $eintritt, 'probezeit_bis' => $probe,
             'vertrag_bis' => $vertragBis, 'austritt' => $austritt, 'benutzer_id' => $benutzerId > 0 ? $benutzerId : null,
         ];
-        if ($alt === null) {
-            $spalten = array_keys($zeile);
-            $this->pdo->prepare('INSERT INTO kbs_mitarbeiter (org_id, ' . implode(', ', $spalten) . ') VALUES (?, ' . implode(', ', array_fill(0, count($spalten), '?')) . ')')
-                ->execute([$this->orgId, ...array_values($zeile)]);
-            return (int)$this->pdo->lastInsertId();
-        }
-        $setze = implode(', ', array_map(fn($s) => "$s = ?", array_keys($zeile)));
-        $this->pdo->prepare("UPDATE kbs_mitarbeiter SET $setze WHERE id = ? AND org_id = ?")->execute([...array_values($zeile), $id, $this->orgId]);
-        return (int)$id;
+        return $zeile;
     }
 
     private function naechsteNummer(): string
@@ -1002,7 +1021,7 @@ final class Personal
         $fehler = 0;
         $heute ??= date('Y-m-d');
         foreach ($pdo->query("SELECT * FROM kbs_organisationen WHERE freigabe_status = 'freigegeben' ORDER BY id")->fetchAll() as $org) {
-            if (!Apps::an($org, 'personal')) {
+            if (!Apps::an($org, 'personal') || Datensicherung::pausiert((int)$org['id'])) {
                 continue;
             }
             $p = new self($pdo, (int)$org['id']);

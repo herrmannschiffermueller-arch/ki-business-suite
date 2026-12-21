@@ -37,6 +37,7 @@ function seitenleisteSymbol(string $app): string
         'start' => 'M4 11 12 4l8 7v9h-5v-6H9v6H4z',
         'kommunikation' => 'M3 4h13v9H9l-4 3v-3H3zM19 9h2v8h-2v3l-4-3h-5v-1',
         'email' => 'M3 6h18v12H3zM3 7l9 7 9-7',
+        'brief' => 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7',
         'konnektoren' => 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4',
         'webagent' => 'M12 3v3M6 6h12v11H6zM9.5 11h.01M14.5 11h.01M9 21h6',
         'fibu' => 'M5 4h14v16H5zM9 4v16M12 9h4M12 13h4',
@@ -149,7 +150,7 @@ function seitenleisteHtml(array $menue, string $app, array $zaehler = [], ?array
     $einzeln = [];
     $kategorien = [];
     $kommunikation = [];
-    $symbole = ['kommunikation/index.php' => 'email', 'kommunikation/konnektoren.php' => 'konnektoren'];
+    $symbole = ['kommunikation/index.php' => 'email', 'kommunikation/konnektoren.php' => 'konnektoren', 'kommunikation/briefe.php' => 'brief'];
     foreach ($menue as [$schluessel, $text, $pfad, $eintraege]) {
         if ($pfad !== null) {
             $einzeln[$schluessel] = [$text, $pfad, $schluessel, $schluessel === $app];

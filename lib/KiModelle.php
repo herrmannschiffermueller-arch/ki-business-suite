@@ -5,17 +5,11 @@ declare(strict_types=1);
  * KI-Zugänge und Modellauswahl des KI-Assistenten (Vorbild: mywebagent in hsc-fbd-apps, lib/Modelle.php und ClaudeWeiche).
  * Eine Organisation kann mehrere zugelassene Anbieter (KiAnbieter) gleichzeitig einrichten – je Anbieter Schlüssel,
  * Region bzw. Adresse und die freigegebenen Modelle (Tabelle kbs_agent_zugaenge). Modell-IDs tragen den Anbieter als
- * Präfix: „bedrock:anthropic.claude-opus-5-5“, „mistral:mistral-large-latest“. Die Benutzer wählen das Modell im Chat
+ * Präfix: „bedrock:anthropic.claude-opus-5-5“, „bedrock:openai.gpt-oss-20b“. Die Benutzer wählen das Modell im Chat
  * (kbs_benutzer.agent_modell), der Administrator legt das Standardmodell fest (kbs_organisationen.agent_modell).
  */
 final class KiModelle
 {
-    /** Vorgaben für Mistral, solange keine eigene Auswahl gespeichert ist (die Aliase „-latest“ zeigen auf die neueste Fassung). */
-    public const MISTRAL_MODELLE = [
-        'mistral-small-latest' => 'Mistral Small – schnell',
-        'mistral-medium-latest' => 'Mistral Medium',
-        'mistral-large-latest' => 'Mistral Large – beste Qualität',
-    ];
     private const MAX_MODELLE = 40;
 
     // ---------- Modell-IDs ----------
@@ -35,16 +29,33 @@ final class KiModelle
         return $anbieter . ':' . $modell;
     }
 
-    /** Anzeigename eines Modells (Katalogname bei Bedrock und Mistral, sonst der Modellname). */
+    /** Anzeigename eines Modells (Katalogname bei Bedrock und Anthropic, sonst der Modellname). */
     public static function name(string $anbieter, string $modell): string
     {
         return match ($anbieter) {
-            'bedrock' => KiAnbieter::BEDROCK_MODELLE[$modell] ?? $modell,
-            'mistral' => self::MISTRAL_MODELLE[$modell] ?? $modell,
+            'bedrock' => KiAnbieter::BEDROCK_MODELLE[$modell] ?? (isset(KiAnbieter::BEDROCK_OFFEN[$modell]) ? KiAnbieter::bedrockOffenName($modell) : null) ?? KiAnbieter::STABILITY_MODELLE[$modell] ?? $modell,
             'anthropic' => KiAnbieter::ANTHROPIC_MODELLE[$modell] ?? $modell,
-            'venice' => KiAnbieter::VENICE_MODELLE[$modell] ?? $modell,
+            'openai' => KiAnbieter::OPENAI_MODELLE[$modell] ?? $modell,
             default => $modell,
         };
+    }
+
+    /** Alle Modelle, die ein Anbieter zum Ankreuzen anbietet (bei Bedrock auch die Bildmodelle von Stability). */
+    public static function katalog(string $anbieter, array $org = []): array
+    {
+        return $anbieter === 'bedrock' ? [...array_keys(KiAnbieter::BEDROCK_MODELLE), ...array_keys(KiAnbieter::BEDROCK_OFFEN), ...array_keys(KiAnbieter::STABILITY_MODELLE)] : self::vorgaben($anbieter, $org);
+    }
+
+    /** Ob die Organisation mindestens ein Bildmodell eingerichtet hat (und damit einen Bedrock-Schlüssel). */
+    public static function bildFrei(int $orgId, ?PDO $pdo = null): bool
+    {
+        foreach (self::verfuegbareIds($orgId, $pdo) as $id) {
+            [$anbieter, $modell] = self::zerlegen($id) ?? ['', ''];
+            if (KiAnbieter::nurChat($anbieter, $modell)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Modelle zum Ankreuzen, solange der Anbieter noch keine gespeicherte Auswahl hat. */
@@ -52,9 +63,8 @@ final class KiModelle
     {
         return match ($anbieter) {
             'bedrock' => array_keys(KiAnbieter::BEDROCK_MODELLE),
-            'mistral' => array_keys(self::MISTRAL_MODELLE),
             'anthropic' => array_keys(KiAnbieter::ANTHROPIC_MODELLE),
-            'venice' => array_keys(KiAnbieter::veniceModelle($org)),
+            'openai' => array_keys(KiAnbieter::OPENAI_MODELLE),
             default => [],
         };
     }
@@ -74,7 +84,7 @@ final class KiModelle
         $pdo ??= Db::get();
         $org = (new Organisationen($pdo))->nachId($orgId) ?? [];
         $zugelassen = $org === [] ? [] : KiAnbieter::fuerOrg($org);
-        $stmt = $pdo->prepare('SELECT anbieter, url, schluessel, modelle, abgelehnt FROM kbs_agent_zugaenge WHERE org_id = ?');
+        $stmt = $pdo->prepare('SELECT anbieter, url, schluessel, aws_zugang, modelle, abgelehnt FROM kbs_agent_zugaenge WHERE org_id = ?');
         $stmt->execute([$orgId]);
         $aus = [];
         foreach ($stmt->fetchAll() as $z) {
@@ -82,10 +92,9 @@ final class KiModelle
                 continue;
             }
             $modelle = json_decode((string)$z['modelle'], true);
-            if ($z['anbieter'] === 'venice' && is_array($modelle)) {
-                $modelle = array_intersect($modelle, array_keys(KiAnbieter::veniceModelle($org)));
-            }
+            $aws = $z['aws_zugang'] === null ? null : json_decode((string)Krypto::entschluesseln((string)$z['aws_zugang']), true);
             $aus[$z['anbieter']] = ['url' => $z['url'], 'schluessel' => Krypto::entschluesseln((string)$z['schluessel']),
+                'aws' => is_array($aws) && isset($aws['kennung'], $aws['geheim']) ? ['kennung' => (string)$aws['kennung'], 'geheim' => (string)$aws['geheim']] : null,
                 'modelle' => is_array($modelle) ? array_values(array_filter($modelle, 'is_string')) : [], 'abgelehnt' => (bool)$z['abgelehnt']];
         }
         // Reihenfolge wie in KiAnbieter
@@ -99,7 +108,7 @@ final class KiModelle
      * @param (callable(string $schluessel): string[])|null $katalog OpenRouter: liefert die zulässigen Open-Weight-Modelle
      *        (Standard: Abruf bei OpenRouter mit dem eingegebenen bzw. gespeicherten Schlüssel; in Tests ersetzbar)
      */
-    public static function zugangSpeichern(PDO $pdo, int $orgId, string $anbieter, string $schluessel, array $modelle, string $url = '', ?callable $katalog = null): void
+    public static function zugangSpeichern(PDO $pdo, int $orgId, string $anbieter, string $schluessel, array $modelle, string $url = '', ?callable $katalog = null, ?array $aws = null): void
     {
         if (!isset(self::zugelassen($orgId, $pdo)[$anbieter])) {
             throw new EingabeFehler('Bitte einen KI-Anbieter aus der Liste wählen.');
@@ -115,11 +124,14 @@ final class KiModelle
         }
         if ($anbieter === 'bedrock') {
             if (!isset(KiAnbieter::BEDROCK_REGIONEN[$url])) {
-                throw new EingabeFehler('Bitte für Amazon Bedrock eine der EU-Regionen wählen (Irland oder Stockholm).');
+                throw new EingabeFehler('Bitte für Amazon Bedrock eine der EU-Regionen wählen (Frankfurt, Irland oder Stockholm).');
             }
             foreach ($modelle as $m) {
-                if (!isset(KiAnbieter::BEDROCK_MODELLE[$m])) {
-                    throw new EingabeFehler('Bitte nur Claude-Modelle aus der Liste wählen.');
+                if (!isset(KiAnbieter::BEDROCK_MODELLE[$m]) && !isset(KiAnbieter::BEDROCK_OFFEN[$m]) && !isset(KiAnbieter::STABILITY_MODELLE[$m])) {
+                    throw new EingabeFehler('Bitte nur Modelle aus der Liste wählen.');
+                }
+                if (isset(KiAnbieter::BEDROCK_OFFEN[$m]) && !in_array($url, KiAnbieter::BEDROCK_OFFEN[$m][1], true)) {
+                    throw new EingabeFehler(KiAnbieter::BEDROCK_OFFEN[$m][0] . ' läuft in der Region ' . KiAnbieter::BEDROCK_REGIONEN[$url] . ' nicht. Bitte die Region ändern oder das Modell abwählen.');
                 }
             }
         } elseif ($anbieter === 'anthropic') {
@@ -127,9 +139,9 @@ final class KiModelle
                 throw new EingabeFehler('Bitte nur Claude-Modelle aus der Liste wählen.');
             }
             $url = null;
-        } elseif ($anbieter === 'venice') {
-            if (array_diff($modelle, array_keys(KiAnbieter::veniceModelle((new Organisationen($pdo))->nachId($orgId) ?? []))) !== []) {
-                throw new EingabeFehler('Bitte nur Venice-Modelle aus der Liste wählen.');
+        } elseif ($anbieter === 'openai') {
+            if (array_diff($modelle, array_keys(KiAnbieter::OPENAI_MODELLE)) !== []) {
+                throw new EingabeFehler('Bitte nur GPT-Modelle aus der Liste wählen.');
             }
             $url = null;
         } else {
@@ -160,6 +172,21 @@ final class KiModelle
                 ->execute([$orgId, $anbieter, $url, Krypto::verschluesseln($schluessel), $json]);
         } else {
             $pdo->prepare('UPDATE kbs_agent_zugaenge SET url = ?, modelle = ?, pruefen_ab = NULL WHERE org_id = ? AND anbieter = ?')->execute([$url, $json, $orgId, $anbieter]);
+        }
+        if ($aws !== null) {
+            // [] = IAM-Zugang entfernen, sonst Kennung und Geheimschlüssel setzen (nur Bedrock)
+            $wert = null;
+            if ($aws !== []) {
+                $kennung = trim((string)($aws['kennung'] ?? ''));
+                $geheim = trim((string)($aws['geheim'] ?? ''));
+                if (!preg_match('/^[A-Z0-9]{16,40}$/', $kennung) || !preg_match('#^[A-Za-z0-9/+=]{30,100}$#', $geheim)) {
+                    throw new EingabeFehler('Die AWS-Zugangskennung (z. B. AKIA…) oder der Geheimschlüssel sieht ungültig aus. Beide stehen im IAM-Benutzer unter „Sicherheitsanmeldeinformationen“.');
+                }
+                $wert = Krypto::verschluesseln(json_encode(['kennung' => $kennung, 'geheim' => $geheim]));
+            }
+            if ($anbieter === 'bedrock') {
+                $pdo->prepare('UPDATE kbs_agent_zugaenge SET aws_zugang = ? WHERE org_id = ? AND anbieter = ?')->execute([$wert, $orgId, $anbieter]);
+            }
         }
         self::standardPruefen($pdo, $orgId);
     }
@@ -232,7 +259,7 @@ final class KiModelle
     }
 
     /**
-     * Ist mindestens ein Anbieter mit Schlüssel und Sprachmodell eingerichtet? Bild- und Videomodelle allein reichen nicht:
+     * Ist mindestens ein Anbieter mit Schlüssel und Sprachmodell eingerichtet? Bildmodelle allein reichen nicht:
      * Sonst würde jede Frage ein bezahltes Bild erzeugen.
      */
     public static function bereit(int $orgId, ?PDO $pdo = null): bool
@@ -240,12 +267,12 @@ final class KiModelle
         return self::sprachIds($orgId, $pdo) !== [];
     }
 
-    /** Nutzbare Modelle ohne die Bild- und Videomodelle von Venice. @return string[] */
+    /** Nutzbare Modelle ohne die Bildmodelle (Stability). @return string[] */
     private static function sprachIds(int $orgId, ?PDO $pdo = null): array
     {
         return array_values(array_filter(self::verfuegbareIds($orgId, $pdo), static function (string $id): bool {
             [$anbieter, $modell] = self::zerlegen($id) ?? ['', ''];
-            return $anbieter !== 'venice' || KiAnbieter::medienArt($modell) === null;
+            return !KiAnbieter::nurChat($anbieter, $modell);
         }));
     }
 
@@ -256,7 +283,7 @@ final class KiModelle
      */
     public static function standardIds(int $orgId, ?PDO $pdo = null): array
     {
-        return array_values(array_filter(self::verfuegbareIds($orgId, $pdo), fn($id) => !KiAnbieter::nurChat(self::zerlegen($id)[0] ?? '')));
+        return array_values(array_filter(self::verfuegbareIds($orgId, $pdo), fn($id) => !KiAnbieter::nurChat(...(self::zerlegen($id) ?? ['', '']))));
     }
 
     /** Standardmodell der Organisation (gültig), sonst das erste geeignete; leer, wenn keines eingerichtet ist. */
@@ -271,8 +298,8 @@ final class KiModelle
         if (!self::erlaubt($orgId, $id, $pdo)) {
             throw new EingabeFehler('Bitte ein Modell eines eingerichteten Anbieters wählen.');
         }
-        if (KiAnbieter::nurChat(self::zerlegen($id)[0] ?? '')) {
-            throw new EingabeFehler('Venice sieht keine Daten der Organisation und kann deshalb nicht Standardmodell sein.');
+        if (KiAnbieter::nurChat(...(self::zerlegen($id) ?? ['', '']))) {
+            throw new EingabeFehler('Ein Bildmodell sieht keine Daten der Organisation und kann deshalb nicht Standardmodell sein.');
         }
         $pdo->prepare('UPDATE kbs_organisationen SET agent_modell = ? WHERE id = ?')->execute([$id, $orgId]);
     }
@@ -306,7 +333,7 @@ final class KiModelle
     public static function liestDokumente(string $id): bool
     {
         $teile = self::zerlegen($id);
-        return $teile !== null && in_array($teile[0], ['bedrock', 'anthropic'], true);
+        return $teile !== null && (($teile[0] === 'bedrock' && str_starts_with($teile[1], 'anthropic.')) || $teile[0] === 'anthropic');
     }
 
     // ---------- Clients ----------
@@ -326,7 +353,7 @@ final class KiModelle
             throw new EingabeFehler('Für ' . KiAnbieter::name($anbieter) . ' ist noch kein Schlüssel hinterlegt. Ein Administrator kann ihn unter Einstellungen → KI-Assistent eintragen.');
         }
         if ($anbieter === 'bedrock') {
-            return new BedrockClaude((string)$z['url'], $z['schluessel']);
+            return new BedrockWahl((string)$z['url'], $z['schluessel'], null, $z['aws']);
         }
         if ($anbieter === 'anthropic') {
             return new AnthropicClaude($z['schluessel']);

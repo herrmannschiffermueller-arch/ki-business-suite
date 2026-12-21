@@ -6,7 +6,7 @@ if (PHP_SAPI !== 'cli-server') {
     exit;
 }
 $pfad = rawurldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?? '/');
-if (preg_match('#(^|/)(lib|includes|bin|tests|daten|src|node_modules|.claude)(/|$)#', $pfad)
+if (preg_match('#(^|/)(lib|includes|bin|tests|daten|db-sql-exports|src|node_modules|.claude)(/|$)#', $pfad)
     || preg_match('#(^|/)_[^/]*\.php$#', $pfad)
     || preg_match('#(config(\.example|\.server)?\.php|\.sql|\.md|package(-lock)?\.json)$#', $pfad)) {
     http_response_code(403);

@@ -49,7 +49,7 @@ $zeile = fn(string $label, string $wert) => $wert === '' ? '' : '<div class="gri
             <p class="text-sm text-leise"><?= e($k['typ'] === 'firma' ? 'Firma' : trim($k['position'] . ($firma ? ' bei ' . $firma['firmenname'] : ''))) ?></p>
           </div>
         </div>
-        <div class="mt-3 flex gap-2"><?= Kontakte::rolleName($k) !== '' ? '<span class="badge badge-akzent">' . e(Kontakte::rolleName($k)) . '</span>' : '' ?><?= $k['kunde'] ? '<span class="badge badge-akzent">Kunde</span>' : '' ?><?= $k['lieferant'] ? '<span class="badge">Lieferant</span>' : '' ?></div>
+        <div class="mt-3 flex gap-2"><?= Kontakte::rolleName($k) !== '' ? '<span class="badge badge-akzent">' . e(Kontakte::rolleName($k)) . '</span>' : '' ?><?= $k['kunde'] ? '<span class="badge badge-akzent">Kunde</span>' : '' ?><?= $k['lieferant'] ? '<span class="badge">Lieferant</span>' : '' ?><?= $k['partner'] ? ' <span class="badge">Partner</span>' : '' ?></div>
         <dl class="mt-4 divide-y divide-linie text-sm">
           <?= $zeile('E-Mail', $k['email'] ? '<a href="mailto:' . e($k['email']) . '">' . e($k['email']) . '</a>' : '') ?>
           <?= $zeile('Rechnungsmail', !empty($k['rechnungsmail']) ? '<a href="mailto:' . e($k['rechnungsmail']) . '">' . e($k['rechnungsmail']) . '</a>' : '') ?>

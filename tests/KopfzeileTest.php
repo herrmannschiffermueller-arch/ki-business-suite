@@ -20,9 +20,9 @@ pruefe($fremd === [], 'Kopfzeile setzt nur eigene Variablen (Präfix „kopf“)
 
 // Hauptmenü: mit Paket Vereinsverwaltung nur Übersicht, Vereinsverwaltung und KI-Assistent
 $kopfVerein = menueGruppen(['paket' => 'verein', 'fibu_modus' => 'doppik']);
-pruefe(array_column($kopfVerein, 0) === ['start', 'verein', 'wissen', 'controlling', 'werkzeuge', 'kommunikation', 'webagent']
+pruefe(array_column($kopfVerein, 0) === ['start', 'verein', 'wissen', 'controlling', 'werkzeuge', 'workflows', 'kommunikation', 'webagent']
     && array_column($kopfVerein[1][3], 0) === ['Mitglieder', 'FIBU', 'Bilanz', 'GuV', 'Archiv', 'Kontakte', 'Projekte', 'Rechnungen', 'Personal'],
-    'Menü mit Paket Vereinsverwaltung: ohne Finanzen, Vertrieb und Arbeit, FIBU mit Bilanz und GuV im Pull-Down');
+    'Menü mit Paket Vereinsverwaltung: ohne Finanzen, Vertrieb und Arbeit, mit Workflows, FIBU mit Bilanz und GuV im Pull-Down');
 $kopfPakete = array_column(menueGruppen(['paket' => 'komplett', 'fibu_modus' => 'euer']), 3, 0);
 pruefe(array_column($kopfPakete['vertrieb'], 0) === ['CRM', 'Kontakte', 'Marketing'] && array_column($kopfPakete['arbeit'], 0) === ['Projekte', 'Fahrtenbuch', 'Personal']
     && array_column($kopfPakete['finanzen'], 0) === ['FIBU', 'Rechnungen', 'Einkauf', 'Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Verträge', 'Ausgaben']

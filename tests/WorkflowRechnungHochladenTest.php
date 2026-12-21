@@ -66,7 +66,7 @@ WorkflowRechnungHochladen::$testModell = new class ($antworten, $anfragen) imple
         return array_shift($this->antworten);
     }
 };
-Agent::schluesselSpeichern($pdo, $org, 'mistral', 'test-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $org, 'anthropic', 'test-schluessel-123', 'claude-opus-5-5');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$org]);
 $f2 = $d->speichern($admin, $pdf . 'zwei', 'zwei.pdf');
 $antworten = [['content' => [['type' => 'tool_use', 'id' => 'r1', 'name' => 'rechnung_speichern', 'input' => ['rechnungsnummer' => 'R-88', 'datum' => '2026-11-05', 'faellig' => '2026-11-19',

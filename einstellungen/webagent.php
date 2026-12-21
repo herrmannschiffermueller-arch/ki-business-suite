@@ -97,7 +97,15 @@ if (istPost()) {
                 $modelle[] = $m;
             }
             $ziel = $anbieter === 'bedrock' ? (string)($_POST['region'] ?? '') : (string)($_POST['url'] ?? '');
-            KiModelle::zugangSpeichern(db(), $ich['org_id'], $anbieter, (string)($_POST['schluessel'] ?? ''), $modelle, $ziel);
+            $aws = null;
+            if ($anbieter === 'bedrock') {
+                if (!empty($_POST['aws_entfernen'])) {
+                    $aws = [];
+                } elseif (trim((string)($_POST['aws_kennung'] ?? '')) !== '' || trim((string)($_POST['aws_geheim'] ?? '')) !== '') {
+                    $aws = ['kennung' => (string)($_POST['aws_kennung'] ?? ''), 'geheim' => (string)($_POST['aws_geheim'] ?? '')];
+                }
+            }
+            KiModelle::zugangSpeichern(db(), $ich['org_id'], $anbieter, (string)($_POST['schluessel'] ?? ''), $modelle, $ziel, null, $aws);
             KiPruefung::pruefen(db(), $ich['org_id'], null, $anbieter);
             $jetztBereit = KiModelle::bereit($ich['org_id']);
             if (($_SESSION['kbs_ki_einschalten'] ?? null) === $ich['org_id'] && $jetztBereit) {
@@ -137,8 +145,8 @@ $lokal = Agent::lokal($org);
 $vorgemerkt = $lokal && !$bereit && ($_SESSION['kbs_ki_einschalten'] ?? null) === $ich['org_id'];
 $geladen = (array)($_SESSION['kbs_ki_modelle'] ?? []);
 $eingerichtet = array_filter($gruppen, fn($g) => $g['verfuegbar']);
-// Reine Chat-Anbieter (Venice) können nicht Standardmodell sein
-$standardGruppen = array_filter($eingerichtet, fn($g) => !KiAnbieter::nurChat($g['anbieter']));
+// Reine Chat-Anbieter (Bildmodelle) können nicht Standardmodell sein
+$standardGruppen = array_filter(array_map(fn($g) => ['modelle' => array_values(array_filter($g['modelle'], fn($m) => !KiAnbieter::nurChat($g['anbieter'], KiModelle::modellName($m['id']))))] + $g, $eingerichtet), fn($g) => $g['modelle'] !== []);
 $eigeneOrg = AgentBausteine::eigeneOrg($org);
 ?>
 <section class="karte mb-6 max-w-3xl">
@@ -194,8 +202,7 @@ $eigeneOrg = AgentBausteine::eigeneOrg($org);
 <section class="karte max-w-3xl scroll-mt-24" id="ki-anbieter">
   <div class="karte-kopf"><h2 class="karte-titel">KI-Anbieter <span class="font-normal text-leise">(nur für „Mit KI-Modell“)</span></h2><?= $bereit ? '<span class="badge badge-plus">' . count($eingerichtet) . ' eingerichtet</span>' : '<span class="badge badge-warn">fehlt</span>' ?></div>
   <div class="karte-inhalt space-y-4">
-    <p class="text-sm text-leise">Ihr könnt mehrere Anbieter gleichzeitig einrichten; im KI-Assistenten stehen nur die angekreuzten Modelle der Anbieter zur Auswahl, deren API-Schlüssel gilt. Zugelassen sind nur Modelle, die <strong class="font-medium text-text">Open-Weight</strong> sind oder <strong class="font-medium text-text">in der EU betrieben</strong> werden – Ausnahmen mit Verarbeitung in den USA: Claude direkt bei Anthropic sowie Bild und Video über Venice. Die Anfragen laufen mit den Schlüsseln deiner Organisation, die Kosten über euer Konto beim jeweiligen Anbieter. Schlüssel werden verschlüsselt gespeichert und nie wieder vollständig angezeigt.</p>
-    <?php if ($eigeneOrg): ?><p class="text-sm text-leise">Nur für eure Organisation bietet Venice zusätzlich Chat-Modelle und weitere Videomodelle.</p><?php endif; ?>
+    <p class="text-sm text-leise">Ihr könnt mehrere Anbieter gleichzeitig einrichten; im KI-Assistenten stehen nur die angekreuzten Modelle der Anbieter zur Auswahl, deren API-Schlüssel gilt. Zugelassen sind nur Modelle, die <strong class="font-medium text-text">Open-Weight</strong> sind oder <strong class="font-medium text-text">in der EU betrieben</strong> werden – Ausnahmen mit Verarbeitung in den USA, freiwillig und auf eigene Verantwortung beim Datenschutz: Claude direkt bei Anthropic, GPT direkt bei OpenAI sowie Bilder über Stability AI auf Amazon Bedrock. Die Anfragen laufen mit den Schlüsseln deiner Organisation, die Kosten über euer Konto beim jeweiligen Anbieter. Schlüssel werden verschlüsselt gespeichert und nie wieder vollständig angezeigt.</p>
     <?php if ($altClaude): ?>
       <div class="hinweis hinweis-fehler" role="alert">Der bisher hinterlegte direkte Claude-Zugang wird nicht übernommen. Bitte den Schlüssel unten unter „Claude direkt bei Anthropic“ neu eintragen.</div>
     <?php endif; ?>
@@ -206,8 +213,8 @@ $eigeneOrg = AgentBausteine::eigeneOrg($org);
         $abgelehnt = $mitSchluessel && $z['abgelehnt'];
         $gespeichert = $z['modelle'] ?? [];
         $angekreuzt = $z !== null ? $gespeichert : KiModelle::vorgaben($kennung, $org);
-        $katalog = in_array($kennung, ['bedrock', 'anthropic', 'venice'], true); // feste Modellliste
-        $kandidaten = array_values(array_unique([...KiModelle::vorgaben($kennung, $org), ...$gespeichert, ...($katalog ? [] : (array)($geladen[$kennung] ?? []))]));
+        $katalog = in_array($kennung, ['bedrock', 'anthropic', 'openai'], true); // feste Modellliste
+        $kandidaten = array_values(array_unique([...KiModelle::katalog($kennung, $org), ...$gespeichert, ...($katalog ? [] : (array)($geladen[$kennung] ?? []))]));
         $offen = $z !== null || isset($geladen[$kennung]);
         ?>
       <details id="anbieter-<?= e($kennung) ?>" class="group scroll-mt-24 rounded-xl border border-linie bg-flaeche" <?= $offen ? 'open' : '' ?>>
@@ -228,7 +235,7 @@ $eigeneOrg = AgentBausteine::eigeneOrg($org);
             <div>
               <label class="label" for="region-<?= e($kennung) ?>">AWS-Region</label>
               <select class="select" id="region-<?= e($kennung) ?>" name="region"><?= optionen(KiAnbieter::BEDROCK_REGIONEN, (string)($z['url'] ?? 'eu-west-1')) ?></select>
-              <p class="hilfe">Nur EU-Regionen, in denen Bedrock die Anfragen ausschließlich in der Region verarbeitet.</p>
+              <p class="hilfe">Nur EU-Regionen. Welche Modelle in welcher Region laufen, steht hinter dem Modellnamen.</p>
             </div>
           <?php elseif ($kennung === 'eigen'): ?>
             <div>
@@ -241,6 +248,25 @@ $eigeneOrg = AgentBausteine::eigeneOrg($org);
             <input class="input" id="schluessel-<?= e($kennung) ?>" name="schluessel" type="password" autocomplete="off" spellcheck="false"
               placeholder="<?= $mitSchluessel ? 'gespeichert: …' . e(substr((string)$z['schluessel'], -4)) . ' (leer lassen, um ihn zu behalten)' : 'Schlüssel für ' . e($name) ?>">
           </div>
+          <?php if ($kennung === 'bedrock'): ?>
+            <div class="space-y-3 rounded-lg border border-linie p-3">
+              <p class="text-sm font-medium text-text">AWS-Zugang für Claude und Bilder <span class="font-normal text-leise">(optional)</span></p>
+              <p class="hilfe">Der API-Schlüssel oben gilt für die offenen Modelle. Sperrt eure AWS-Organisation Claude für API-Schlüssel, genügt hier stattdessen die Zugangskennung eines IAM-Benutzers mit dem Recht „bedrock:InvokeModel“; Claude und die Bilder melden sich dann damit an.</p>
+              <div>
+                <label class="label" for="aws-kennung">Zugangskennung</label>
+                <input class="input" id="aws-kennung" name="aws_kennung" autocomplete="off" spellcheck="false"
+                  placeholder="<?= !empty($z['aws']) ? 'gespeichert: …' . e(substr($z['aws']['kennung'], -4)) . ' (leer lassen, um sie zu behalten)' : 'AKIA…' ?>">
+              </div>
+              <div>
+                <label class="label" for="aws-geheim">Geheimschlüssel</label>
+                <input class="input" id="aws-geheim" name="aws_geheim" type="password" autocomplete="off" spellcheck="false"
+                  placeholder="<?= !empty($z['aws']) ? 'gespeichert (leer lassen, um ihn zu behalten)' : 'Geheimer Zugangsschlüssel' ?>">
+              </div>
+              <?php if (!empty($z['aws'])): ?>
+                <label class="flex items-center gap-2 text-sm text-text"><input type="checkbox" name="aws_entfernen" value="1" class="size-4 accent-[var(--kbs-akzent)]"> AWS-Zugang entfernen</label>
+              <?php endif; ?>
+            </div>
+          <?php endif; ?>
           <fieldset>
             <legend class="label">Modelle für die Auswahl im KI-Assistenten</legend>
             <?php if ($kandidaten !== []): ?>
@@ -257,7 +283,7 @@ $eigeneOrg = AgentBausteine::eigeneOrg($org);
               <label class="sr-only" for="weitere-<?= e($kennung) ?>">Weitere Modelle</label>
               <input class="input mt-2" id="weitere-<?= e($kennung) ?>" name="weitere" spellcheck="false" placeholder="Weitere Modellnamen, durch Komma getrennt">
             <?php endif; ?>
-            <p class="hilfe"><?= $kennung === 'venice' ? 'Bild und Video kosten je Erzeugung Venice-Guthaben; alle Benutzer eurer Organisation können sie wählen.' : 'Bitte Chat-Modelle wählen, die Werkzeugaufrufe (Function Calling) beherrschen.' ?><?= !$katalog ? ($mitSchluessel ? ' Mit „Verfügbare Modelle laden“ holst du die aktuelle Liste beim Anbieter.' : ' Nach dem ersten Speichern lässt sich die Liste der Modelle beim Anbieter laden.') : '' ?></p>
+            <p class="hilfe"><?= $kennung === 'bedrock' ? 'Die offenen Modelle (gpt-oss, Qwen3, Nemotron, DeepSeek) sind nicht in jeder Region verfügbar. Die Bildmodelle von Stability AI (Region Oregon, USA) erzeugen Bilder; jedes kostet einige Cent auf eurer AWS-Rechnung. Für den Chat bitte Claude-Modelle wählen, die Werkzeugaufrufe (Function Calling) beherrschen.' : 'Bitte Chat-Modelle wählen, die Werkzeugaufrufe (Function Calling) beherrschen.' ?><?= !$katalog ? ($mitSchluessel ? ' Mit „Verfügbare Modelle laden“ holst du die aktuelle Liste beim Anbieter.' : ' Nach dem ersten Speichern lässt sich die Liste der Modelle beim Anbieter laden.') : '' ?></p>
           </fieldset>
           <div class="flex flex-wrap justify-between gap-2">
             <div class="flex flex-wrap gap-2">
@@ -339,7 +365,7 @@ $persoenlich = $meine ? AgentBausteine::zugaenge($org) : []; ?>
     <li>ElevenLabs (nur für den Besitzer der Zugänge): Antworten mit ElevenLabs-Stimmen vorlesen; der Text geht dafür an ElevenLabs.</li>
     <?php if ($mitSuche): ?><li>Websuche (für alle Benutzer, mit KI-Modell): im Internet suchen und öffentliche Webseiten lesen; Adressen, die weder aus der Suche noch aus der Frage stammen, nur nach Freigabe.</li><?php endif; ?>
     <li>Keine Buchungen, keine Rechnungen, keine Änderungen an Stammdaten<?= $mitSuche ? '' : ', keine Websuche' ?>.</li>
-    <li>KI-Modelle nur von Anbietern mit Open-Weight-Modellen oder Betrieb in der EU – Ausnahme: Claude direkt bei Anthropic (USA) und Venice (USA; <?= $eigeneOrg ? 'Chat, Websuche, Bild und Video' : 'Bild und Video' ?>, ohne eure Daten). Jeder Benutzer wählt sein Modell im Chat und hat seinen eigenen Gesprächsverlauf.</li>
+    <li>KI-Modelle nur von Anbietern mit Open-Weight-Modellen oder Betrieb in der EU – Ausnahme, optional und auf eigene Verantwortung beim Datenschutz: Claude direkt bei Anthropic (USA), GPT direkt bei OpenAI (USA) und die Bildmodelle von Stability AI über Amazon Bedrock (USA, nur die Bildbeschreibung, ohne eure Daten). Jeder Benutzer wählt sein Modell im Chat und hat seinen eigenen Gesprächsverlauf.</li>
   </ul>
 </section>
 <?php require __DIR__ . '/../includes/fuss.php';

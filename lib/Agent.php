@@ -8,7 +8,7 @@ declare(strict_types=1);
  * (Kontakte, CRM, Rechnungen, Projekte, FIBU, Volltextsuche) und die eingebaute Hilfe zur Suite – keine Websuche,
  * keine Server-Werkzeuge der API. Aufgaben bzw. Notizen legt er nur nach Freigabe im Browser an.
  * Der Verlauf liegt in kbs_agent_nachrichten (eine Zeile je Nachricht, Inhalt als JSON wie von der API geliefert).
- * Reine Chat-Anbieter (KiAnbieter::nurChat, Venice) führen darin einen eigenen Gesprächskreis (Spalte kreis) und
+ * Reine Chat-Anbieter (KiAnbieter::nurChat, Bildmodelle) führen darin einen eigenen Gesprächskreis (Spalte kreis) und
  * bekommen weder Daten noch Postfächer oder Google.
  */
 final class Agent
@@ -45,13 +45,11 @@ final class Agent
     private ?AgentSupabase $supabase = null;
     private ?AgentWeb $web = null;
 
-    /** Freigabe für ein Video (kein Werkzeug eines Sprachmodells). */
-    private const VIDEO_AKTION = 'video_erzeugen';
-    /** Gesprächskreis von Bild und Video: Er geht an kein Sprachmodell. */
+    /** Gesprächskreis der Bilder: Er geht an kein Sprachmodell. */
     private const KREIS_MEDIEN = 'medien';
 
     public function __construct(private PDO $pdo, private int $orgId, private int $benutzerId, private ?KiModell $modell = null,
-        private ?VeniceMedien $medien = null)
+        private ?BedrockBild $medien = null)
     {
     }
 
@@ -83,8 +81,16 @@ final class Agent
     /** Werkzeuge, die zu den freigeschalteten Apps der Organisation passen. */
     public static function werkzeugeFuer(array $org): array
     {
-        return array_values(array_filter(self::werkzeuge(), fn($w) => (!isset(self::WERKZEUG_APP[$w['name']]) || Apps::an($org, self::WERKZEUG_APP[$w['name']]))
+        $werkzeuge = array_values(array_filter(self::werkzeuge(), fn($w) => (!isset(self::WERKZEUG_APP[$w['name']]) || Apps::an($org, self::WERKZEUG_APP[$w['name']]))
             && ($w['name'] !== 'controlling_auskunft' || self::controllingBereiche($org) !== [])));
+        // Workflow-Vorschläge: nur Auslöser, die im Paket der Organisation eintreten können
+        foreach ($werkzeuge as &$w) {
+            if ($w['name'] === 'workflow_vorschlagen') {
+                $w['input_schema']['properties']->ausloeser['enum'] = array_keys(WorkflowKatalog::imPaket($org));
+            }
+        }
+        unset($w);
+        return $werkzeuge;
     }
 
     /** Controlling-Bereiche („finanz“ …), die in dieser Sicht auf die Organisation freigeschaltet sind. */
@@ -102,7 +108,7 @@ final class Agent
         $modell = trim($modell);
         $bisher = KiModelle::zugaenge($orgId, $pdo)[$anbieter]['modelle'] ?? [];
         KiModelle::zugangSpeichern($pdo, $orgId, $anbieter, $schluessel, $modell !== '' ? array_values(array_unique([...$bisher, $modell])) : $bisher, $url);
-        if ($modell !== '' && !KiAnbieter::nurChat($anbieter)) {
+        if ($modell !== '' && !KiAnbieter::nurChat($anbieter, $modell)) {
             KiModelle::standardSetzen($pdo, $orgId, KiModelle::id($anbieter, $modell));
         }
     }
@@ -138,7 +144,7 @@ final class Agent
             throw new EingabeFehler('Bitte „Lokal“ oder „Mit KI-Modell“ wählen.');
         }
         if ($modus === 'ki' && !KiModelle::bereit($orgId, $pdo)) {
-            throw new EingabeFehler('Für „Mit KI-Modell“ bitte zuerst unten Anbieter, API-Schlüssel und ein Chat-Modell einrichten (Bild und Video allein reichen nicht).');
+            throw new EingabeFehler('Für „Mit KI-Modell“ bitte zuerst unten Anbieter, API-Schlüssel und ein Chat-Modell einrichten (Bildmodelle allein reichen nicht).');
         }
         $pdo->prepare('UPDATE kbs_organisationen SET agent_modus = ? WHERE id = ?')->execute([$modus, $orgId]);
     }
@@ -170,15 +176,14 @@ final class Agent
         if (self::medienArt($modellId) !== null) {
             return self::KREIS_MEDIEN;
         }
-        $anbieter = KiModelle::zerlegen($modellId)[0] ?? '';
-        return KiAnbieter::nurChat($anbieter) ? $anbieter : '';
+        return '';
     }
 
-    /** 'bild' oder 'video', wenn die Modell-ID ein Medienmodell von Venice meint, sonst null. */
+    /** 'bild', wenn die Modell-ID ein Bildmodell von Stability meint, sonst null. */
     private static function medienArt(string $modellId): ?string
     {
         [$anbieter, $modell] = KiModelle::zerlegen($modellId) ?? ['', ''];
-        return $anbieter === 'venice' ? KiAnbieter::medienArt($modell) : null;
+        return $anbieter === 'bedrock' ? KiAnbieter::medienArt($modell) : null;
     }
 
     /**
@@ -258,9 +263,6 @@ final class Agent
 
     public function verlaufLoeschen(): void
     {
-        if (AgentMedien::laeuftVideo($this->pdo, $this->orgId, $this->benutzerId)) {
-            throw new EingabeFehler('Es wird noch ein Video erzeugt. Ein neues Gespräch geht, sobald es fertig ist.');
-        }
         $this->pdo->prepare('DELETE FROM kbs_agent_nachrichten WHERE org_id = ? AND benutzer_id = ?')->execute([$this->orgId, $this->benutzerId]);
         $this->pdo->prepare("UPDATE kbs_agent_freigaben SET status = 'abgelehnt' WHERE org_id = ? AND benutzer_id = ? AND status = 'offen'")->execute([$this->orgId, $this->benutzerId]);
         AgentMedien::verlaufLoeschen($this->pdo, $this->orgId, $this->benutzerId);
@@ -323,9 +325,6 @@ final class Agent
             throw new EingabeFehler('Diese Aktion wurde schon entschieden.');
         }
         $daten = json_decode($f['parameter'], true);
-        if ($f['aktion'] === self::VIDEO_AKTION) {
-            return $this->videoEntscheidung($daten, $ausfuehren, strtotime($f['ablauf']) < time());
-        }
         $ergebnisse = $daten['ergebnisse'];
         if ($ausfuehren) {
             try {
@@ -348,7 +347,7 @@ final class Agent
             $this->speichern('assistant', [['type' => 'text', 'text' => $hinweis]], self::kreis($bisher));
             return $this->ergebnis($hinweis, []);
         }
-        // Bild- und Videomodelle sind keine Sprachmodelle: Die Runde bleibt beim Modell, das die Aktion vorgeschlagen hat
+        // Bildmodelle sind keine Sprachmodelle: Die Runde bleibt beim Modell, das die Aktion vorgeschlagen hat
         if ($fest === null && $bisher !== '' && self::medienArt($this->modellId()) !== null) {
             $fest = $bisher;
         }
@@ -515,62 +514,24 @@ final class Agent
         return ['antwort' => $antwort, 'freigabe' => $freigabe, 'werkzeuge' => $werkzeuge, 'mails' => $this->mail?->treffer ?? [], 'anhaenge' => $this->mail?->anhaenge ?? [], 'medien' => $medien];
     }
 
-    // ---------- Bild und Video ----------
+    // ---------- Bild ----------
 
     private function ablage(): AgentMedien
     {
-        return new AgentMedien($this->pdo, $this->org(), $this->benutzerId, $this->medien ?? AgentMedien::venice($this->orgId, $this->pdo));
+        return new AgentMedien($this->pdo, $this->org(), $this->benutzerId, $this->medien ?? AgentMedien::bildZugang($this->orgId, $this->pdo, KiModelle::modellName($this->modellId())));
     }
 
-    /** Frage an ein Medienmodell: Gespeichert wird erst, wenn Venice geliefert hat. */
+    /** Frage an ein Medienmodell: Gespeichert wird erst, wenn Stability geliefert hat. */
     private function medienFrage(string $text, string $art): array
     {
         $ablage = $this->ablage();
-        if ($art === 'video') {
-            return $this->videoFrage($ablage, $text);
-        }
         ignore_user_abort(true); // der Aufruf kostet Guthaben und soll auch bei geschlossener Seite ankommen
         $id = $ablage->erzeugeBild($text);
         $this->speichern('user', [['type' => 'text', 'text' => $text]], self::KREIS_MEDIEN);
         return $this->medienAntwort('Hier ist dein Bild.', $ablage->info($id));
     }
 
-    /** Erster Schritt beim Video: Preis erfragen und Freigabe verlangen. */
-    private function videoFrage(AgentMedien $ablage, string $text): array
-    {
-        $vorbereitet = $ablage->videoVorbereiten($text, KiModelle::modellName($this->modellId()));
-        $eingabe = ['wunsch' => $text, 'startbild' => $vorbereitet['startbild']];
-        $token = bin2hex(random_bytes(16));
-        $this->speichern('user', [['type' => 'text', 'text' => $text]], self::KREIS_MEDIEN);
-        $this->pdo->prepare('INSERT INTO kbs_agent_freigaben (token, org_id, benutzer_id, aktion, parameter, tool_use_id, ablauf) VALUES (?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$token, $this->orgId, $this->benutzerId, self::VIDEO_AKTION,
-                Tresor::zu($this->orgId, self::alsJson(['eingabe' => $eingabe, 'beschreibung' => $vorbereitet['beschreibung'], 'ergebnisse' => [], 'modell' => $this->modellId()])),
-                '', date('Y-m-d H:i:s', time() + 600)]);
-        $antwort = $this->medienAntwort('Für das Video brauche ich deine Freigabe.');
-        $antwort['freigabe'] = ['token' => $token, 'aktion' => self::VIDEO_AKTION, 'eingabe' => $eingabe, 'beschreibung' => $vorbereitet['beschreibung']];
-        return $antwort;
-    }
-
-    /** Zweiter Schritt: Nur „ja“ innerhalb der Frist bestellt das bezahlte Video. */
-    private function videoEntscheidung(array $daten, bool $ausfuehren, bool $abgelaufen): array
-    {
-        if (!$ausfuehren) {
-            return $this->medienAntwort(($abgelaufen ? 'Die Freigabe ist abgelaufen' : 'Abgelehnt') . ' – es ist kein Video entstanden.');
-        }
-        if (!KiModelle::erlaubt($this->orgId, (string)($daten['modell'] ?? ''), $this->pdo)) {
-            return $this->medienAntwort('Das Videomodell ist nicht mehr eingerichtet – es ist kein Video entstanden.');
-        }
-        ignore_user_abort(true);
-        try {
-            $ablage = $this->ablage();
-            $id = $ablage->videoStarten((string)$daten['eingabe']['wunsch'], (int)$daten['eingabe']['startbild'], KiModelle::modellName((string)$daten['modell']));
-        } catch (EingabeFehler $e) {
-            return $this->medienAntwort('Das Video wurde nicht gestartet: ' . $e->getMessage());
-        }
-        return $this->medienAntwort('Das Video ist in Arbeit.', $ablage->info($id));
-    }
-
-    /** Speichert eine Antwort im Medienkreis, wahlweise mit dem erzeugten Bild oder Video. */
+    /** Speichert eine Antwort im Medienkreis, wahlweise mit dem erzeugten Bild. */
     private function medienAntwort(string $text, ?array $medium = null): array
     {
         $inhalt = [['type' => 'text', 'text' => $text]];
@@ -990,7 +951,7 @@ final class Agent
                 $k = new Kontakte($this->pdo, $this->orgId);
                 return $j(array_map(fn($z) => ['id' => (int)$z['id'], 'art' => $z['typ'], 'name' => Kontakte::name($z), 'firma' => $z['firma_name'], 'position' => $z['position'],
                     'email' => $z['email'], 'telefon' => $z['telefon'] ?: $z['mobil'], 'anschrift' => implode(', ', $k->anschrift($z)),
-                    'kunde' => (bool)$z['kunde'], 'lieferant' => (bool)$z['lieferant']], $k->liste((string)($e['suche'] ?? ''), '', '', 25)));
+                    'kunde' => (bool)$z['kunde'], 'lieferant' => (bool)$z['lieferant'], 'partner' => (bool)$z['partner']], $k->liste((string)($e['suche'] ?? ''), '', '', 25)));
             case 'notizen_suchen':
                 $treffer = (new Notizen($this->pdo, $this->orgId, $this->benutzerId))->fuerAssistent((string)($e['begriff'] ?? ''));
                 return $j($treffer !== [] ? $treffer : ['hinweis' => 'Keine passende Notiz.']);

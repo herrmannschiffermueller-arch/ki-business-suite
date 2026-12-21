@@ -37,17 +37,25 @@
 .v01-name{margin-top:26px;font-size:71px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;}
 .v01-mail{margin-top:19px;font-size:65px;font-weight:700;color:#19c6e8;}
 .v01-web{margin-top:19px;font-size:41px;color:#8a97b8;}
+.v01-dsgvo{display:inline-flex;align-items:center;gap:14px;margin-top:30px;padding:10px 32px;border-radius:100px;font-size:32px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.v01-dsgvo svg{width:38px;height:38px;flex:none;}
 .v01-test{display:inline-block;margin-top:44px;padding:16px 40px;border-radius:100px;font-size:42px;font-weight:800;color:#6ee7b7;background:rgba(52,211,153,.16);border:2px solid rgba(110,231,183,.55);}
 
+.v01-os{left:86px;right:86px;top:1590px;text-align:center;}
+.v01-os-pille{display:inline-flex;align-items:center;gap:20px;padding:20px 46px;border-radius:100px;font-size:46px;font-weight:800;color:#6ee7b7;background:rgba(52,211,153,.16);border:2px solid rgba(110,231,183,.55);}
+.v01-os-pille svg{width:54px;height:54px;flex:none;}
+.v01-os-zeile{margin-top:18px;font-size:41px;font-weight:700;color:#e2e8f8;}
+
 </style>
-<div id="root" data-composition-id="v2-01-alte-endkarte" data-width="1080" data-height="1920" data-start="0" data-duration="9.1">
-  <div class="clip v01-bg" id="v01-hintergrund" data-start="0" data-duration="9.1" data-track-index="0"><div class="v01-glow"></div></div>
-  <div class="clip v01-ebene" id="v01-inhalt" data-start="0" data-duration="9.1" data-track-index="1">
+<div id="root" data-composition-id="v2-01-alte-endkarte" data-width="1080" data-height="1920" data-start="0" data-duration="10.1">
+  <div class="clip v01-bg" id="v01-hintergrund" data-start="0" data-duration="10.1" data-track-index="0"><div class="v01-glow"></div></div>
+  <div class="clip v01-ebene" id="v01-inhalt" data-start="0" data-duration="10.1" data-track-index="1">
     <div class="v01-schein" id="v01-schein"></div>
     <div class="v01-marke" id="v01-marke">
       <img id="v01-zeichen" src="assets/kbs-zeichen.png" alt="">
       <p class="v01-wortmarke" id="v01-wortmarke"><span class="v01-ki">KI</span> Business Suite</p>
       <p class="v01-kicker v01-claim" id="v01-claim">Intelligente Lösungen für Unternehmen</p>
+      <p class="v01-dsgvo" id="v01-dsgvo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.4"/></svg>EU-DSGVO konform</p>
     </div>
     <div class="v01-kontakt" id="v01-kontakt">
       <p class="v01-bereiche"><span id="v01-b1">Buchhaltung · Kunden · Rechnungen</span><span id="v01-b2">Projekte · Marketing</span></p>
@@ -57,7 +65,7 @@
       <p class="v01-mail" id="v01-mail">hsc@hsc-sa.de</p>
       <p class="v01-web" id="v01-web">hsc-sa.de/ki-business-suite</p>
       
-    </div>
+    </div><div class="v01-os" id="v01-os"><span class="v01-os-pille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 5l-4 14"/></svg>Jetzt Open Source</span><p class="v01-os-zeile">auf GitHub verfügbar</p></div>
   </div>
 </div>
 <script>
@@ -68,9 +76,12 @@
   
   tl.fromTo("#v01-zeichen", {filter:"brightness(1.18)"}, {filter:"brightness(1)", duration:1.56, ease:"sine.inOut"}, 0);
 
-  tl.to("#v01-kontakt > *", {opacity:0, y:70, filter:"blur(8px)", duration:0.9, stagger:0.1, ease:"power2.in"}, 5.3);
-  tl.to("#v01-schein", {opacity:0.55, duration:1.6, ease:"sine.inOut"}, 5.9);
-  tl.fromTo("#v01-zeichen", {scale:1}, {scale:1.04, duration:1.1, yoyo:true, repeat:1, ease:"sine.inOut", transformOrigin:"50% 50%", immediateRender:false}, 6.1);
+  tl.fromTo("#v01-os", {opacity:0, y:40}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 1.2);
+  tl.to("#v01-dsgvo", {opacity:0, y:-20, duration:0.7, ease:"power2.in"}, 6.3);
+  tl.to("#v01-kontakt > *", {opacity:0, y:70, filter:"blur(8px)", duration:0.9, stagger:0.1, ease:"power2.in"}, 6.3);
+  tl.to("#v01-schein", {opacity:0.55, duration:1.6, ease:"sine.inOut"}, 6.9);
+  tl.fromTo("#v01-zeichen", {scale:1}, {scale:1.04, duration:1.1, yoyo:true, repeat:1, ease:"sine.inOut", transformOrigin:"50% 50%", immediateRender:false}, 7.1);
+  tl.to("#v01-os", {y:-540, scale:1.1, duration:1.0, ease:"power3.inOut", transformOrigin:"50% 50%"}, 7.3);
   window.__timelines["v2-01-alte-endkarte"] = tl;
 })();
 </script>

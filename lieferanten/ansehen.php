@@ -47,6 +47,7 @@ $klasse = Lieferanten::klasse($schnitt);
 
 $titel = (string)$l['firmenname'];
 $app = 'lieferanten';
+$zusatzSkripte = ['js/spracheingabe.js'];
 $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('lieferanten/index.php')) . '">Zur Liste</a>'
     . '<a class="btn btn-primaer" href="' . e(url('lieferanten/bearbeiten.php', ['id' => $id])) . '">Bearbeiten</a>';
 require __DIR__ . '/../includes/kopf.php';
@@ -69,6 +70,8 @@ $anschrift = trim($l['strasse'] . ', ' . trim($l['plz'] . ' ' . $l['ort']), ', '
         <?= $zeile('Lieferanten-Nr.', e((string)$l['lieferantennummer'])) ?>
         <?= $zeile('Anschrift', e($anschrift)) ?>
         <?= $zeile('Land', $l['land'] === 'Deutschland' ? '' : e((string)$l['land'])) ?>
+        <?= $zeile('Anrede', e((string)$l['anrede'])) ?>
+        <?= $zeile('Kontakt', e((string)($l['kontaktperson'] ?? ''))) ?>
         <?= $zeile('E-Mail', $l['email'] !== '' ? '<a href="mailto:' . e($l['email']) . '">' . e($l['email']) . '</a>' : '') ?>
         <?= $zeile('Telefon', e($l['telefon'])) ?>
         <?= $zeile('Fax', e((string)$l['fax'])) ?>
@@ -98,7 +101,7 @@ $anschrift = trim($l['strasse'] . ', ' . trim($l['plz'] . ' ' . $l['ort']), ', '
             <select class="select" id="n-<?= e($schluessel) ?>" name="<?= e($schluessel) ?>" required><option value="">–</option><?= optionen([5 => '5 – sehr gut', 4 => '4 – gut', 3 => '3 – befriedigend', 2 => '2 – schwach', 1 => '1 – mangelhaft'], (string)($bearbeiten[$schluessel] ?? '')) ?></select></div>
         <?php endforeach; ?>
         <div><label class="label" for="n-datum">Datum</label><input class="input" id="n-datum" type="date" name="datum" value="<?= e((string)($bearbeiten['datum'] ?? date('Y-m-d'))) ?>"></div>
-        <div class="sm:col-span-3"><label class="label" for="n-bem">Bemerkung</label><input class="input" id="n-bem" name="bemerkung" maxlength="255" value="<?= e((string)($bearbeiten['bemerkung'] ?? '')) ?>" placeholder="z. B. Lieferung 3 Tage zu spät"></div>
+        <div class="sm:col-span-3"><label class="label" for="n-bem">Bemerkung</label><input class="input" id="n-bem" name="bemerkung" data-sprache="text" maxlength="255" value="<?= e((string)($bearbeiten['bemerkung'] ?? '')) ?>" placeholder="z. B. Lieferung 3 Tage zu spät"></div>
         <div class="flex items-end"><button class="btn btn-primaer w-full"><?= $bearbeiten === null ? 'Bewertung speichern' : 'Änderung speichern' ?></button></div>
       </form>
     </div>

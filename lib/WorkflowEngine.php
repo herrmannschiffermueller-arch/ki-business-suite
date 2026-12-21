@@ -7,10 +7,13 @@ declare(strict_types=1);
  * Änderungen oder das Löschen der Definition ihn nicht berühren. Ausgeführt wird erst nach Prüfung („Workflow ausführen“),
  * Schritt für Schritt; ein Fehler stoppt den Lauf, erneutes Ausführen setzt bei den noch nicht erledigten Schritten fort.
  * Die Engine maskiert keinen Text – die Oberfläche maskiert beim Ausgeben mit e().
- * Der feste Workflow „Chance gewonnen → Rechnung“ bleibt in Workflows.
+ * „Chance gewonnen → Rechnung“ ist eine eigene Definition (WorkflowVorlagen); Workflows führt nur noch die alten Läufe weiter.
  */
 final class WorkflowEngine
 {
+    /** Schritt-Typen mit Eingabefeldern für eine E-Mail in der Laufansicht. */
+    public const MAIL_TYPEN = ['mail_senden', 'rechnung_senden'];
+
     public function __construct(private PDO $pdo, private int $orgId)
     {
     }
@@ -23,6 +26,18 @@ final class WorkflowEngine
     {
         $ausloeser = WorkflowKatalog::ausloeser((string)($definition['ausloeser'] ?? '')) ?? throw new InvalidArgumentException('Unbekannter Auslöser.');
         $schritte = array_values((array)($definition['schritte'] ?? []));
+        $typen = array_column($schritte, 'typ');
+        // Wie beim früher fest eingebauten Ablauf: Wer die App „Rechnungen“ nicht nutzen darf, startet keinen Rechnungs-Workflow
+        if (in_array('rechnung_aus_chance', $typen, true) && $benutzerId !== null) {
+            $org = (new Organisationen($this->pdo))->nachId($this->orgId);
+            if ($org === null || !Apps::an(Apps::mitBenutzer($org, (new Benutzer($this->pdo, $this->orgId))->nachId($benutzerId) ?? []), 'rechnungen')) {
+                return null;
+            }
+        }
+        // Hat die Chance noch einen Lauf aus der Zeit des fest eingebauten Ablaufs, führt dieser weiter
+        if (in_array('rechnung_aus_chance', $typen, true) && (new Workflows($this->pdo, $this->orgId))->laufZuBezug('chance_gewonnen', $bezugId) !== null) {
+            return null;
+        }
         $schnappschuss = Tresor::werteZu($this->orgId, 'kbs_workflow_laeufe', [
             'definition_name' => (string)$definition['name'],
             'definition_json' => json_encode(['name' => (string)$definition['name'], 'bereich' => (string)$definition['bereich'], 'ausloeser' => (string)$definition['ausloeser'],
@@ -40,7 +55,6 @@ final class WorkflowEngine
                 $neu->execute([$this->orgId, $laufId, 's' . ($i + 1), 'geplant']);
             }
             $this->pdo->commit();
-            return $laufId;
         } catch (PDOException $ex) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
@@ -50,6 +64,49 @@ final class WorkflowEngine
             }
             throw $ex;
         }
+        $this->sofortSchritte($laufId, $schritte, (string)$ausloeser['bezug'], $bezugId, $benutzerId);
+        return $laufId;
+    }
+
+    /** Führt die Schritte mit 'sofort' gleich beim Auslösen aus (sie verändern nichts Verbindliches). */
+    private function sofortSchritte(int $laufId, array $schritte, string $bezugTyp, int $bezugId, ?int $benutzerId): void
+    {
+        foreach ($schritte as $i => $s) {
+            if (empty(WorkflowKatalog::SCHRITTE[$s['typ'] ?? '']['sofort'])) {
+                continue;
+            }
+            $nr = 's' . ($i + 1);
+            try {
+                $benutzer = $benutzerId === null ? [] : ((new Benutzer($this->pdo, $this->orgId))->nachId($benutzerId) ?? []);
+                $r = $this->schritt($laufId, $nr, [], $s, ['typ' => $bezugTyp, 'id' => $bezugId], $benutzer, '', null);
+                $this->setzeSchritt($laufId, $nr, 'erledigt', $r['meldung'], $r['verweis_typ'], $r['verweis_id']);
+            } catch (Throwable $ex) {
+                $this->setzeSchritt($laufId, $nr, 'fehler', $ex instanceof EingabeFehler ? $ex->getMessage() : 'Technischer Fehler beim Ausführen des Schritts.');
+                $this->setzeLauf($laufId, 'fehler');
+                return;
+            }
+        }
+    }
+
+    /** Neuester Lauf zur Verkaufschance, der eine Rechnung anlegt (mit 'id', 'status', 'definition'), sonst null. */
+    public function rechnungsLauf(int $chanceId): ?array
+    {
+        $stmt = $this->pdo->prepare("SELECT id, status, definition_json FROM kbs_workflow_laeufe WHERE org_id = ? AND bezug_typ = 'chance' AND bezug_id = ? AND workflow LIKE 'def\\_%' ORDER BY id DESC");
+        $stmt->execute([$this->orgId, $chanceId]);
+        foreach ($stmt->fetchAll() as $z) {
+            $def = json_decode((string)$z['definition_json'], true);
+            if (is_array($def) && in_array('rechnung_aus_chance', array_column((array)($def['schritte'] ?? []), 'typ'), true)) {
+                return ['id' => (int)$z['id'], 'status' => (string)$z['status'], 'definition' => $def];
+            }
+        }
+        return null;
+    }
+
+    /** Rechnung der Verkaufschance oder null. */
+    public function chancenRechnung(int $chanceId): ?array
+    {
+        $rid = (new Crm($this->pdo, $this->orgId))->nachId($chanceId)['rechnung_id'] ?? null;
+        return $rid === null ? null : (new Rechnungen($this->pdo, $this->orgId))->nachId((int)$rid);
     }
 
     /**
@@ -105,9 +162,10 @@ final class WorkflowEngine
             $l['schritte'][] = [
                 'schritt' => 's' . ($i + 1), 'typ' => $typ, 'name' => WorkflowKatalog::SCHRITTE[$typ]['name'] ?? $typ,
                 'status' => $z['status'], 'meldung' => $z['meldung'], 'verweis_typ' => $z['verweis_typ'], 'verweis_id' => $z['verweis_id'], 'zeitpunkt' => $z['zeitpunkt'],
-                'vorschau' => $mitVorschau ? $this->vorschau($schritt, $bezug, (string)($def['ausloeser'] ?? '')) : '',
+                'vorschau' => !$mitVorschau ? '' : ($typ === 'rechnung_stellen' ? $this->stellenVorschau((int)$l['bezug_id']) : $this->vorschau($schritt, $bezug, (string)($def['ausloeser'] ?? ''))),
                 'eingabe' => !$mitVorschau ? null : match ($typ) {
                     'mail_senden' => $this->mailEingabe($schritt, $z['eingabe'] ?? null, (string)$l['bezug_typ'], (int)$l['bezug_id'], $bezug),
+                    'rechnung_senden' => $this->rechnungsMailEingabe($schritt, $z['eingabe'] ?? null, (int)$l['bezug_id'], $bezug),
                     'projekt_anlegen' => $this->projektEingabe($z['eingabe'] ?? null, (int)$l['bezug_id']),
                     'chance_anlegen' => $this->chanceEingabe($z['eingabe'] ?? null, $bezug),
                     default => null,
@@ -196,7 +254,7 @@ final class WorkflowEngine
                     'verantwortlich_id' => is_string($p['verantwortlich_id'] ?? null) ? $p['verantwortlich_id'] : ''];
                 continue;
             }
-            if ($s['typ'] !== 'mail_senden' || $s['status'] === 'erledigt') {
+            if (!in_array($s['typ'], self::MAIL_TYPEN, true) || $s['status'] === 'erledigt') {
                 continue;
             }
             $m = is_array($roh[$s['schritt']] ?? null) ? $roh[$s['schritt']] : throw new EingabeFehler('Die Angaben zu einer E-Mail fehlen. Bitte die Seite neu laden.');
@@ -254,7 +312,7 @@ final class WorkflowEngine
                 }
                 continue;
             }
-            if ($o['typ'] !== 'mail_senden') {
+            if (!in_array($o['typ'], self::MAIL_TYPEN, true)) {
                 continue;
             }
             $neu = $eingaben[$o['schritt']] ?? null;
@@ -276,7 +334,7 @@ final class WorkflowEngine
         $this->pdo->prepare('UPDATE kbs_workflow_laeufe SET ausgefuehrt_von = ?, ausgefuehrt_am = ? WHERE id = ? AND org_id = ?')
             ->execute([isset($benutzer['id']) ? (int)$benutzer['id'] : null, date('Y-m-d H:i:s'), $laufId, $this->orgId]);
         foreach ($offen as $o) {
-            if (in_array($o['typ'], ['mail_senden', 'projekt_anlegen', 'chance_anlegen'], true)) {
+            if (in_array($o['typ'], [...self::MAIL_TYPEN, 'projekt_anlegen', 'chance_anlegen'], true)) {
                 $this->setzeEingabe($laufId, $o['schritt'], $o['eingabe']);
             }
         }
@@ -320,7 +378,14 @@ final class WorkflowEngine
     /** Text mit eingesetzten Platzhaltern (genau einmal); fehlt der Bezug, bleibt die Vorlage stehen. */
     private static function fuellen(string $text, ?array $bezug): string
     {
-        return $bezug === null ? $text : WorkflowKatalog::einsetzen($text, $bezug['werte']);
+        if ($bezug === null) {
+            return $text;
+        }
+        // Gespeicherte Bestell-Workflows beginnen noch mit der festen Anrede: durch die des Lieferanten ersetzen
+        if (isset($bezug['werte']['{anrede}'])) {
+            $text = (string)preg_replace('/^\s*Sehr geehrte Damen und Herren,/u', '{anrede}', $text);
+        }
+        return WorkflowKatalog::einsetzen($text, $bezug['werte']);
     }
 
     private static function inTagen(int $tage): string
@@ -371,6 +436,82 @@ final class WorkflowEngine
             'text' => self::fuellen((string)($schritt['text'] ?? ''), $bezug),
             'senden' => true,
         ]);
+    }
+
+    /** Wie mailEingabe() für die Rechnungsmail: Empfänger und Standardtext kommen von der Rechnung der Chance. */
+    private function rechnungsMailEingabe(array $schritt, ?string $gespeichert, int $chanceId, ?array $bezug): array
+    {
+        if (is_array(json_decode((string)$gespeichert, true))) {
+            return $this->mailEingabe($schritt, $gespeichert, 'chance', $chanceId, $bezug);
+        }
+        $r = $this->chancenRechnung($chanceId);
+        $v = $r === null ? ['an' => '', 'betreff' => '', 'text' => ''] : (new Rechnungen($this->pdo, $this->orgId))->mailVorgabe($r);
+        $betreff = self::betreffZeile((string)($schritt['betreff'] ?? ''), $bezug);
+        $text = self::fuellen((string)($schritt['text'] ?? ''), $bezug);
+        return self::eingabeBereinigt(['an' => $v['an'], 'betreff' => $betreff !== '' ? $betreff : $v['betreff'], 'text' => $text !== '' ? $text : $v['text'], 'senden' => true]);
+    }
+
+    /** Was beim Stellen passiert, samt allem, was es verhindert: Nummer, Fälligkeit, Forderungsbuchung, Archiv. */
+    private function stellenVorschau(int $chanceId): string
+    {
+        $r = $this->chancenRechnung($chanceId);
+        if ($r === null) {
+            return 'Achtung: Zur Chance gibt es noch keinen Rechnungsentwurf.';
+        }
+        if ($r['status'] !== 'entwurf') {
+            return 'Die Rechnung ' . $r['nummer'] . ' ist schon gestellt.';
+        }
+        $rech = new Rechnungen($this->pdo, $this->orgId);
+        $zeilen = [];
+        $fehlt = $rech->fehlendeAngaben();
+        if ($fehlt !== []) {
+            $zeilen[] = 'Achtung: Für eine ordnungsgemäße Rechnung fehlen Angaben eurer Organisation: ' . implode(', ', $fehlt) . ' (Einstellungen → Organisation).';
+        }
+        if ($rech->fibuModus() === 'doppik') {
+            $jahr = (new DpJahre($this->pdo, $this->orgId))->fuerDatum($r['datum']);
+            if ($jahr !== null && (int)$jahr['gesperrt'] === 1) {
+                $zeilen[] = 'Achtung: Das Geschäftsjahr ' . $jahr['jahr'] . ' ist gesperrt – die Forderung kann nicht gebucht werden.';
+            }
+        }
+        $zeilen[] = 'Die Rechnung bekommt die nächste feste Nummer, Datum ' . datumDe($r['datum']) . ', fällig am ' . datumDe($r['faellig_am']) . '. Danach ist sie unveränderlich.';
+        foreach ($rech->forderungVorschau($r) as $z) {
+            $zeilen[] = 'Buchung ' . $z['konto'] . ' ' . $z['bezeichnung'] . ': ' . ($z['soll'] ? 'Soll ' . Geld::format($z['soll'], true) : 'Haben ' . Geld::format($z['haben'], true));
+        }
+        $unterlagen = count(array_filter((new Crm($this->pdo, $this->orgId))->unterlagen($chanceId), fn($u) => $u['status'] === 'aktiv'));
+        if ($unterlagen > 0) {
+            $zeilen[] = 'Unterlagen der Chance im Archiv: ' . $unterlagen . ' (werden nicht erneut abgelegt).';
+        }
+        return implode("\n", $zeilen);
+    }
+
+    /** @return array{meldung:string,verweis_typ:string,verweis_id:int} */
+    private function rechnungStellen(array $bezug): array
+    {
+        $rech = new Rechnungen($this->pdo, $this->orgId);
+        $r = $this->chancenRechnung($bezug['id']) ?? throw new EingabeFehler('Zur Chance gibt es keine Rechnung (mehr). Bitte an der Chance „Rechnung erstellen“ wählen.');
+        $id = (int)$r['id'];
+        if ($r['status'] === 'storniert') {
+            throw new EingabeFehler('Die Rechnung ist storniert.');
+        }
+        if ($r['status'] !== 'entwurf') {
+            return ['meldung' => 'Rechnung ' . $r['nummer'] . ' war bereits gestellt.', 'verweis_typ' => 'rechnung', 'verweis_id' => $id];
+        }
+        $nummer = $rech->stellen($id);
+        $meldung = 'Rechnung ' . $nummer . ' gestellt, Fälligkeit ' . datumDe($r['faellig_am']) . '.';
+        // Ab hier ist die Rechnung gestellt: Die Zusatzangaben dürfen den Schritt nicht mehr scheitern lassen
+        try {
+            if ($rech->nachId($id)['forderung_buchung_id'] !== null) {
+                $meldung .= ' Forderung in der FIBU gebucht.';
+            } elseif ($rech->fibuModus() === 'euer') {
+                $meldung .= ' Gebucht wird beim Zahlungseingang (Zuflussprinzip).';
+            }
+            if (Archiv::fuerOrg($this->pdo, $this->orgId)?->zuBezug('rechnung', $id)) {
+                $meldung .= ' PDF im Archiv abgelegt.';
+            }
+        } catch (Throwable $ex) {
+            error_log('[KBS] Workflow: Angaben zur gestellten Rechnung ' . $id . ' gescheitert: ' . $ex->getMessage());
+        }
+        return ['meldung' => $meldung, 'verweis_typ' => 'rechnung', 'verweis_id' => $id];
     }
 
     /**
@@ -517,6 +658,7 @@ final class WorkflowEngine
             'benachrichtigung' => 'An: ' . $this->benutzerName((int)($schritt['empfaenger_id'] ?? 0)) . $this->empfaengerWarnung($schritt, $ausloeser) . "\nBetreff: " . self::betreffZeile((string)($schritt['betreff'] ?? ''), $bezug)
                 . "\n\n" . $fuelle((string)($schritt['text'] ?? '')),
             'chance_schritt' => $fuelle((string)($schritt['text'] ?? '')) . "\n" . self::inTagen((int)($schritt['tage'] ?? 0)),
+            'rechnung_aus_chance' => 'Legt beim Auslösen den Rechnungsentwurf aus der Verkaufschance an.',
             'bestellung_vermerkt' => 'Setzt die Bestellung auf „bestellt“, wenn in diesem Lauf eine E-Mail gesendet wurde.',
             'chance_anlegen' => 'Legt zum Empfänger eine Verkaufschance in der Phase „Neu“ an (Verantwortlich: wer ausführt, sofern nicht geändert).',
             'projekt_anlegen' => 'Legt aus der Verkaufschance ein Kundenprojekt an (Status „geplant“, Projektleitung: wer ausführt, sofern nicht geändert).',
@@ -582,6 +724,13 @@ final class WorkflowEngine
                 return $this->chanceSchritt($schritt, $bezug, $benutzerId);
             case 'rechnung_entwurf':
                 return $this->rechnungsentwurf($schritt, $bezug);
+            case 'rechnung_aus_chance':
+                $rid = (new Rechnungen($this->pdo, $this->orgId))->ausChance($bezug['id']);
+                return ['meldung' => 'Entwurf liegt vor – Positionen und Empfänger lassen sich vor dem Ausführen bearbeiten.', 'verweis_typ' => 'rechnung', 'verweis_id' => $rid];
+            case 'rechnung_stellen':
+                return $this->rechnungStellen($bezug);
+            case 'rechnung_senden':
+                return $this->mailSenden($laufId, $nr, $eingabe ?? [], $bezug, $benutzer, $absender, true);
             case 'chance_anlegen':
                 return $this->chanceAnlegen($bezug, $eingabe ?? [], $benutzerId);
             case 'projekt_anlegen':
@@ -593,11 +742,19 @@ final class WorkflowEngine
     }
 
     /**
-     * Sendet die Mail eines Mailschritts an genau eine Adresse (vom Postfach des Handelnden, sonst der Organisation), ohne Anhänge.
-     * @return array{meldung:string,verweis_typ:null,verweis_id:null,status?:string}
+     * Sendet die Mail eines Mailschritts an genau eine Adresse (vom Postfach des Handelnden, sonst der Organisation), ohne Anhänge;
+     * mit $mitRechnung die Rechnung der Chance als PDF (samt ihren Anhängen).
+     * @return array{meldung:string,verweis_typ:?string,verweis_id:?int,status?:string}
      */
-    private function mailSenden(int $laufId, string $nr, array $eingabe, array $bezug, array $benutzer, string $absender): array
+    private function mailSenden(int $laufId, string $nr, array $eingabe, array $bezug, array $benutzer, string $absender, bool $mitRechnung = false): array
     {
+        $r = null;
+        if ($mitRechnung) {
+            $r = $this->chancenRechnung($bezug['id']) ?? throw new EingabeFehler('Zur Chance gibt es keine Rechnung (mehr).');
+            if ($r['versendet_am'] !== null) {
+                return ['meldung' => 'Die Rechnung wurde schon am ' . date('d.m.Y', strtotime((string)$r['versendet_am'])) . ' an ' . $r['versendet_an'] . ' gesendet.', 'verweis_typ' => 'rechnung', 'verweis_id' => (int)$r['id']];
+            }
+        }
         if (empty($eingabe['senden'])) {
             $grund = isset($eingabe['unklar']) ? 'Nicht erneut gesendet: Beim letzten Versuch blieb offen, ob die Mail schon rausging. Bitte im Postfach prüfen.' : 'Nicht gesendet (Häkchen entfernt).';
             return ['meldung' => $grund, 'verweis_typ' => null, 'verweis_id' => null, 'status' => 'uebersprungen'];
@@ -620,7 +777,13 @@ final class WorkflowEngine
         unset($eingabe['unklar']);
         $this->setzeEingabe($laufId, $nr, ['senden' => false, 'unklar' => bin2hex(random_bytes(8))] + $eingabe);
         try {
-            MarketingMail::geschaeftlichSenden($org, $absender, $an, '', $betreff, $text, [], (int)($benutzer['id'] ?? 0));
+            if ($r !== null) {
+                (new Rechnungen($this->pdo, $this->orgId))->perMailSenden((int)$r['id'], $an, $betreff, $text, (int)($benutzer['id'] ?? 0), $absender);
+            } else {
+                MarketingMail::geschaeftlichSenden($org, $absender, $an, '', $betreff, $text, [], (int)($benutzer['id'] ?? 0));
+            }
+        } catch (PDOException $ex) {
+            throw $ex; // Datenbankfehler nach dem Versand: Der Ausgang bleibt als offen vermerkt
         } catch (EingabeFehler $ex) {
             $this->setzeEingabe($laufId, $nr, $eingabe);
             throw $ex; // z. B. kein Postfach eingerichtet: Die Meldung nennt schon den Weg in die Einstellungen
@@ -630,6 +793,9 @@ final class WorkflowEngine
             throw new EingabeFehler('Die E-Mail konnte nicht gesendet werden: ' . $ex->getMessage());
         }
         // Ab hier ist die Mail raus: Nichts darf den Schritt mehr scheitern lassen, sonst würde „Erneut versuchen“ sie noch einmal senden
+        if ($r !== null) { // den Verlaufseintrag an der Chance schreibt schon perMailSenden()
+            return ['meldung' => 'Rechnung als PDF an ' . $an . ' gesendet.', 'verweis_typ' => 'rechnung', 'verweis_id' => (int)$r['id']];
+        }
         try {
             $this->mailImVerlauf($bezug, $benutzer, 'E-Mail an ' . $an . ' gesendet: ' . $betreff . "\n\n" . $text);
         } catch (Throwable $ex) {

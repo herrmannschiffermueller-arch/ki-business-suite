@@ -449,79 +449,33 @@
     verlauf.appendChild(li);
   }
 
-  // ---------- Bild und Video (Venice) ----------
+  // ---------- Bilder (Stability über Amazon Bedrock) ----------
   const medienUrl = wurzel.dataset.medien || null;
-  const startFeld = document.getElementById('startbild-feld');
-  const startDatei = document.getElementById('startbild-datei');
-  let startbild = JSON.parse(wurzel.dataset.startbild || 'null');
   const mediumArt = () => modellWahl?.selectedOptions[0]?.dataset.medium || '';
 
-  async function medienAnfrage(daten) {
-    const koerper = daten instanceof FormData ? daten : new URLSearchParams(daten);
-    const antwort = await fetch(medienUrl, { method: 'POST', headers: { 'X-CSRF-Token': csrf }, body: koerper, credentials: 'same-origin' });
-    const json = await antwort.json().catch(() => null);
-    if (!json?.ok) throw Object.assign(new Error(json?.fehler || 'Unerwartete Antwort vom Server (' + antwort.status + ').'), { status: antwort.status });
-    return json;
-  }
-
-  function mediumText(box, text, dreht = false) {
+  function mediumText(box, text) {
     const p = document.createElement('p');
     p.className = 'flex items-center gap-2 rounded-2xl border border-linie bg-flaeche px-4 py-3 text-sm text-leise';
-    if (dreht) p.innerHTML = kern('wa-kern-mini wa-kern-aktiv');
     p.appendChild(document.createTextNode(text));
     box.replaceChildren(p);
   }
 
   function mediumFuellen(box, m) {
-    if (m.status === 'laeuft') {
-      mediumText(box, 'Erzeuge das Video, das dauert einige Minuten …', true);
-      mediumAbwarten(box, m);
-      return;
-    }
     if (m.status !== 'fertig') {
-      mediumText(box, m.status === 'fehler' ? m.meldung : 'Dieses Bild oder Video wurde nach einem Tag gelöscht.');
+      mediumText(box, m.status === 'fehler' ? m.meldung : 'Dieses Bild wurde nach einem Tag gelöscht.');
       return;
     }
     const url = medienUrl + '?id=' + encodeURIComponent(m.id);
-    const el = document.createElement(m.art === 'video' ? 'video' : 'img');
+    const el = document.createElement('img');
     el.className = 'max-h-[28rem] max-w-full rounded-xl border border-linie bg-flaeche';
-    if (m.art === 'video') {
-      el.controls = true;
-      el.playsInline = true;
-      el.preload = 'metadata';
-    } else {
-      el.alt = 'Erzeugtes Bild';
-    }
+    el.alt = 'Erzeugtes Bild';
     el.src = url;
     const link = document.createElement('a');
     link.className = 'mt-1 block text-xs text-leise underline hover:text-tinte';
     link.href = url + '&laden=1';
     link.setAttribute('download', '');
-    link.textContent = m.art === 'video' ? 'Video herunterladen' : 'Bild herunterladen';
+    link.textContent = 'Bild herunterladen';
     box.replaceChildren(el, link);
-  }
-
-  // Immer erst nach der Antwort neu fragen: nie zwei Abfragen gleichzeitig
-  // Hakt es, wird der Grund gezeigt und seltener gefragt (das fertige Video würde sonst alle 5 s neu geladen)
-  function mediumAbwarten(box, m, fehlschlaege = 0, pause = 5000) {
-    setTimeout(async () => {
-      try {
-        const json = await medienAnfrage({ aktion: 'stand', id: m.id });
-        if (json.medium.status !== 'laeuft') {
-          mediumFuellen(box, json.medium);
-          return;
-        }
-        const meldung = json.medium.meldung;
-        mediumText(box, 'Erzeuge das Video, das dauert einige Minuten …' + (meldung ? ' ' + meldung : ''), true);
-        mediumAbwarten(box, m, 0, meldung ? 30000 : 5000);
-      } catch (fehler) {
-        if (fehler.status === 401) { mediumText(box, fehler.message); return; }
-        console.error(fehler);
-        const oft = fehlschlaege >= 2;
-        if (oft) mediumText(box, 'Der Stand des Videos lässt sich gerade nicht abfragen: ' + fehler.message + ' Ich versuche es weiter.', true);
-        mediumAbwarten(box, m, fehlschlaege + 1, oft ? 30000 : 5000);
-      }
-    }, pause);
   }
 
   function mediumBlase(m) {
@@ -533,46 +487,7 @@
     li.appendChild(box);
     verlauf.appendChild(li);
     mediumFuellen(box, m);
-    if (m.art === 'bild' && m.status === 'fertig' && startbild?.quelle !== 'upload') {
-      startbild = { quelle: 'bild' };
-      startbildZeigen();
-    }
     li.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }
-
-  function startbildZeigen(meldung = '') {
-    if (!startFeld) return;
-    const hochgeladen = startbild?.quelle === 'upload';
-    // Dateinamen stammen vom Rechner des Benutzers: nur als Text einsetzen
-    document.getElementById('startbild-name').textContent = meldung
-      || 'Startbild: ' + (hochgeladen ? startbild.name : startbild ? 'zuletzt erzeugtes Bild' : 'noch keines');
-    document.getElementById('startbild-weg').hidden = !hochgeladen;
-  }
-
-  async function startbildAnfrage(daten) {
-    try {
-      startbild = (await medienAnfrage(daten)).startbild;
-      startbildZeigen();
-    } catch (fehler) {
-      startbildZeigen(fehler.message);
-    }
-  }
-
-  if (startFeld) {
-    document.getElementById('startbild-knopf').addEventListener('click', () => startDatei.click());
-    document.getElementById('startbild-weg').addEventListener('click', () => startbildAnfrage({ aktion: 'startbild-entfernen' }));
-    startDatei.addEventListener('change', () => {
-      const datei = startDatei.files[0];
-      startDatei.value = '';
-      if (!datei) return;
-      if (datei.size > 10 * 1024 * 1024) { startbildZeigen('„' + datei.name + '“ ist größer als 10 MB.'); return; }
-      startbildZeigen('„' + datei.name + '“ wird hochgeladen …');
-      const daten = new FormData();
-      daten.append('aktion', 'startbild');
-      daten.append('datei', datei);
-      startbildAnfrage(daten);
-    });
-    startbildZeigen();
   }
 
   if (medienUrl) {
@@ -585,11 +500,9 @@
     const hinweis = document.getElementById('medien-hinweis');
     if (hinweis) {
       hinweis.hidden = !art;
-      hinweis.textContent = art === 'bild' ? 'Bildmodell: Deine Eingabe ist die Bildbeschreibung und geht an Venice. Jedes Bild kostet rund 0,07 $ Guthaben.'
-        : art === 'video' ? 'Videomodell: Beschreibe die Bewegung. Vor dem Start siehst du den Preis. Startbild und Beschreibung gehen an Venice.' : '';
+      hinweis.textContent = art === 'bild' ? 'Bildmodell: Deine Eingabe ist die Bildbeschreibung und geht über Amazon Bedrock an Stability AI (Region Oregon, USA). Jedes Bild kostet einige Cent.' : '';
     }
-    if (startFeld) startFeld.hidden = art !== 'video';
-    feld.placeholder = art === 'bild' ? 'Bild beschreiben …' : art === 'video' ? 'Bewegung im Video beschreiben …' : platzhalter;
+    feld.placeholder = art === 'bild' ? 'Bild beschreiben …' : platzhalter;
   }
   medienHinweis();
   modellWahl?.addEventListener('change', medienHinweis);
@@ -741,7 +654,7 @@
     try { await senden({ aktion: 'neu' }); window.location.reload(); } catch (fehler) { alert(fehler.message); }
   }
   document.querySelector('[data-neues-gespraech]')?.addEventListener('click', neuesGespraech);
-  // Reine Chat-Modelle (Venice): Hinweis, was sie nicht sehen
+  // Reine Chat-Modelle (Bildmodelle): Hinweis, was sie nicht sehen
   function modellHinweis() {
     const hinweis = document.getElementById('nurchat-hinweis');
     if (hinweis) hinweis.hidden = !modellWahl?.selectedOptions[0]?.hasAttribute('data-nurchat');
@@ -837,7 +750,7 @@
   document.querySelectorAll('[data-vorschlag]').forEach((b) => b.addEventListener('click', () => fragen(b.textContent.trim())));
   verlauf.lastElementChild?.scrollIntoView({ block: 'end' });
 
-  // Frage von der Übersicht: sofort stellen; bei Bild-/Videomodellen (kostenpflichtig) nur ins Feld setzen
+  // Frage von der Übersicht: sofort stellen; bei Bildmodellen (kostenpflichtig) nur ins Feld setzen
   const vorfrage = document.getElementById('webagent').dataset.vorfrage;
   if (vorfrage) {
     const wahl = document.getElementById('modell-wahl');

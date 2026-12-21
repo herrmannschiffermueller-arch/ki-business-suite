@@ -43,6 +43,14 @@ final class MinimalPdf
         '„' => 333, '“' => 333, '–' => 556, '—' => 1000, '·' => 278, '§' => 556,
     ];
 
+    /** Zeichen, die in Helvetica-Bold breiter sind als im Normalschnitt. */
+    private const BREITEN_FETT = [
+        'A' => 722, 'B' => 722, 'J' => 556, 'K' => 722, 'L' => 611,
+        'b' => 611, 'c' => 556, 'd' => 611, 'f' => 333, 'g' => 611, 'h' => 611, 'i' => 278, 'j' => 278, 'k' => 556, 'l' => 278,
+        'm' => 889, 'n' => 611, 'o' => 611, 'p' => 611, 'q' => 611, 'r' => 389, 's' => 556, 't' => 333, 'u' => 611, 'v' => 556,
+        'w' => 778, 'x' => 556, 'y' => 556, 'ö' => 611, 'ü' => 611, '!' => 333, '?' => 611, ':' => 333, ';' => 333,
+    ];
+
     /** @var string[] */
     private array $pages = [];
     private float $y = 0.0;
@@ -104,6 +112,16 @@ final class MinimalPdf
     public function breite(string $text, float $groesse = 10.0): float
     {
         return $this->textbreite($text, $groesse);
+    }
+
+    /** Breite eines fett gesetzten Textes in PDF-Punkten (Helvetica-Bold). */
+    public function breiteFett(string $text, float $groesse = 10.0): float
+    {
+        $einheiten = 0;
+        foreach (mb_str_split($text) as $zeichen) {
+            $einheiten += self::BREITEN_FETT[$zeichen] ?? self::ZEICHENBREITEN[$zeichen] ?? 556;
+        }
+        return $einheiten * $groesse / 1000;
     }
 
     /** Text rechtsbündig mit der rechten Kante bei $xRechts. */

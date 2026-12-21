@@ -26,7 +26,7 @@ $kid = $mA->kampagneSpeichern(null, ['name' => 'Frühjahrsaktion', 'briefing' =>
     'followup' => 1, 'followup_tage' => 7, 'followup_text' => "{anrede},\n\nkurze Nachfrage zu unserer Mail.", 'tracking' => 1], $ua);
 $k = $mA->kampagne($kid);
 pruefe($k['name'] === 'Frühjahrsaktion' && (int)$k['followup_tage'] === 7 && (int)$k['tracking'] === 1, 'Kampagne gespeichert');
-$rohDb = Db::verbinden(TEST_DB_NAME);
+$rohDb = Db::verbinden(KBS_TEST_DB);
 $rohDb->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]); // liest ohne Entschlüsseln
 $roh = $rohDb->query("SELECT name FROM kbs_mkt_kampagnen WHERE id = $kid")->fetchColumn();
 pruefe(Tresor::istVerschluesselt($roh), 'Kampagnenname steht verschlüsselt in der Datenbank');
@@ -75,7 +75,7 @@ $attrappe = new class ($antworten, $anfragen) implements KiModell {
         return array_shift($this->antworten);
     }
 };
-Agent::schluesselSpeichern($pdo, $oa, 'mistral', 'test-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $oa, 'bedrock', 'test-schluessel-123', 'openai.gpt-oss-20b', 'eu-central-1');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$oa]);
 pruefe(MarketingAgent::verfuegbar((new Organisationen($pdo))->nachId($oa)), 'Mit KI-Modell ist der Marketing-Agent verfügbar');
 $antworten = [

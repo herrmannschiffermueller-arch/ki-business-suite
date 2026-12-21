@@ -241,7 +241,9 @@ final class Auth
             return null;
         }
         if (time() - (int)($_SESSION['zuletzt'] ?? 0) > self::LEERLAUF_SEKUNDEN) {
+            [$orgId, $benutzerId] = [(int)$_SESSION['org_id'], (int)$_SESSION['benutzer_id']];
             self::abmelden();
+            Datensicherung::nachAbmeldung($orgId, $benutzerId);
             return null;
         }
         $stmt = $this->pdo->prepare("SELECT b.id, b.org_id, b.benutzername, b.name, b.email, b.rolle, b.aktiv, b.profilbild, b.passwort_wechseln, b.apps_gesperrt, b.apps_frei, o.apps_aus, o.testzeitraum, o.freigegeben_am, o.paket FROM kbs_benutzer b JOIN kbs_organisationen o ON o.id = b.org_id WHERE b.id = ? AND b.org_id = ? AND o.freigabe_status = 'freigegeben'");

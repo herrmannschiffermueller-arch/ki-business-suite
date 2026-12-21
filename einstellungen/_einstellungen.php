@@ -8,6 +8,10 @@ $unterNav = [['Mein Profil', 'einstellungen/index.php', 'profil'], ['E-Mail-Desi
 if ($istAdmin) {
     $unterNav[] = ['Organisation', 'einstellungen/organisation.php', 'organisation'];
     $unterNav[] = ['Benutzer', 'einstellungen/benutzer.php', 'benutzer'];
+    if (appAn('rechnungen')) {
+        $unterNav[] = ['Rechnungsvorlage', 'einstellungen/rechnungsvorlage.php', 'rechnungsvorlage'];
+    }
+    $unterNav[] = ['Briefvorlage', 'einstellungen/briefvorlage.php', 'briefvorlage'];
     if (appAn('mitglieder')) {
         $unterNav[] = ['Mitgliedsbeiträge', 'einstellungen/beitraege.php', 'beitraege'];
     }
@@ -16,10 +20,9 @@ if ($istAdmin) {
     if (appAn('webagent')) {
         $unterNav[] = ['KI-Assistent', 'einstellungen/webagent.php', 'webagent'];
     }
-    if (Apps::imTestmodus($ich['org'])) {
-        $unterNav[] = ['Kunde werden', 'einstellungen/kunde-werden.php', 'kunde'];
-    } else {
+    // Im Testzeitraum führt der Link im Hinweisband zu „Kunde werden“, dort gibt es keinen eigenen Reiter.
+    if (!Apps::imTestmodus($ich['org'])) {
         $unterNav[] = ['Apps & Kosten', 'einstellungen/apps.php', 'apps'];
     }
-    $unterNav[] = ['Datenexport', 'einstellungen/daten.php', 'daten'];
+    $unterNav[] = ['Datensicherung', 'einstellungen/datensicherung.php', 'datensicherung'];
 }

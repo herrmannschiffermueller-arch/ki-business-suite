@@ -6,8 +6,8 @@ declare(strict_types=1);
  * nur ein Beitrag im eigenen Profil (Text, optional ein Bild), erst nach Freigabe im Browser. Lesen erlaubt LinkedIn
  * ohne Partnerprogramm nicht.
  *
- * Das Bild stammt aus der Bildablage des KI-Assistenten (AgentMedien: hochgeladenes Startbild oder zuletzt erzeugtes
- * Bild, nur Organisation des Betreibers). Die Nummer steht in der Freigabe; gepostet wird genau dieses Bild.
+ * Das Bild stammt aus der Bildablage des KI-Assistenten (AgentMedien: zuletzt erzeugtes Bild, wo Bildmodelle
+ * eingerichtet sind). Die Nummer steht in der Freigabe; gepostet wird genau dieses Bild.
  */
 final class AgentLinkedIn
 {
@@ -30,10 +30,10 @@ final class AgentLinkedIn
         return Agent::lokal($org) || !Konnektor::darf($org, $benutzerId, 'linkedin', $pdo) ? null : new self($pdo, $org, $benutzerId);
     }
 
-    /** Bildablage des Benutzers (nur wo Bild und Video verfügbar sind), sonst null. */
+    /** Bildablage des Benutzers (nur wo Bildmodelle eingerichtet sind), sonst null. */
     private function medien(): ?AgentMedien
     {
-        return isset(KiModelle::zugaenge((int)$this->org['id'], $this->pdo)['venice']) ? new AgentMedien($this->pdo, $this->org, $this->benutzerId, new VeniceMedien('')) : null;
+        return KiModelle::bildFrei((int)$this->org['id'], $this->pdo) ? new AgentMedien($this->pdo, $this->org, $this->benutzerId, new BedrockBild('', KiAnbieter::STABILITY_MODELL_STANDARD)) : null;
     }
 
     public function definitionen(): array

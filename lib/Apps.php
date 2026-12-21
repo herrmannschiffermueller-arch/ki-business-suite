@@ -42,7 +42,7 @@ final class Apps
     ];
 
     /** Immer enthalten, nicht schaltbar und nicht berechnet (fester Bestandteil der Suite). */
-    public const IMMER = ['kommunikation' => ['Kommunikation', 'E-Mails lesen, schreiben und beantworten im Stil der Organisation – für jeden Benutzer freigeschaltet'],
+    public const IMMER = ['kommunikation' => ['Kommunikation', 'E-Mails lesen, schreiben und beantworten und Geschäftsbriefe verfassen – für jeden Benutzer freigeschaltet'],
         'webagent' => ['KI-Assistent', 'Assistent für die Daten der Organisation – in jeder Organisation freigeschaltet'],
         'taschenrechner' => ['Taschenrechner', 'Werkzeug zum Rechnen mit MwSt, Speicher und Verlauf – für jeden Benutzer freigeschaltet'],
         'notizen' => ['Notizblock', 'Private Notizen mit Erinnerung und Anhängen – für jeden Benutzer freigeschaltet'],

@@ -340,7 +340,7 @@ final class Dauerbuchungen
         $heute ??= date('Y-m-d');
         $gebucht = 0;
         $fehler = [];
-        if ($this->faelligAnzahl($heute) === 0) {
+        if (Datensicherung::pausiert($this->orgId) || $this->faelligAnzahl($heute) === 0) {
             return ['gebucht' => 0, 'fehler' => []];
         }
         $stmt = $this->pdo->prepare("SELECT id FROM kbs_dauerbuchungen WHERE org_id = ? AND status = 'aktiv' AND naechster_termin <= ? ORDER BY id");

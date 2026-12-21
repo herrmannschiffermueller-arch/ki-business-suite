@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Vorlagen für eigene Workflows: Jede Organisation bekommt von jeder Vorlage genau einmal eine eigene, inaktive Kopie,
+ * Vorlagen für eigene Workflows: Jede Organisation bekommt von jeder Vorlage genau einmal eine eigene, inaktive Kopie (Ausnahme: Vorlagen mit 'aktiv'),
  * die sie frei anpassen, einschalten oder löschen kann. Angelegt wird, sobald die nötige App freigeschaltet ist (beim Nachrüsten,
  * bei der Registrierung und beim Ändern der Pakete). Was einmal vergeben war (kbs_workflow_vorlagen_vergeben), kommt nie wieder,
  * auch nicht nach dem Löschen. Bestehende Kopien werden nie überschrieben. Die Vorlagen kommen ohne organisationsspezifische
@@ -69,7 +69,7 @@ final class WorkflowVorlagen
             'name' => 'Bestellmail bei Freigabe einer Bestellung', 'bereich' => 'bestellungen', 'ausloeser' => 'bestellung_freigegeben', 'parameter' => [],
             'schritte' => [
                 ['typ' => 'mail_senden', 'betreff' => 'Bestellung {nummer}',
-                    'text' => "Sehr geehrte Damen und Herren,\n\nhiermit bestellen wir verbindlich:\n\n{positionen}\n\nNettosumme: {summe}\n\nBitte bestätigen Sie die Bestellung mit verbindlichem Liefertermin und geben Sie unsere Bestellnummer {nummer} auf Lieferschein und Rechnung an."],
+                    'text' => "{anrede}\n\nhiermit bestellen wir verbindlich:\n\n{positionen}\n\nNettosumme: {summe}\n\nBitte bestätigen Sie die Bestellung mit verbindlichem Liefertermin und geben Sie unsere Bestellnummer {nummer} auf Lieferschein und Rechnung an."],
                 ['typ' => 'bestellung_vermerkt'],
             ],
         ],
@@ -127,6 +127,11 @@ final class WorkflowVorlagen
             'name' => 'Chance stockt in der Phase', 'bereich' => 'crm', 'ausloeser' => 'chance_phase_dauer', 'parameter' => ['tage' => 30],
             'schritte' => [['typ' => 'hinweis',
                 'text' => "Die Verkaufschance „{titel}“ ({firma}, {wert}) steht seit {tage} Tagen auf „{phase}“. Bitte nachfassen oder die Phase aktualisieren."]],
+        ],
+        // Früher fest eingebauter Ablauf; als einzige Vorlage gleich eingeschaltet, damit nach dem Gewinn weiter die Rechnung entsteht
+        'chance_gewonnen_rechnung' => [
+            'name' => 'Verkaufschance gewonnen → Rechnung', 'bereich' => 'rechnungen', 'ausloeser' => 'chance_gewonnen', 'parameter' => [], 'aktiv' => true,
+            'schritte' => [['typ' => 'rechnung_aus_chance'], ['typ' => 'rechnung_stellen'], ['typ' => 'rechnung_senden']],
         ],
         'chance_gewonnen_dank' => [
             'name' => 'Dankesmail bei gewonnener Chance', 'bereich' => 'crm', 'ausloeser' => 'chance_gewonnen', 'parameter' => [],
@@ -226,7 +231,7 @@ final class WorkflowVorlagen
             'name' => 'Nachfrage bei Lieferverzug', 'bereich' => 'bestellungen', 'ausloeser' => 'bestellung_lieferverzug', 'parameter' => [],
             'schritte' => [[
                 'typ' => 'mail_senden', 'betreff' => 'Nachfrage zu Bestellung {nummer}',
-                'text' => "Sehr geehrte Damen und Herren,\n\nunsere Bestellung {nummer} sollte laut Zusage bis zum {liefertermin} geliefert werden. Bei uns ist die Ware bisher nicht vollständig eingegangen, die Lieferung ist seit {verzug_tage} Tagen überfällig.\n\nBitte teilen Sie uns mit, wann wir mit der Lieferung rechnen können.",
+                'text' => "{anrede}\n\nunsere Bestellung {nummer} sollte laut Zusage bis zum {liefertermin} geliefert werden. Bei uns ist die Ware bisher nicht vollständig eingegangen, die Lieferung ist seit {verzug_tage} Tagen überfällig.\n\nBitte teilen Sie uns mit, wann wir mit der Lieferung rechnen können.",
             ]],
         ],
     ];
@@ -245,13 +250,23 @@ final class WorkflowVorlagen
         $stmt->execute([$orgId]);
         $vergeben = $stmt->fetchAll(PDO::FETCH_COLUMN);
         $definitionen = new WorkflowDefinitionen($pdo, $orgId);
+        // Eingeschaltete Workflows, deren Auslöser es im Paket nicht gibt (früher im Verein angelegt): ausschalten, nicht löschen
+        $passend = WorkflowKatalog::imPaket($org);
+        foreach ($definitionen->liste() as $d) {
+            if ((int)$d['aktiv'] === 1 && $d['ausloeser'] !== 'manuell' && !isset($passend[$d['ausloeser']])) {
+                $definitionen->aktivSetzen((int)$d['id'], false, ['rolle' => 'admin']);
+            }
+        }
         $neu = [];
         foreach (self::VORLAGEN as $schluessel => $vorlage) {
-            if (in_array($schluessel, $vergeben, true) || !Apps::an($org, $vorlage['bereich'])) {
+            if (in_array($schluessel, $vergeben, true) || !Apps::an($org, $vorlage['bereich']) || !isset(WorkflowKatalog::imPaket($org)[$vorlage['ausloeser']])) {
                 continue;
             }
             try {
-                $definitionen->speichern(null, $vorlage, ['rolle' => 'admin']);
+                $id = $definitionen->speichern(null, $vorlage, ['rolle' => 'admin']);
+                if (!empty($vorlage['aktiv'])) {
+                    $definitionen->aktivSetzen($id, true, ['rolle' => 'admin']);
+                }
             } catch (EingabeFehler) {
                 continue; // z. B. eine für diese Organisation nicht freigeschaltete App im Schritt: beim nächsten Mal erneut versuchen
             }

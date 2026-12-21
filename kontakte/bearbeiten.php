@@ -10,7 +10,7 @@ if ($id > 0 && $k === null) {
     http_response_code(404);
     exit('Kontakt nicht gefunden.');
 }
-$w = $k ?? array_fill_keys(array_keys(Kontakte::FELDER), '') + ['typ' => ($_GET['typ'] ?? '') === 'firma' ? 'firma' : 'person', 'firma_id' => (int)($_GET['firma'] ?? 0) ?: '', 'kontakt_rolle' => '', 'kunde' => 1, 'lieferant' => 0, 'notiz' => '', 'land' => 'Deutschland'];
+$w = $k ?? array_fill_keys(array_keys(Kontakte::FELDER), '') + ['typ' => ($_GET['typ'] ?? '') === 'firma' ? 'firma' : 'person', 'firma_id' => (int)($_GET['firma'] ?? 0) ?: '', 'kontakt_rolle' => '', 'kunde' => 1, 'lieferant' => 0, 'partner' => 0, 'notiz' => '', 'land' => 'Deutschland'];
 $fehler = '';
 
 if (istPost()) {
@@ -23,6 +23,7 @@ if (istPost()) {
     $w = array_merge($w, array_map(fn($v) => is_string($v) ? trim($v) : $v, $_POST));
     $w['kunde'] = !empty($_POST['kunde']);
     $w['lieferant'] = !empty($_POST['lieferant']);
+    $w['partner'] = !empty($_POST['partner']);
     try {
         $foto = KontaktFoto::vorbereiten($_FILES['foto'] ?? null, (string)($w['typ'] ?? 'person')); // ungültiges Foto: Fehler, bevor gespeichert wird
         $neu = $kontakte->speichern($k ? $id : null, $w);
@@ -54,9 +55,14 @@ $feld = function (string $name, string $label, string $typ = 'text', string $ext
   <?= csrfFeld() ?>
   <div class="karte-inhalt grid gap-4 sm:grid-cols-6">
     <div class="sm:col-span-3"><label class="label" for="f-typ">Art des Kontakts</label><select class="select" id="f-typ" name="typ" data-kontakt-art><?= optionen(['firma' => 'Firma', 'person' => 'Person'], $w['typ']) ?></select></div>
-    <div class="sm:col-span-3"><label class="label" for="f-rolle">Rolle</label><select class="select" id="f-rolle" name="kontakt_rolle"><option value="">– keine –</option><?= optionen(Kontakte::ROLLEN, (string)($w['kontakt_rolle'] ?? '')) ?></select></div>
-    <div class="sm:col-span-6" data-rolle="rechnungskontakt"><?= $feld('rechnungsmail', 'Rechnungsmail', 'email') ?><p class="hilfe">Dorthin gehen Rechnungen und Gutschriften, auch wenn sie an die Firma gerichtet sind. Leer lassen, um die normale E-Mail zu verwenden.</p></div>
+    <div class="sm:col-span-3" data-nur="person"><label class="label" for="f-rolle">Rolle</label><select class="select" id="f-rolle" name="kontakt_rolle"><option value="">– keine –</option><?= optionen(Kontakte::ROLLEN, (string)($w['kontakt_rolle'] ?? '')) ?></select></div>
+    <div class="flex flex-wrap items-end gap-4 pb-2 <?= $istFirma ? 'sm:col-span-3' : 'sm:col-span-6' ?>" data-beziehung>
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="kunde" value="1" class="size-4" <?= $w['kunde'] ? 'checked' : '' ?>> Kunde</label>
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="lieferant" value="1" class="size-4" <?= $w['lieferant'] ? 'checked' : '' ?>> Lieferant</label>
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="partner" value="1" class="size-4" <?= $w['partner'] ? 'checked' : '' ?>> Partner</label>
+    </div>
     <div class="sm:col-span-6" data-nur="firma"><?= $feld('firmenname', 'Firmenname *', 'text', 'required' . ($istFirma ? ' autofocus' : '')) ?></div>
+    <div class="sm:col-span-6" data-rolle="rechnungskontakt"><?= $feld('rechnungsmail', 'Rechnungsmail', 'email') ?><p class="hilfe">Dorthin gehen Rechnungen und Gutschriften, auch wenn sie an die Firma gerichtet sind. Leer lassen, um die normale E-Mail zu verwenden.</p></div>
       <div class="sm:col-span-2" data-nur="person"><label class="label" for="f-anrede">Anrede</label><select class="select" id="f-anrede" name="anrede"><?= optionen(array_combine(Kontakte::ANREDEN, ['–', 'Frau', 'Herr', 'Divers']), $w['anrede']) ?></select></div>
       <div class="sm:col-span-2" data-nur="person"><?= $feld('vorname', 'Vorname', 'text', $istFirma ? '' : 'autofocus') ?></div>
       <div class="sm:col-span-2" data-nur="person"><?= $feld('nachname', 'Nachname *', 'text', 'required') ?></div>
@@ -66,7 +72,7 @@ $feld = function (string $name, string $label, string $typ = 'text', string $ext
     <div class="sm:col-span-3"><?= $feld('telefon', 'Telefon', 'tel') ?></div>
     <div class="sm:col-span-3" data-nur="person"><?= $feld('mobil', 'Mobil', 'tel') ?></div>
     <div class="sm:col-span-3"><?= $feld('fax', 'Faxnummer', 'tel') ?></div>
-    <p class="hilfe self-end pb-2 sm:col-span-3" data-firmen-hinweis>Anschrift und Website kommen aus der gewählten Firma.</p>
+    <p class="hilfe self-end pb-2 sm:col-span-3" data-firmen-hinweis>Anschrift, Website sowie Kunde, Lieferant und Partner kommen aus der gewählten Firma.</p>
     <div class="sm:col-span-3" data-adresse><?= $feld('website', 'Website', 'text', 'inputmode="url"') ?></div>
     <div class="sm:col-span-6" data-adresse><?= $feld('strasse', 'Straße und Hausnummer') ?></div>
     <div class="sm:col-span-2" data-adresse><?= $feld('plz', 'PLZ') ?></div>
@@ -76,10 +82,6 @@ $feld = function (string $name, string $label, string $typ = 'text', string $ext
     <?php if (($k['lieferantennummer'] ?? '') !== ''): ?>
       <div class="sm:col-span-3"><label class="label" for="f-liefnr">Lieferantennummer</label><input class="input" id="f-liefnr" type="text" value="<?= e((string)$k['lieferantennummer']) ?>" disabled></div>
     <?php endif; ?>
-    <div class="flex gap-6 sm:col-span-6">
-      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="kunde" value="1" class="size-4" <?= $w['kunde'] ? 'checked' : '' ?>> Kunde</label>
-      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="lieferant" value="1" class="size-4" <?= $w['lieferant'] ? 'checked' : '' ?>> Lieferant</label>
-    </div>
     <div class="flex flex-wrap items-center gap-4 sm:col-span-6">
       <input type="hidden" name="MAX_FILE_SIZE" value="<?= KontaktFoto::MAX_BYTES ?>">
       <?php if ($k && !empty($k['foto'])): ?><?= KontaktFoto::html($k, Kontakte::name($k), 'size-20 bg-akzent-hauch') ?><?php endif; ?>

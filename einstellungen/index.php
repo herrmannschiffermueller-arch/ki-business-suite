@@ -16,6 +16,12 @@ if (istPost()) {
         } elseif (isset($_POST['profilbild_entfernen'])) {
             Profilbild::entfernen(db(), $ich['org_id'], $ich['benutzer_id']);
             flash('Dein Profilbild wurde entfernt.');
+        } elseif (isset($_POST['unterschrift_hochladen'])) {
+            Unterschrift::hochladen(db(), $ich['org_id'], $ich['benutzer_id'], $_FILES['unterschrift'] ?? null);
+            flash('Deine Unterschrift wurde gespeichert.');
+        } elseif (isset($_POST['unterschrift_entfernen'])) {
+            Unterschrift::entfernen(db(), $ich['org_id'], $ich['benutzer_id']);
+            flash('Deine Unterschrift wurde entfernt.');
         } elseif (isset($_POST['postfach_speichern'])) {
             $hinweis = $bp->speichern($ich['benutzer_id'], $_POST);
             flash(trim('Dein Firmenpostfach ist gespeichert. ' . $hinweis));
@@ -62,6 +68,17 @@ if ($server !== null) {
           <button name="profilbild_hochladen" value="1" class="btn btn-primaer btn-klein">Hochladen</button>
           <?php if (!empty($b['profilbild'])): ?><button name="profilbild_entfernen" value="1" class="btn btn-rand btn-klein" formnovalidate>Entfernen</button><?php endif; ?>
         </div>
+      </div>
+    </form>
+    <?php $unterschrift = Unterschrift::inhalt(db(), $ich['org_id'], $ich['benutzer_id']); ?>
+    <form method="post" enctype="multipart/form-data" class="space-y-2 border-b border-linie px-5 py-4"><?= csrfFeld() ?>
+      <label class="label mb-0" for="unterschrift">Unterschrift für Geschäftsbriefe</label>
+      <?php if ($unterschrift !== null): ?><img class="max-h-20 max-w-full rounded-md border border-linie bg-white p-2" alt="Deine hinterlegte Unterschrift" src="data:image/<?= str_starts_with($unterschrift, "\x89PNG") ? 'png' : 'jpeg' ?>;base64,<?= base64_encode($unterschrift) ?>"><?php endif; ?>
+      <input id="unterschrift" name="unterschrift" type="file" accept="image/png,image/jpeg" required class="input h-auto py-2">
+      <p class="hilfe mt-0">PNG oder JPG bis 1 MB und 2000 × 800 Pixel. Sie erscheint nur in Briefen, die du selbst erzeugst.</p>
+      <div class="flex flex-wrap gap-2">
+        <button name="unterschrift_hochladen" value="1" class="btn btn-primaer btn-klein">Hochladen</button>
+        <?php if ($unterschrift !== null): ?><button name="unterschrift_entfernen" value="1" class="btn btn-rand btn-klein" formnovalidate>Entfernen</button><?php endif; ?>
       </div>
     </form>
     <dl class="divide-y divide-linie text-sm">

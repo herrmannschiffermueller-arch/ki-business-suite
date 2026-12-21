@@ -38,8 +38,11 @@ if (istPost()) {
 }
 
 $offen = in_array($lauf['status'], ['zu_pruefen', 'fehler'], true);
-$versendet = array_filter($lauf['schritte'], fn($s) => in_array($s['typ'], ['mail_senden', 'benachrichtigung'], true) && $s['status'] !== 'erledigt') !== [];
+$versendet = array_filter($lauf['schritte'], fn($s) => in_array($s['typ'], [...WorkflowEngine::MAIL_TYPEN, 'benachrichtigung'], true) && $s['status'] !== 'erledigt') !== [];
 $frage = $versendet ? 'Workflow jetzt ausführen? Dabei werden E-Mails versendet (abgewählte nicht).' : 'Workflow jetzt ausführen?';
+if (array_filter($lauf['schritte'], fn($s) => $s['typ'] === 'rechnung_stellen' && $s['status'] !== 'erledigt') !== []) {
+    $frage .= ' Die Rechnung wird gestellt und ist danach unveränderlich.';
+}
 $bezug = $lauf['bezug'];
 $titel = (string)$lauf['definition']['name'];
 $app = 'workflows';
@@ -91,7 +94,22 @@ $ausloeser = WorkflowDefinitionen::ausloeserName($lauf['definition']);
               }
             ?>
             <?php if ($verweisUrl !== null): ?><p class="mt-1 text-sm"><a href="<?= e($verweisUrl) ?>"><?= e($verweisText) ?></a></p><?php endif; ?>
-            <?php if ($offen && $s['typ'] === 'mail_senden' && $s['status'] !== 'erledigt'):
+            <?php if ($offen && $s['typ'] === 'rechnung_stellen' && $s['status'] !== 'erledigt' && ($r = $eng->chancenRechnung((int)$lauf['bezug_id'])) !== null):
+              $summen = (new Rechnungen(db(), $ich['org_id']))->summenJeSatz($r); ?>
+              <div class="mt-3 rounded-lg border border-linie bg-papier p-4 text-sm">
+                <div class="grid gap-x-6 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]">
+                  <span class="text-leise">Empfänger</span><span class="whitespace-pre-line text-tinte"><?= e($r['empfaenger']) ?></span>
+                  <span class="text-leise">Betreff</span><span class="text-tinte"><?= e($r['betreff']) ?></span>
+                  <span class="text-leise">Positionen</span><span><?php foreach ($r['positionen'] as $pos): ?><span class="block"><?= e($pos['text']) ?> · <?= geld((int)round((float)$pos['menge'] * Geld::ausDb($pos['einzelpreis']))) ?> netto, <?= (int)$pos['ust_satz'] ?> % USt</span><?php endforeach; ?></span>
+                  <span class="text-leise">Rechnungsbetrag</span><span class="zahl font-semibold text-tinte"><?= geld($summen['brutto']) ?></span>
+                </div>
+                <p class="mt-3 flex flex-wrap gap-2">
+                  <?php if ($r['status'] === 'entwurf'): ?><a class="btn btn-rand btn-klein" href="<?= e(url('rechnungen/bearbeiten.php', ['id' => $r['id']])) ?>">Entwurf bearbeiten</a><?php endif; ?>
+                  <a class="btn btn-rand btn-klein" href="<?= e(url('rechnungen/pdf.php', ['id' => $r['id']])) ?>" target="_blank" rel="noopener">PDF-Vorschau</a>
+                </p>
+              </div>
+            <?php endif; ?>
+            <?php if ($offen && in_array($s['typ'], WorkflowEngine::MAIL_TYPEN, true) && $s['status'] !== 'erledigt'):
               // Nach einer abgelehnten Eingabe bleibt stehen, was gerade abgeschickt wurde
               $m = $eingaben[$s['schritt']] ?? $s['eingabe'];
               $nr = e($s['schritt']);
@@ -109,7 +127,7 @@ $ausloeser = WorkflowDefinitionen::ausloeserName($lauf['definition']);
                 <div><label class="label" for="wf-an-<?= $nr ?>">Empfänger</label><input class="input" id="wf-an-<?= $nr ?>" form="wf-ausfuehren" name="<?= $name ?>[an]" value="<?= e($m['an']) ?>" inputmode="email" autocomplete="off" maxlength="320" placeholder="kunde@beispiel.de"></div>
                 <div><label class="label" for="wf-betreff-<?= $nr ?>">Betreff</label><input class="input" id="wf-betreff-<?= $nr ?>" form="wf-ausfuehren" name="<?= $name ?>[betreff]" value="<?= e($m['betreff']) ?>" maxlength="190"></div>
                 <div><label class="label" for="wf-text-<?= $nr ?>">Text</label><textarea class="textarea min-h-40" id="wf-text-<?= $nr ?>" form="wf-ausfuehren" name="<?= $name ?>[text]" maxlength="10000"><?= e($m['text']) ?></textarea>
-                  <p class="hilfe mt-1">Genau eine Empfängeradresse. Gruß und Signatur hängt die Mail an; Absender ist <?= e(MarketingMail::absenderFuer($ich['org'], $ich['benutzer_id'])['adresse'] ?? 'das Postfach eurer Organisation') ?>.</p></div>
+                  <p class="hilfe mt-1">Genau eine Empfängeradresse.<?= $s['typ'] === 'rechnung_senden' ? ' [Rechnungsnummer] wird durch die Nummer ersetzt, das Rechnungs-PDF hängt an.' : '' ?> Gruß und Signatur hängt die Mail an; Absender ist <?= e(MarketingMail::absenderFuer($ich['org'], $ich['benutzer_id'])['adresse'] ?? 'das Postfach eurer Organisation') ?>.</p></div>
               </div>
             <?php elseif ($offen && $s['typ'] === 'projekt_anlegen' && $s['status'] !== 'erledigt'):
               $m = $eingaben[$s['schritt']] ?? $s['eingabe'];

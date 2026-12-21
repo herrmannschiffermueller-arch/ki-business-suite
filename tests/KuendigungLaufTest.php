@@ -178,7 +178,7 @@ pruefe($status($orgR) === 'freigegeben' && $k->laufende($orgR) === null && $an('
 // ---------- Gehaltene Sperre: zweiter Lauf überspringt die Kündigung ----------
 [$orgS, , ] = $gekuendigt('kl-s');
 $kS = $k->laufende($orgS);
-$zweite = Db::verbinden(TEST_DB_NAME);
+$zweite = Db::verbinden(KBS_TEST_DB);
 pruefe((int)$zweite->query("SELECT GET_LOCK('" . Kuendigung::sperrName($pdo, (int)$kS['id']) . "', 0)")->fetchColumn() === 1, 'Zweite Verbindung hält die Sperre');
 $post = [];
 $r = $k->lauf($amTagDanach);

@@ -650,7 +650,7 @@ eingangKopf('Plattform-Verwaltung', 'hanse', 'bg-papier', suiteCss());
                   <?php if ($loeschArt === 'manuell'): ?>
                     <label class="mt-2 flex cursor-pointer items-start gap-2 text-xs text-tinte">
                       <input type="checkbox" class="mt-0.5 size-4 shrink-0 accent-akzent" name="exportiert" value="1" required>
-                      <span>Der Kunde hat seine Daten selbst exportiert (Einstellungen → Datenexport).</span>
+                      <span>Der Kunde hat seine Daten selbst exportiert (Einstellungen → Datensicherung).</span>
                     </label>
                     <label class="label mt-2" for="best-<?= (int)$o['id'] ?>">Zur Bestätigung die Organisations-ID <span class="font-mono"><?= e((string)$o['kennung']) ?></span> eingeben</label>
                     <input class="input font-mono" id="best-<?= (int)$o['id'] ?>" name="bestaetigung" autocomplete="off" spellcheck="false" required>

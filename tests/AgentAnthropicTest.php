@@ -93,7 +93,7 @@ pruefe(AgentWeb::bekannteAdressen([['role' => 'assistant', 'content' => [$funde]
 // Anbieterwechsel während einer offenen Freigabe: die laufende Runde bleibt beim bisherigen Modell
 $antworten = [$block([$denken, $suche], 'pause_turn'), $block([$funde, ['type' => 'tool_use', 'id' => 'toolu_w', 'name' => 'seite_lesen', 'input' => ['adresse' => 'https://nirgends.example/']]], 'tool_use')];
 $f = $agent->frage('Noch einmal suchen');
-Agent::schluesselSpeichern($pdo, $org, 'mistral', 'mistral-nach-claude-1', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $org, 'bedrock', 'bedrock-nach-claude-1', 'openai.gpt-oss-20b', 'eu-central-1');
 $mistral = [];
 $ersatz = new class ($mistral) implements KiModell {
     public function __construct(private array &$anfragen)
@@ -107,11 +107,11 @@ $ersatz = new class ($mistral) implements KiModell {
     }
 };
 $wechsel = new Agent($pdo, $org, $admin, $ersatz);
-$wechsel->entscheiden($f['freigabe']['token'], false, 'mistral:mistral-large-latest');
+$wechsel->entscheiden($f['freigabe']['token'], false, 'bedrock:openai.gpt-oss-20b');
 pruefe($mistral[0]['model'] === 'claude-opus-5-5' && !empty($mistral[0]['websuche']), 'Laufende Runde bleibt beim bisherigen Modell, die neue Wahl gilt ab der nächsten Frage');
 $wechsel->frage('Und jetzt?');
 $roh = json_encode($mistral[1]['messages']);
-pruefe(!str_contains($roh, 'server_tool_use') && !str_contains($roh, 'web_search_tool_result') && !str_contains($roh, 'sig1') && $mistral[1]['model'] === 'mistral-large-latest' && in_array('websuche', array_column($mistral[1]['tools'], 'name'), true),
+pruefe(!str_contains($roh, 'server_tool_use') && !str_contains($roh, 'web_search_tool_result') && !str_contains($roh, 'sig1') && $mistral[1]['model'] === 'openai.gpt-oss-20b' && in_array('websuche', array_column($mistral[1]['tools'], 'name'), true),
     'Andere Anbieter bekommen keine Anthropic-Blöcke und die eigene Websuche');
 $agent->verlaufLoeschen();
 // Kennung des Betreibers für die folgenden Testdateien wieder freigeben

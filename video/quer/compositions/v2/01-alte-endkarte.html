@@ -39,17 +39,25 @@
 .q01-kontaktzeile{display:flex;align-items:baseline;gap:34px;margin-top:10px;}
 .q01-mail{font-size:52px;font-weight:700;color:#19c6e8;}
 .q01-web{font-size:34px;color:#8a97b8;}
+.q01-dsgvo{align-self:flex-start;display:inline-flex;align-items:center;gap:12px;margin-top:22px;padding:8px 26px;border-radius:100px;font-size:27px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.q01-dsgvo svg{width:32px;height:32px;flex:none;}
 .q01-test{align-self:flex-start;margin-top:30px;padding:12px 34px;border-radius:100px;font-size:34px;font-weight:800;color:#6ee7b7;background:rgba(52,211,153,.16);border:2px solid rgba(110,231,183,.55);}
 
+.q01-os{left:820px;top:880px;display:flex;align-items:center;gap:30px;white-space:nowrap;}
+.q01-os-pille{display:inline-flex;align-items:center;gap:16px;padding:14px 36px;border-radius:100px;font-size:36px;font-weight:800;color:#6ee7b7;background:rgba(52,211,153,.16);border:2px solid rgba(110,231,183,.55);}
+.q01-os-pille svg{width:42px;height:42px;flex:none;}
+.q01-os-zeile{font-size:34px;font-weight:700;color:#e2e8f8;}
+
 </style>
-<div id="root" data-composition-id="q2-01-alte-endkarte" data-width="1920" data-height="1080" data-start="0" data-duration="9.1">
-  <div class="clip q01-bg" id="q01-hintergrund" data-start="0" data-duration="9.1" data-track-index="0"><div class="q01-glow"></div></div>
-  <div class="clip q01-ebene" id="q01-inhalt" data-start="0" data-duration="9.1" data-track-index="1">
+<div id="root" data-composition-id="q2-01-alte-endkarte" data-width="1920" data-height="1080" data-start="0" data-duration="10.1">
+  <div class="clip q01-bg" id="q01-hintergrund" data-start="0" data-duration="10.1" data-track-index="0"><div class="q01-glow"></div></div>
+  <div class="clip q01-ebene" id="q01-inhalt" data-start="0" data-duration="10.1" data-track-index="1">
     <div class="q01-schein" id="q01-schein"></div>
     <div class="q01-zeichen" id="q01-zeichen"></div>
     <div class="q01-endtext" id="q01-endtext">
       <p class="q01-wortmarke" id="q01-wortmarke"><span class="q01-ki">KI</span> Business Suite</p>
       <p class="q01-kicker q01-claim" id="q01-claim">Intelligente Lösungen für Unternehmen</p>
+      <p class="q01-dsgvo" id="q01-dsgvo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.4"/></svg>EU-DSGVO konform</p>
       <div id="q01-kontakt">
         <p class="q01-bereiche"><span id="q01-b1">Buchhaltung · Kunden · Rechnungen</span><span id="q01-b2">Projekte · Marketing</span></p>
         <div class="q01-linie" id="q01-linie"></div>
@@ -58,7 +66,7 @@
         <div class="q01-kontaktzeile"><p class="q01-mail" id="q01-mail">hsc@hsc-sa.de</p><p class="q01-web" id="q01-web">hsc-sa.de/ki-business-suite</p></div>
       </div>
       
-    </div>
+    </div><div class="q01-os" id="q01-os"><span class="q01-os-pille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 5l-4 14"/></svg>Jetzt Open Source</span><p class="q01-os-zeile">auf GitHub verfügbar</p></div>
   </div>
 </div>
 <script>
@@ -67,9 +75,12 @@
   const q = (s) => document.querySelector(s);
   const euro = (v) => Math.round(v).toLocaleString("de-DE") + " €";
   tl.fromTo("#q01-zeichen", {filter:"brightness(1.18)"}, {filter:"brightness(1)", duration:1.56, ease:"sine.inOut"}, 0);
-  tl.to("#q01-kontakt > *", {opacity:0, y:60, filter:"blur(8px)", duration:0.9, stagger:0.1, ease:"power2.in"}, 5.3);
-  tl.to("#q01-schein", {opacity:0.55, duration:1.6, ease:"sine.inOut"}, 5.9);
-  tl.fromTo("#q01-zeichen", {scale:1}, {scale:1.04, duration:1.1, yoyo:true, repeat:1, ease:"sine.inOut", transformOrigin:"50% 50%", immediateRender:false}, 6.1);
+  tl.fromTo("#q01-os", {opacity:0, y:30}, {opacity:1, y:0, duration:0.7, ease:"power3.out"}, 1.2);
+  tl.to("#q01-dsgvo", {opacity:0, y:-20, duration:0.7, ease:"power2.in"}, 6.3);
+  tl.to("#q01-kontakt > *", {opacity:0, y:60, filter:"blur(8px)", duration:0.9, stagger:0.1, ease:"power2.in"}, 6.3);
+  tl.to("#q01-schein", {opacity:0.55, duration:1.6, ease:"sine.inOut"}, 6.9);
+  tl.fromTo("#q01-zeichen", {scale:1}, {scale:1.04, duration:1.1, yoyo:true, repeat:1, ease:"sine.inOut", transformOrigin:"50% 50%", immediateRender:false}, 7.1);
+  tl.to("#q01-os", {y:-400, duration:1.0, ease:"power3.inOut"}, 7.3);
   window.__timelines["q2-01-alte-endkarte"] = tl;
 })();
 </script>

@@ -59,7 +59,7 @@ final class Db
     }
 
     /** Stand des Schemas; ändert er sich, rüstet die erste Anfrage die Datenbank nach (siehe aktualisieren()). */
-    public const SCHEMA_STAND = '2026-12-18-mail-web';
+    public const SCHEMA_STAND = '2026-12-21-aws-zugang';
 
     public static function get(): PDO
     {
@@ -145,8 +145,8 @@ final class Db
      */
     private static function lieferantennummernNachvergeben(PDO $pdo): void
     {
-        $offen = $pdo->query('SELECT id, org_id, YEAR(erstellt_am) AS jahr FROM kbs_kontakte
-            WHERE lieferant = 1 AND lieferantennummer IS NULL ORDER BY org_id, erstellt_am, id')->fetchAll();
+        $offen = $pdo->query("SELECT id, org_id, YEAR(erstellt_am) AS jahr FROM kbs_kontakte
+            WHERE lieferant = 1 AND lieferantennummer IS NULL AND (typ = 'firma' OR firma_id IS NULL) ORDER BY org_id, erstellt_am, id")->fetchAll();
         $setze = $pdo->prepare('UPDATE kbs_kontakte SET lieferantennummer = ?, geaendert_am = geaendert_am WHERE id = ? AND lieferantennummer IS NULL');
         foreach ($offen as $z) {
             $nummer = Zaehler::naechste($pdo, (int)$z['org_id'], 'lieferant', (int)$z['jahr']);
@@ -249,7 +249,7 @@ final class Db
                 'zahlungsweise_neu' => "ENUM('monatlich','jaehrlich') NULL DEFAULT NULL AFTER abrechnung_ab",
                 'zahlungsweise_ab' => 'DATE NULL DEFAULT NULL AFTER zahlungsweise_neu',
             ],
-            // KI-Assistent: getrennter Gesprächskreis reiner Chat-Anbieter (Venice)
+            // KI-Assistent: getrennter Gesprächskreis reiner Chat-Anbieter (Bildmodelle)
             'kbs_agent_nachrichten' => [
                 'kreis' => "VARCHAR(10) NOT NULL DEFAULT '' AFTER inhalt",
             ],
@@ -259,6 +259,8 @@ final class Db
                 'rechnungsmail' => 'TEXT NULL AFTER email',
                 'lieferantennummer' => 'VARCHAR(20) NULL DEFAULT NULL AFTER lieferant, ADD UNIQUE KEY uq_kbs_kontakte_liefnr (org_id, lieferantennummer)',
                 'foto' => 'VARCHAR(40) NULL DEFAULT NULL AFTER notiz',
+                'kontaktperson' => 'TEXT NULL AFTER ust_id',
+                'partner' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER lieferant',
             ],
             'kbs_crm_chancen' => [
                 'unterlagen_erstellt' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER verantwortlich_id',
@@ -273,6 +275,8 @@ final class Db
                 'forderung_buchung_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER bezahlt_am',
                 'versendet_am' => 'DATETIME NULL DEFAULT NULL AFTER forderung_buchung_id',
                 'versendet_an' => 'TEXT NULL AFTER versendet_am',
+                // Rechnungsvorlage: beim Stellen festgehaltener Stand (verschlüsselt)
+                'vorlage' => 'MEDIUMTEXT NULL AFTER versendet_an',
                 // Plattform-Abrechnung: Gutschriften
                 'art' => "ENUM('rechnung','gutschrift') NOT NULL DEFAULT 'rechnung' AFTER status",
                 'bezug_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER art',
@@ -311,6 +315,7 @@ final class Db
                 'geaendert_am' => 'TIMESTAMP NULL DEFAULT NULL AFTER erstellt_am',
             ],
             'kbs_agent_zugaenge' => [
+                'aws_zugang' => 'TEXT NULL DEFAULT NULL AFTER schluessel',
                 'abgelehnt' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER modelle',
                 'pruefen_ab' => 'DATETIME NULL DEFAULT NULL AFTER abgelehnt',
             ],
@@ -341,6 +346,7 @@ final class Db
                 'telefon' => 'TEXT NULL',
                 'termin_url' => 'TEXT NULL',
                 'bild_in_mail' => 'TINYINT(1) NOT NULL DEFAULT 0',
+                'unterschrift' => 'VARCHAR(80) NULL DEFAULT NULL',
             ],
         ];
         foreach ($neu as $tabelle => $spalten) {
@@ -353,6 +359,14 @@ final class Db
             }
         }
         self::lieferantennummernNachvergeben($pdo);
+        // „Kunde“ und „Partner“ sind Schalter statt Rollen: bisherige Rollen wandern in den Schalter.
+        $pdo->exec("UPDATE kbs_kontakte SET kunde = 1, kontakt_rolle = '' WHERE kontakt_rolle = 'kunde'");
+        $pdo->exec("UPDATE kbs_kontakte SET partner = 1, kontakt_rolle = '' WHERE kontakt_rolle = 'partner'");
+        // Rollen gibt es nur noch für Personen; eine Person mit Firma übernimmt Kunde, Lieferant und Partner von ihr.
+        $pdo->exec("UPDATE kbs_kontakte SET kontakt_rolle = '' WHERE typ = 'firma' AND kontakt_rolle <> ''");
+        $pdo->exec("UPDATE kbs_kontakte SET kontakt_rolle = 'andere' WHERE kontakt_rolle = 'administrator'");
+        $pdo->exec("UPDATE kbs_kontakte p JOIN kbs_kontakte f ON f.id = p.firma_id AND f.org_id = p.org_id
+            SET p.kunde = f.kunde, p.lieferant = f.lieferant, p.partner = f.partner WHERE p.typ = 'person'");
         $enum = $pdo->query("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
             AND TABLE_NAME = 'kbs_wissen_kategorien' AND COLUMN_NAME = 'sichtbarkeit'")->fetchColumn();
         if ($enum !== false && !str_contains((string)$enum, "'app'")) {

@@ -175,18 +175,18 @@ TXT;
     }
 
     /** Text in Abschnitte für je einen Aufruf teilen (an Zeilenenden, möglichst an Leerzeilen). */
-    private static function teilen(string $text): array
+    public static function teilen(string $text, int $max = self::MAX_ZEICHEN_JE_AUFRUF): array
     {
         $teile = [];
         $aktuell = '';
         foreach (preg_split('/\R/u', $text) ?: [] as $zeile) {
-            if (strlen($aktuell) + strlen($zeile) + 1 > self::MAX_ZEICHEN_JE_AUFRUF && $aktuell !== '') {
+            if (strlen($aktuell) + strlen($zeile) + 1 > $max && $aktuell !== '') {
                 $teile[] = $aktuell;
                 $aktuell = '';
             }
-            while (strlen($zeile) > self::MAX_ZEICHEN_JE_AUFRUF) {
-                $teile[] = mb_strcut($zeile, 0, self::MAX_ZEICHEN_JE_AUFRUF, 'UTF-8');
-                $zeile = substr($zeile, strlen(mb_strcut($zeile, 0, self::MAX_ZEICHEN_JE_AUFRUF, 'UTF-8')));
+            while (strlen($zeile) > $max) {
+                $teile[] = mb_strcut($zeile, 0, $max, 'UTF-8');
+                $zeile = substr($zeile, strlen(mb_strcut($zeile, 0, $max, 'UTF-8')));
             }
             $aktuell .= ($aktuell === '' ? '' : "\n") . $zeile;
         }

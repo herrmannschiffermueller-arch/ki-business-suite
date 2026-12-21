@@ -82,7 +82,7 @@ if (isset($an['rechnungen']) && $kz['ueberfaellig_anzahl'] > 0) {
 }
 if ($workflowsOffen > 0) {
     $wichtig[] = ['bg-warn', $workflowsOffen === 1 ? '1 Workflow wartet auf Prüfung' : "$workflowsOffen Workflows warten auf Prüfung",
-        'Zum Beispiel eine gewonnene Verkaufschance: Rechnung stellen und versenden', 'Prüfen', url('workflows/index.php')];
+        Apps::an($org, 'crm') ? 'Zum Beispiel eine gewonnene Verkaufschance: Rechnung stellen und versenden' : 'Schritte prüfen und ausführen', 'Prüfen', url('workflows/index.php')];
 }
 if ($wissenZahlen['freigabe'] > 0 || $wissenZahlen['pruefen'] > 0) {
     $n = $wissenZahlen['freigabe'] + $wissenZahlen['pruefen'];
@@ -146,7 +146,7 @@ require __DIR__ . '/includes/kopf.php';
 $zahl = fn(?int $c) => $c === null ? '–' : geld($c);
 ?>
 <section class="karte mb-6 overflow-hidden" aria-labelledby="seitentitel">
-  <div class="grid xl:grid-cols-2">
+  <div class="grid grid-cols-1 xl:grid-cols-2">
     <div class="bg-primaer p-6 text-primaer-text sm:p-8">
       <p class="text-sm opacity-75"><?= e($titel) ?>. <?= e($datumLang) ?></p>
       <h1 id="seitentitel" class="mt-2 text-[1.75rem] font-semibold leading-tight text-primaer-text sm:text-[2rem]"><?= e($schlagzeile) ?></h1>

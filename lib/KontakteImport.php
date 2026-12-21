@@ -32,24 +32,24 @@ final class KontakteImport
         'website' => 'website', 'webseite' => 'website', 'homepage' => 'website', 'internet' => 'website', 'url' => 'website',
         'ustidnr' => 'ust_id', 'ustid' => 'ust_id', 'umsatzsteuerid' => 'ust_id', 'umsatzsteueridentifikationsnummer' => 'ust_id',
         'rolle' => 'rolle', 'kontaktrolle' => 'rolle',
-        'kunde' => 'kunde', 'lieferant' => 'lieferant',
+        'kunde' => 'kunde', 'lieferant' => 'lieferant', 'partner' => 'partner',
         'notiz' => 'notiz', 'bemerkung' => 'notiz', 'anmerkung' => 'notiz', 'kommentar' => 'notiz', 'notizen' => 'notiz',
     ];
 
     /** Spaltenköpfe der Vorlage für Firmen („Firmen importieren“). */
-    public const VORLAGE_FIRMEN = "Firma;E-Mail;Rechnungsmail;Telefon;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Kunde;Lieferant;Notiz\r\n"
-        . "Muster GmbH;info@muster.example;;0981 12345;0981 12346;Hauptstraße 1;91541;Rothenburg;Deutschland;www.muster.example;DE123456789;Kunde;ja;nein;Wichtiger Kunde\r\n"
-        . "Beispiel AG;kontakt@beispiel.example;;0911 5555;;Marktplatz 2;90402;Nürnberg;Deutschland;www.beispiel.example;;;nein;ja;\r\n";
+    public const VORLAGE_FIRMEN = "Firma;E-Mail;Rechnungsmail;Telefon;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Kunde;Lieferant;Partner;Notiz\r\n"
+        . "Muster GmbH;info@muster.example;;0981 12345;0981 12346;Hauptstraße 1;91541;Rothenburg;Deutschland;www.muster.example;DE123456789;;ja;nein;nein;Wichtiger Kunde\r\n"
+        . "Beispiel AG;kontakt@beispiel.example;;0911 5555;;Marktplatz 2;90402;Nürnberg;Deutschland;www.beispiel.example;;;nein;ja;nein;\r\n";
 
     /** Spaltenköpfe der Vorlage für Personen („Kontakte importieren“). */
-    public const VORLAGE_PERSONEN = "Anrede;Vorname;Nachname;Firma;Position;E-Mail;Rechnungsmail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;Rolle;Kunde;Lieferant;Notiz\r\n"
-        . "Frau;Erika;Beispiel;Muster GmbH;Einkaufsleitung;erika@muster.example;rechnung@muster.example;0981 12347;0170 1234567;;;;;;;Rechnungskontakt;ja;nein;\r\n"
-        . "Herr;Max;Solo;;;max@solo.example;;;0171 7654321;;Am Markt 2;91541;Rothenburg;Deutschland;;;ja;nein;Ohne Firma\r\n";
+    public const VORLAGE_PERSONEN = "Anrede;Vorname;Nachname;Firma;Position;E-Mail;Rechnungsmail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;Rolle;Kunde;Lieferant;Partner;Notiz\r\n"
+        . "Frau;Erika;Beispiel;Muster GmbH;Einkaufsleitung;erika@muster.example;rechnung@muster.example;0981 12347;0170 1234567;;;;;;;Rechnungskontakt;ja;nein;nein;\r\n"
+        . "Herr;Max;Solo;;;max@solo.example;;;0171 7654321;;Am Markt 2;91541;Rothenburg;Deutschland;;;ja;nein;nein;Ohne Firma\r\n";
 
     /** Spaltenköpfe der gemischten Vorlage (Firmen und Personen in einer Datei, über die KI-Erkennung oder die Spalte „Art“). */
-    public const VORLAGE = "Art;Anrede;Vorname;Nachname;Firma;Position;E-Mail;Rechnungsmail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Kunde;Lieferant;Notiz\r\n"
-        . "Firma;;;;Muster GmbH;;info@muster.example;;0981 12345;;0981 12346;Hauptstraße 1;91541;Rothenburg;Deutschland;www.muster.example;DE123456789;Kunde;ja;nein;Wichtiger Kunde\r\n"
-        . "Person;Frau;Erika;Beispiel;Muster GmbH;Einkaufsleitung;erika@muster.example;rechnung@muster.example;0981 12347;0170 1234567;;;;;;;;Rechnungskontakt;ja;nein;\r\n";
+    public const VORLAGE = "Art;Anrede;Vorname;Nachname;Firma;Position;E-Mail;Rechnungsmail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Kunde;Lieferant;Partner;Notiz\r\n"
+        . "Firma;;;;Muster GmbH;;info@muster.example;;0981 12345;;0981 12346;Hauptstraße 1;91541;Rothenburg;Deutschland;www.muster.example;DE123456789;;ja;nein;nein;Wichtiger Kunde\r\n"
+        . "Person;Frau;Erika;Beispiel;Muster GmbH;Einkaufsleitung;erika@muster.example;rechnung@muster.example;0981 12347;0170 1234567;;;;;;;;Rechnungskontakt;ja;nein;nein;\r\n";
 
     private static function schluessel(string $text): string
     {
@@ -173,17 +173,22 @@ final class KontakteImport
             }
         }
         $d['kontakt_rolle'] = $rollenSchluessel;
-        $d['rolle_unbekannt'] = $rolle !== '' && $rollenSchluessel === '' && !in_array($rolle, ['kunde', 'lieferant'], true) ? (string)$d['rolle'] : '';
+        $d['rolle_unbekannt'] = $rolle !== '' && $rollenSchluessel === '' && !in_array($rolle, ['kunde', 'lieferant', 'partner'], true) ? (string)$d['rolle'] : '';
         $kunde = self::ja((string)($d['kunde'] ?? ''));
         $lieferant = self::ja((string)($d['lieferant'] ?? ''));
+        $partner = self::ja((string)($d['partner'] ?? ''));
+        // „Kunde“ und „Partner“ in der Spalte Rolle schalten das Kennzeichen ein
         if ($rolle === 'kunde') {
             $kunde = $kunde ?? true;
         } elseif ($rolle === 'lieferant') {
             $lieferant = $lieferant ?? true;
+        } elseif ($rolle === 'partner') {
+            $partner = $partner ?? true;
         }
         // Ohne Angabe gilt wie im Formular „Kunde“
-        $d['kunde'] = $kunde === null && $lieferant === null ? 1 : (int)($kunde ?? false);
+        $d['kunde'] = $kunde === null && $lieferant === null && $partner === null ? 1 : (int)($kunde ?? false);
         $d['lieferant'] = (int)($lieferant ?? false);
+        $d['partner'] = (int)($partner ?? false);
         if ($nur === 'firma' && $d['typ'] === 'firma') {
             // Nur die Firmendaten: Angaben zu Personen aus derselben Zeile werden nicht übernommen
             foreach (['anrede', 'vorname', 'nachname', 'position', 'mobil'] as $f) {

@@ -12,10 +12,10 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
 endobj
 5 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 17 0 R >> >> /Contents 6 0 R >>
 endobj
 6 0 obj
-<< /Length 6194 >>
+<< /Length 6332 >>
 stream
 q 0.078 0.129 0.239 rg 0.000 806.000 595.000 36.000 re f Q
 q 0.549 0.110 0.133 rg 0.000 803.000 595.000 3.000 re f Q
@@ -27,7 +27,7 @@ BT /F1 9 Tf 1 0 0 1 398.44 819.00 Tm (Auftragsverarbeitungsvereinbarung) Tj ET
 BT /F2 20 Tf 1 0 0 1 56.00 760.00 Tm (Auftragsverarbeitungsvereinbarung) Tj ET
 BT /F1 12 Tf 1 0 0 1 56.00 738.00 Tm (nach Art. 28 DSGVO zur Nutzung der KI Business Suite) Tj ET
 0.420 0.447 0.502 rg
-BT /F1 9 Tf 1 0 0 1 56.00 720.00 Tm (Stand: 14. Dezember 2026) Tj ET
+BT /F1 9 Tf 1 0 0 1 56.00 720.00 Tm (Stand: 21. Dezember 2026) Tj ET
 q 0.549 0.110 0.133 rg 56.000 710.000 60.000 2.000 re f Q
 0.122 0.141 0.188 rg
 0.078 0.129 0.239 rg
@@ -59,34 +59,35 @@ BT /F1 9.5 Tf 1 0 0 1 56.00 373.00 Tm (\(3\) Weisungen sind der Hauptvertrag, di
 BT /F1 9.5 Tf 1 0 0 1 56.00 360.00 Tm (Verantwortlichen. Nutzt ein Benutzer eine Funktion mit KI-Modell – etwa den KI-Assistenten, den E-Mail-Entwurf,) Tj ET
 BT /F1 9.5 Tf 1 0 0 1 56.00 347.00 Tm (die Texte im Marketing, die Unterstützung im Einkauf \(Anfragen, Ausschreibungen, Bestellungen, Auslesen von) Tj ET
 BT /F1 9.5 Tf 1 0 0 1 56.00 334.00 Tm (Eingangsrechnungen, Einschätzungen zu Lieferanten, Verträgen und Ausgaben\), den KI-Kommentar im) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 321.00 Tm (Controlling, die Texterkennung der Wissensdatenbank oder Workflows mit KI-Schritt –, ist dies die Weisung, die) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 308.00 Tm (dafür erforderlichen Daten an den KI-Anbieter zu übermitteln. Bei Abläufen, die ohne einzelne Anfrage laufen,) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 295.00 Tm (etwa der automatischen Texterkennung, liegt die Weisung darin, dass ein Administrator sie einschaltet. Richtet ein) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 282.00 Tm (Administrator oder Benutzer die Verbindung zu einem Dienst nach § 5 Abs. 6 ein oder schaltet ein Administrator) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 269.00 Tm (die Websuche ein, ist dies samt der anschließenden Nutzung durch die Benutzer die Weisung, die dafür) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 256.00 Tm (erforderlichen Daten an diesen Dienst zu übermitteln und dort abzurufen. Weitere Weisungen erteilt der) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 243.00 Tm (Verantwortliche in Textform.) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 225.00 Tm (\(4\) Ist der Auftragsverarbeiter der Ansicht, dass eine Weisung gegen Datenschutzvorschriften verstößt, weist er) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 212.00 Tm (den Verantwortlichen unverzüglich darauf hin und darf die Ausführung bis zur Bestätigung oder Änderung) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 199.00 Tm (aussetzen.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 321.00 Tm (Controlling, die Texterkennung der Wissensdatenbank, das Einlesen von Mitglieder- und Mitarbeiterlisten aus) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 308.00 Tm (PDF, Fotos oder Dateien ohne Tabelle oder Workflows mit KI-Schritt –, ist dies die Weisung, die dafür) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 295.00 Tm (erforderlichen Daten an den KI-Anbieter zu übermitteln. Bei Abläufen, die ohne einzelne Anfrage laufen, etwa der) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 282.00 Tm (automatischen Texterkennung, liegt die Weisung darin, dass ein Administrator sie einschaltet. Richtet ein) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 269.00 Tm (Administrator oder Benutzer die Verbindung zu einem Dienst nach § 5 Abs. 6 ein oder schaltet ein Administrator) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 256.00 Tm (die Websuche ein, ist dies samt der anschließenden Nutzung durch die Benutzer die Weisung, die dafür) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 243.00 Tm (erforderlichen Daten an diesen Dienst zu übermitteln und dort abzurufen. Weitere Weisungen erteilt der) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 230.00 Tm (Verantwortliche in Textform.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 212.00 Tm (\(4\) Ist der Auftragsverarbeiter der Ansicht, dass eine Weisung gegen Datenschutzvorschriften verstößt, weist er) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 199.00 Tm (den Verantwortlichen unverzüglich darauf hin und darf die Ausführung bis zur Bestätigung oder Änderung) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 186.00 Tm (aussetzen.) Tj ET
 0.078 0.129 0.239 rg
-BT /F2 11.5 Tf 1 0 0 1 56.00 171.00 Tm (§ 3 Pflichten des Auftragsverarbeiters) Tj ET
+BT /F2 11.5 Tf 1 0 0 1 56.00 158.00 Tm (§ 3 Pflichten des Auftragsverarbeiters) Tj ET
 0.122 0.141 0.188 rg
-BT /F1 9.5 Tf 1 0 0 1 56.00 154.00 Tm (\(1\) Der Auftragsverarbeiter verarbeitet die Daten nur im Rahmen dieser Vereinbarung und nicht für eigene) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 141.00 Tm (Zwecke, insbesondere nicht zum Training von KI-Modellen, für Werbung oder zur Weitergabe an Dritte.) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 123.00 Tm (\(2\) Er verpflichtet alle Personen, die Zugang zu den Daten haben, zur Vertraulichkeit, soweit sie nicht einer) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 110.00 Tm (gesetzlichen Verschwiegenheitspflicht unterliegen \(Art. 28 Abs. 3 lit. b DSGVO\).) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 141.00 Tm (\(1\) Der Auftragsverarbeiter verarbeitet die Daten nur im Rahmen dieser Vereinbarung und nicht für eigene) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 128.00 Tm (Zwecke, insbesondere nicht zum Training von KI-Modellen, für Werbung oder zur Weitergabe an Dritte.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 110.00 Tm (\(2\) Er verpflichtet alle Personen, die Zugang zu den Daten haben, zur Vertraulichkeit, soweit sie nicht einer) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 97.00 Tm (gesetzlichen Verschwiegenheitspflicht unterliegen \(Art. 28 Abs. 3 lit. b DSGVO\).) Tj ET
 0.420 0.447 0.502 rg
 0.7 w 56.00 50.00 m 539.00 50.00 l S
-BT /F1 7.5 Tf 1 0 0 1 56.00 38.00 Tm (AVV KI Business Suite · Stand 14. Dezember 2026) Tj ET
+BT /F1 7.5 Tf 1 0 0 1 56.00 38.00 Tm (AVV KI Business Suite · Stand 21. Dezember 2026) Tj ET
 BT /F1 7.5 Tf 1 0 0 1 495.22 38.00 Tm (Seite 1 von 6) Tj ET
 endstream
 endobj
 7 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 17 0 R >> >> /Contents 8 0 R >>
 endobj
 8 0 obj
-<< /Length 6824 >>
+<< /Length 7061 >>
 stream
 q 0.078 0.129 0.239 rg 0.000 806.000 595.000 36.000 re f Q
 q 0.549 0.110 0.133 rg 0.000 803.000 595.000 3.000 re f Q
@@ -131,30 +132,31 @@ BT /F1 9.5 Tf 1 0 0 1 56.00 320.00 Tm (\(4\) Keine Unterauftragsverhältnisse sin
 BT /F1 9.5 Tf 1 0 0 1 56.00 307.00 Tm (oder die Wartung der Hardware durch den Rechenzentrumsbetreiber, soweit dabei kein Zugriff auf die Daten) Tj ET
 BT /F1 9.5 Tf 1 0 0 1 56.00 294.00 Tm (vorgesehen ist.) Tj ET
 BT /F1 9.5 Tf 1 0 0 1 56.00 276.00 Tm (\(5\) KI-Anbieter mit eigenem Zugang des Kunden: Hinterlegt der Verantwortliche in der Suite einen eigenen Zugang) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 263.00 Tm (\(API-Schlüssel\) zu einem KI-Anbieter, etwa Amazon Bedrock oder Mistral AI, besteht das Vertragsverhältnis) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 250.00 Tm (unmittelbar zwischen dem Verantwortlichen und diesem Anbieter. Der KI-Anbieter ist dann Auftragsverarbeiter des) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 237.00 Tm (Verantwortlichen und kein Unterauftragsverarbeiter des Anbieters; der Abschluss eines) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 224.00 Tm (Auftragsverarbeitungsvertrags mit ihm, die Wahl der Region und des Tarifs liegen beim Verantwortlichen. Der) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 211.00 Tm (Auftragsverarbeiter übermittelt die Anfragen nur auf Weisung nach § 2 Abs. 3 und speichert den Zugang) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 198.00 Tm (verschlüsselt.) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 180.00 Tm (\(6\) Dienste mit eigenem Zugang des Kunden: Der KI-Assistent und die Konnektoren lassen sich mit Gmail und) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 167.00 Tm (Google-Diensten \(Kalender, Meet, Drive, Docs, Sheets, Slides, Aufgaben, Kontakte, Formulare\), Microsoft 365) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 154.00 Tm (\(Teams, Outlook, OneDrive\), Slack, Zoom, LinkedIn und ElevenLabs verbinden. Der Verantwortliche nutzt dafür) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 141.00 Tm (seine eigenen Konten, Apps oder Schlüssel; das Vertragsverhältnis besteht unmittelbar zwischen ihm und dem) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 128.00 Tm (jeweiligen Dienst. Die Dienste sind keine Unterauftragsverarbeiter des Auftragsverarbeiters. Den Abschluss) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 115.00 Tm (erforderlicher Verträge, etwa zur Auftragsverarbeitung, und die Prüfung, ob er die Dienste einsetzen darf,) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 102.00 Tm (übernimmt der Verantwortliche. Zugangsdaten und Token speichert der Auftragsverarbeiter verschlüsselt.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 263.00 Tm (\(API-Schlüssel\) zu einem KI-Anbieter, etwa Amazon Bedrock, besteht das Vertragsverhältnis unmittelbar zwischen) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 250.00 Tm (dem Verantwortlichen und diesem Anbieter. Der KI-Anbieter ist dann Auftragsverarbeiter des Verantwortlichen und) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 237.00 Tm (kein Unterauftragsverarbeiter des Anbieters; der Abschluss eines Auftragsverarbeitungsvertrags mit ihm, die Wahl) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 224.00 Tm (der Region und des Tarifs liegen beim Verantwortlichen. Der Auftragsverarbeiter übermittelt die Anfragen nur auf) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 211.00 Tm (Weisung nach § 2 Abs. 3 und speichert den Zugang verschlüsselt.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 193.00 Tm (\(6\) Dienste mit eigenem Zugang des Kunden: Der KI-Assistent und die Konnektoren lassen sich mit Gmail und) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 180.00 Tm (Google-Diensten \(Kalender, Meet, Drive, Docs, Sheets, Slides, Aufgaben, Kontakte, Formulare\), Microsoft 365) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 167.00 Tm (\(Teams, Outlook, OneDrive\), Slack, Zoom, LinkedIn und ElevenLabs verbinden. Der Verantwortliche nutzt dafür) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 154.00 Tm (seine eigenen Konten, Apps oder Schlüssel; das Vertragsverhältnis besteht unmittelbar zwischen ihm und dem) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 141.00 Tm (jeweiligen Dienst. Die Dienste sind keine Unterauftragsverarbeiter des Auftragsverarbeiters. Den Abschluss) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 128.00 Tm (erforderlicher Verträge, etwa zur Auftragsverarbeitung, und die Prüfung, ob er die Dienste einsetzen darf,) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 115.00 Tm (übernimmt der Verantwortliche. Zugangsdaten und Token speichert der Auftragsverarbeiter verschlüsselt.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 97.00 Tm (\(7\) Websuche: Schaltet ein Administrator des Verantwortlichen die Websuche ein, ruft der Server des) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 84.00 Tm (Auftragsverarbeiters die Suchmaschine DuckDuckGo \(Duck Duck Go, Inc., USA\) und öffentliche Webseiten ab.) Tj ET
 0.420 0.447 0.502 rg
 0.7 w 56.00 50.00 m 539.00 50.00 l S
-BT /F1 7.5 Tf 1 0 0 1 56.00 38.00 Tm (AVV KI Business Suite · Stand 14. Dezember 2026) Tj ET
+BT /F1 7.5 Tf 1 0 0 1 56.00 38.00 Tm (AVV KI Business Suite · Stand 21. Dezember 2026) Tj ET
 BT /F1 7.5 Tf 1 0 0 1 495.22 38.00 Tm (Seite 2 von 6) Tj ET
 endstream
 endobj
 9 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 17 0 R >> >> /Contents 10 0 R >>
 endobj
 10 0 obj
-<< /Length 6936 >>
+<< /Length 6773 >>
 stream
 q 0.078 0.129 0.239 rg 0.000 806.000 595.000 36.000 re f Q
 q 0.549 0.110 0.133 rg 0.000 803.000 595.000 3.000 re f Q
@@ -162,66 +164,65 @@ q 0.549 0.110 0.133 rg 0.000 803.000 595.000 3.000 re f Q
 BT /F2 12 Tf 1 0 0 1 56.00 819.00 Tm (KI Business Suite) Tj ET
 BT /F1 9 Tf 1 0 0 1 398.44 819.00 Tm (Auftragsverarbeitungsvereinbarung) Tj ET
 0.122 0.141 0.188 rg
-BT /F1 9.5 Tf 1 0 0 1 56.00 775.00 Tm (\(7\) Websuche: Schaltet ein Administrator des Verantwortlichen die Websuche ein, ruft der Server des) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 762.00 Tm (Auftragsverarbeiters die Suchmaschine DuckDuckGo \(Duck Duck Go, Inc., USA\) und öffentliche Webseiten ab.) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 749.00 Tm (Dabei gehen die Suchbegriffe, die das KI-Modell aus der Anfrage des Benutzers bildet, bzw. die Adressen der) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 736.00 Tm (Seiten an deren Betreiber; diese sehen die IP-Adresse des Servers, nicht die des Benutzers. Die Suite weist das) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 723.00 Tm (KI-Modell an, keine persönlichen oder vertraulichen Daten in Suchbegriffe zu schreiben, ausschließen lässt sich) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 710.00 Tm (das nicht. DuckDuckGo und die Betreiber der Webseiten sind eigenständige Empfänger und keine) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 697.00 Tm (Unterauftragsverarbeiter; ein Auftragsverarbeitungsvertrag mit ihnen besteht nicht. Arbeitet der KI-Assistent mit) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 684.00 Tm (Claude direkt bei Anthropic \(§ 5 Abs. 5\), sucht anstelle von DuckDuckGo die Websuche von Anthropic \(Anthropic,) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 671.00 Tm (PBC, USA\) im Rahmen des eigenen Zugangs des Verantwortlichen; öffentliche Webseiten kann weiterhin auch) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 658.00 Tm (der Server des Auftragsverarbeiters abrufen. Ohne Einschalten findet keine Websuche statt; ein Administrator) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 645.00 Tm (kann sie jederzeit ausschalten.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 775.00 Tm (Dabei gehen die Suchbegriffe, die das KI-Modell aus der Anfrage des Benutzers bildet, bzw. die Adressen der) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 762.00 Tm (Seiten an deren Betreiber; diese sehen die IP-Adresse des Servers, nicht die des Benutzers. Die Suite weist das) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 749.00 Tm (KI-Modell an, keine persönlichen oder vertraulichen Daten in Suchbegriffe zu schreiben, ausschließen lässt sich) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 736.00 Tm (das nicht. DuckDuckGo und die Betreiber der Webseiten sind eigenständige Empfänger und keine) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 723.00 Tm (Unterauftragsverarbeiter; ein Auftragsverarbeitungsvertrag mit ihnen besteht nicht. Arbeitet der KI-Assistent mit) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 710.00 Tm (Claude direkt bei Anthropic \(§ 5 Abs. 5\), sucht anstelle von DuckDuckGo die Websuche von Anthropic \(Anthropic,) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 697.00 Tm (PBC, USA\) im Rahmen des eigenen Zugangs des Verantwortlichen; öffentliche Webseiten kann weiterhin auch) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 684.00 Tm (der Server des Auftragsverarbeiters abrufen. Ohne Einschalten findet keine Websuche statt; ein Administrator) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 671.00 Tm (kann sie jederzeit ausschalten.) Tj ET
 0.078 0.129 0.239 rg
-BT /F2 11.5 Tf 1 0 0 1 56.00 617.00 Tm (§ 6 Ort der Verarbeitung und Drittländer) Tj ET
+BT /F2 11.5 Tf 1 0 0 1 56.00 643.00 Tm (§ 6 Ort der Verarbeitung und Drittländer) Tj ET
 0.122 0.141 0.188 rg
-BT /F1 9.5 Tf 1 0 0 1 56.00 600.00 Tm (\(1\) Der Auftragsverarbeiter und seine Unterauftragsverarbeiter verarbeiten die Daten in der Europäischen Union) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 587.00 Tm (bzw. im Europäischen Wirtschaftsraum; ausgenommen sind die vom Verantwortlichen veranlassten) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 574.00 Tm (Übermittlungen nach § 5 Abs. 5 bis 7. Hosting und Datenbank befinden sich in Rechenzentren der Hetzner Online) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 561.00 Tm (GmbH in Deutschland.) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 543.00 Tm (\(2\) Eine Übermittlung in ein Drittland erfolgt nur, wenn die Voraussetzungen der Art. 44 ff. DSGVO erfüllt sind.) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 530.00 Tm (Soweit ein Unterauftragsverarbeiter einer Muttergesellschaft in einem Drittland angehört \(Amazon Web Services\),) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 517.00 Tm (ist die Verarbeitung vertraglich auf die gewählte EU-Region beschränkt; ergänzend gelten die) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 504.00 Tm (EU-Standardvertragsklauseln bzw. die Zertifizierung nach dem EU-US Data Privacy Framework.) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 486.00 Tm (\(3\) KI-Anbieter mit eigenem Zugang des Verantwortlichen nach § 5 Abs. 5 \(etwa Claude direkt bei Anthropic,) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 473.00 Tm (OpenRouter oder Venice.ai\), die Dienste nach § 5 Abs. 6 und die Websuche nach § 5 Abs. 7 können Daten in) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 460.00 Tm (Drittländern verarbeiten, insbesondere in den USA. Der Verantwortliche setzt sie nur ein, wenn er zuvor geprüft) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 447.00 Tm (hat, dass die Voraussetzungen der Art. 44 ff. DSGVO erfüllt sind.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 626.00 Tm (\(1\) Der Auftragsverarbeiter und seine Unterauftragsverarbeiter verarbeiten die Daten in der Europäischen Union) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 613.00 Tm (bzw. im Europäischen Wirtschaftsraum; ausgenommen sind die vom Verantwortlichen veranlassten) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 600.00 Tm (Übermittlungen nach § 5 Abs. 5 bis 7. Hosting und Datenbank befinden sich in Rechenzentren der Hetzner Online) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 587.00 Tm (GmbH in Deutschland.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 569.00 Tm (\(2\) Eine Übermittlung in ein Drittland erfolgt nur, wenn die Voraussetzungen der Art. 44 ff. DSGVO erfüllt sind.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 556.00 Tm (Soweit ein Unterauftragsverarbeiter einer Muttergesellschaft in einem Drittland angehört \(Amazon Web Services\),) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 543.00 Tm (ist die Verarbeitung vertraglich auf die gewählte EU-Region beschränkt; ergänzend gelten die) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 530.00 Tm (EU-Standardvertragsklauseln bzw. die Zertifizierung nach dem EU-US Data Privacy Framework.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 512.00 Tm (\(3\) KI-Anbieter mit eigenem Zugang des Verantwortlichen nach § 5 Abs. 5 \(etwa Claude direkt bei Anthropic, die) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 499.00 Tm (GPT-Modelle direkt bei OpenAI oder die Bildmodelle von Stability AI über Amazon Bedrock in der Region Oregon,) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 486.00 Tm (USA\), die Dienste nach § 5 Abs. 6 und die Websuche nach § 5 Abs. 7 können Daten in Drittländern verarbeiten,) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 473.00 Tm (insbesondere in den USA. Der Verantwortliche setzt sie nur ein, wenn er zuvor geprüft hat, dass die) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 460.00 Tm (Voraussetzungen der Art. 44 ff. DSGVO erfüllt sind.) Tj ET
 0.078 0.129 0.239 rg
-BT /F2 11.5 Tf 1 0 0 1 56.00 419.00 Tm (§ 7 Nachweise und Kontrollen) Tj ET
+BT /F2 11.5 Tf 1 0 0 1 56.00 432.00 Tm (§ 7 Nachweise und Kontrollen) Tj ET
 0.122 0.141 0.188 rg
-BT /F1 9.5 Tf 1 0 0 1 56.00 402.00 Tm (\(1\) Der Auftragsverarbeiter weist die Einhaltung seiner Pflichten auf Anfrage in geeigneter Weise nach, vorrangig) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 389.00 Tm (durch Selbstauskünfte, diese Vereinbarung samt Anlagen und Zertifikate seiner Unterauftragsverarbeiter \(z. B.) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 376.00 Tm (ISO/IEC 27001\).) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 358.00 Tm (\(2\) Darüber hinaus kann der Verantwortliche nach rechtzeitiger Anmeldung, in der Regel mit vier Wochen Vorlauf,) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 345.00 Tm (während der üblichen Geschäftszeiten und ohne Störung des Betriebs Kontrollen durchführen oder durch einen) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 332.00 Tm (zur Verschwiegenheit verpflichteten Prüfer durchführen lassen. Kontrollen in den Rechenzentren richten sich nach) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 319.00 Tm (den Bedingungen der Unterauftragsverarbeiter. Der Aufwand für Kontrollen, die über eine jährliche Prüfung) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 306.00 Tm (hinausgehen, kann angemessen berechnet werden.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 415.00 Tm (\(1\) Der Auftragsverarbeiter weist die Einhaltung seiner Pflichten auf Anfrage in geeigneter Weise nach, vorrangig) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 402.00 Tm (durch Selbstauskünfte, diese Vereinbarung samt Anlagen und Zertifikate seiner Unterauftragsverarbeiter \(z. B.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 389.00 Tm (ISO/IEC 27001\).) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 371.00 Tm (\(2\) Darüber hinaus kann der Verantwortliche nach rechtzeitiger Anmeldung, in der Regel mit vier Wochen Vorlauf,) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 358.00 Tm (während der üblichen Geschäftszeiten und ohne Störung des Betriebs Kontrollen durchführen oder durch einen) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 345.00 Tm (zur Verschwiegenheit verpflichteten Prüfer durchführen lassen. Kontrollen in den Rechenzentren richten sich nach) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 332.00 Tm (den Bedingungen der Unterauftragsverarbeiter. Der Aufwand für Kontrollen, die über eine jährliche Prüfung) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 319.00 Tm (hinausgehen, kann angemessen berechnet werden.) Tj ET
 0.078 0.129 0.239 rg
-BT /F2 11.5 Tf 1 0 0 1 56.00 278.00 Tm (§ 8 Pflichten des Verantwortlichen) Tj ET
+BT /F2 11.5 Tf 1 0 0 1 56.00 291.00 Tm (§ 8 Pflichten des Verantwortlichen) Tj ET
 0.122 0.141 0.188 rg
-BT /F1 9.5 Tf 1 0 0 1 56.00 261.00 Tm (\(1\) Der Verantwortliche informiert den Auftragsverarbeiter unverzüglich, wenn er Fehler oder Unregelmäßigkeiten) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 248.00 Tm (bei der Verarbeitung feststellt.) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 230.00 Tm (\(2\) Besondere Kategorien personenbezogener Daten \(Art. 9 DSGVO\) sind nur vorgesehen, soweit sie in der App) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 217.00 Tm (Personal für das Beschäftigungsverhältnis anfallen: Krankheitszeiten ohne Angabe einer Diagnose, in den) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 204.00 Tm (Lohnsteuerbeträgen enthaltene Kirchensteuer und Bescheinigungen in den Personaldokumenten. Der) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 191.00 Tm (Verantwortliche stellt die Rechtsgrundlage dafür sicher \(insbesondere Art. 9 Abs. 2 lit. b DSGVO\), trägt keine) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 178.00 Tm (Diagnosen in Freitextfelder ein und gewährt den Zugriff auf die App nur, soweit er erforderlich ist. Alle übrigen) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 165.00 Tm (Daten nach Art. 9 sowie Daten über strafrechtliche Verurteilungen \(Art. 10 DSGVO\) sind für die Verarbeitung in) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 152.00 Tm (der Suite nicht vorgesehen. Daten nach Art. 9 und 10 gibt der Verantwortliche nicht in Anfragen oder Funktionen) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 139.00 Tm (mit KI-Modell ein.) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 121.00 Tm (\(3\) Der Verantwortliche verwaltet die Zugänge seiner Benutzer, vergibt Rollen nach dem Erforderlichkeitsprinzip) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 108.00 Tm (und sichert seine Daten über die Exportfunktion.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 274.00 Tm (\(1\) Der Verantwortliche informiert den Auftragsverarbeiter unverzüglich, wenn er Fehler oder Unregelmäßigkeiten) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 261.00 Tm (bei der Verarbeitung feststellt.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 243.00 Tm (\(2\) Besondere Kategorien personenbezogener Daten \(Art. 9 DSGVO\) sind nur vorgesehen, soweit sie in der App) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 230.00 Tm (Personal für das Beschäftigungsverhältnis anfallen: Krankheitszeiten ohne Angabe einer Diagnose, in den) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 217.00 Tm (Lohnsteuerbeträgen enthaltene Kirchensteuer und Bescheinigungen in den Personaldokumenten. Der) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 204.00 Tm (Verantwortliche stellt die Rechtsgrundlage dafür sicher \(insbesondere Art. 9 Abs. 2 lit. b DSGVO\), trägt keine) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 191.00 Tm (Diagnosen in Freitextfelder ein und gewährt den Zugriff auf die App nur, soweit er erforderlich ist. Alle übrigen) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 178.00 Tm (Daten nach Art. 9 sowie Daten über strafrechtliche Verurteilungen \(Art. 10 DSGVO\) sind für die Verarbeitung in) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 165.00 Tm (der Suite nicht vorgesehen. Daten nach Art. 9 und 10 gibt der Verantwortliche nicht in Anfragen oder Funktionen) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 152.00 Tm (mit KI-Modell ein.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 134.00 Tm (\(3\) Der Verantwortliche verwaltet die Zugänge seiner Benutzer, vergibt Rollen nach dem Erforderlichkeitsprinzip) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 121.00 Tm (und sichert seine Daten über die Exportfunktion.) Tj ET
 0.420 0.447 0.502 rg
 0.7 w 56.00 50.00 m 539.00 50.00 l S
-BT /F1 7.5 Tf 1 0 0 1 56.00 38.00 Tm (AVV KI Business Suite · Stand 14. Dezember 2026) Tj ET
+BT /F1 7.5 Tf 1 0 0 1 56.00 38.00 Tm (AVV KI Business Suite · Stand 21. Dezember 2026) Tj ET
 BT /F1 7.5 Tf 1 0 0 1 495.22 38.00 Tm (Seite 3 von 6) Tj ET
 endstream
 endobj
 11 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 12 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 17 0 R >> >> /Contents 12 0 R >>
 endobj
 12 0 obj
 << /Length 6901 >>
@@ -298,12 +299,12 @@ BT /F1 9.5 Tf 1 0 0 1 58.00 91.00 Tm (•) Tj ET
 BT /F1 9.5 Tf 1 0 0 1 68.00 91.00 Tm (Benutzerdaten: Name, E-Mail-Adresse, Benutzername, Passwort-Hash, Rolle, Profilbild, Anmeldezeitpunkte) Tj ET
 0.420 0.447 0.502 rg
 0.7 w 56.00 50.00 m 539.00 50.00 l S
-BT /F1 7.5 Tf 1 0 0 1 56.00 38.00 Tm (AVV KI Business Suite · Stand 14. Dezember 2026) Tj ET
+BT /F1 7.5 Tf 1 0 0 1 56.00 38.00 Tm (AVV KI Business Suite · Stand 21. Dezember 2026) Tj ET
 BT /F1 7.5 Tf 1 0 0 1 495.22 38.00 Tm (Seite 4 von 6) Tj ET
 endstream
 endobj
 13 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 14 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 17 0 R >> >> /Contents 14 0 R >>
 endobj
 14 0 obj
 << /Length 7691 >>
@@ -381,15 +382,15 @@ BT /F1 9.5 Tf 1 0 0 1 68.00 115.00 Tm (Eingabekontrolle: Zeitstempel und Zuordnu
 BT /F1 9.5 Tf 1 0 0 1 68.00 102.00 Tm (Inhaltsdaten.) Tj ET
 0.420 0.447 0.502 rg
 0.7 w 56.00 50.00 m 539.00 50.00 l S
-BT /F1 7.5 Tf 1 0 0 1 56.00 38.00 Tm (AVV KI Business Suite · Stand 14. Dezember 2026) Tj ET
+BT /F1 7.5 Tf 1 0 0 1 56.00 38.00 Tm (AVV KI Business Suite · Stand 21. Dezember 2026) Tj ET
 BT /F1 7.5 Tf 1 0 0 1 495.22 38.00 Tm (Seite 5 von 6) Tj ET
 endstream
 endobj
 15 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 16 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 17 0 R >> >> /Contents 16 0 R >>
 endobj
 16 0 obj
-<< /Length 5910 >>
+<< /Length 5529 >>
 stream
 q 0.078 0.129 0.239 rg 0.000 806.000 595.000 36.000 re f Q
 q 0.549 0.110 0.133 rg 0.000 803.000 595.000 3.000 re f Q
@@ -423,60 +424,82 @@ BT /F1 9.5 Tf 1 0 0 1 58.00 550.00 Tm (•) Tj ET
 BT /F1 9.5 Tf 1 0 0 1 68.00 550.00 Tm (Grundlage: Auftragsverarbeitungsvertrag nach Art. 28 DSGVO mit Hetzner; Zertifizierung nach ISO/IEC 27001) Tj ET
 BT /F2 9.5 Tf 1 0 0 1 56.00 535.00 Tm (2. Amazon Web Services EMEA SARL, 38 Avenue John F. Kennedy, L-1855 Luxemburg \(Amazon Bedrock\)) Tj ET
 BT /F1 9.5 Tf 1 0 0 1 58.00 520.00 Tm (•) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 68.00 520.00 Tm (Leistung: Ausführung der KI-Modelle „Claude“ von Anthropic über Amazon Bedrock für den KI-Assistenten) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 68.00 520.00 Tm (Leistung: Ausführung von KI-Modellen über Amazon Bedrock für den KI-Assistenten) Tj ET
 BT /F1 9.5 Tf 1 0 0 1 58.00 505.00 Tm (•) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 68.00 505.00 Tm (Ort der Verarbeitung: ausschließlich die gewählte EU-Region Irland \(eu-west-1\) oder Stockholm \(eu-north-1\);) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 68.00 492.00 Tm (keine regionsübergreifende Weiterleitung) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 58.00 477.00 Tm (•) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 68.00 477.00 Tm (Grundlage: AWS-Auftragsverarbeitungsbedingungen \(Data Processing Addendum\) samt) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 68.00 464.00 Tm (EU-Standardvertragsklauseln; nach Angaben von AWS werden Eingaben und Ausgaben nicht gespeichert,) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 68.00 451.00 Tm (nicht zum Training von Modellen verwendet und nicht an den Modellanbieter Anthropic weitergegeben) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 58.00 436.00 Tm (•) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 68.00 436.00 Tm (Nur Unterauftragsverarbeiter, soweit der Anbieter den Zugang zu Amazon Bedrock selbst bereitstellt; sonst gilt) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 68.00 423.00 Tm (§ 5 Abs. 5) Tj ET
-BT /F2 9.5 Tf 1 0 0 1 56.00 408.00 Tm (3. Mistral AI SAS, Paris, Frankreich) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 58.00 393.00 Tm (•) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 68.00 393.00 Tm (Leistung: Ausführung von KI-Modellen von Mistral AI für den KI-Assistenten) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 58.00 378.00 Tm (•) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 68.00 378.00 Tm (Ort der Verarbeitung: EU-Endpunkt \(api.eu.mistral.ai\), Verarbeitung in der EU) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 58.00 363.00 Tm (•) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 68.00 363.00 Tm (Grundlage: Auftragsverarbeitungsvereinbarung \(Data Processing Agreement\) von Mistral AI; Nutzung nur mit) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 68.00 350.00 Tm (kostenpflichtigem Tarif, bei dem Eingaben nicht zum Training verwendet werden; die von Mistral AI) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 68.00 337.00 Tm (eingesetzten weiteren Unterauftragsverarbeiter ergeben sich aus deren jeweils aktueller Liste) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 58.00 322.00 Tm (•) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 68.00 322.00 Tm (Nur Unterauftragsverarbeiter, soweit der Anbieter den Zugang zu Mistral AI selbst bereitstellt; sonst gilt § 5 Abs.) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 68.00 309.00 Tm (5) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 294.00 Tm (Weitere in der Suite auswählbare KI-Anbieter \(z. B. IONOS, STACKIT, Scaleway, OVHcloud, OpenRouter,) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 281.00 Tm (Anthropic, Venice.ai oder ein eigener Server\) werden ausschließlich mit eigenem Zugang des Verantwortlichen) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 268.00 Tm (genutzt; für sie gilt § 5 Abs. 5. Für verbundene Dienste und die Websuche gelten § 5 Abs. 6 und 7; sie sind keine) Tj ET
-BT /F1 9.5 Tf 1 0 0 1 56.00 255.00 Tm (Unterauftragsverarbeiter.) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 68.00 505.00 Tm (Ort der Verarbeitung: Claude-Modelle über das EU-Inferenzprofil von AWS, das die Anfragen innerhalb der EU) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 68.00 492.00 Tm (auf die Regionen Frankfurt, Stockholm, Mailand, Spanien, Irland und Paris verteilen kann \(keine Verarbeitung) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 68.00 479.00 Tm (außerhalb der EU\); offene Modelle ausschließlich in der gewählten EU-Region \(Frankfurt \(eu-central-1\) oder) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 68.00 466.00 Tm (Irland \(eu-west-1\) oder Stockholm \(eu-north-1\)\)) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 58.00 451.00 Tm (•) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 68.00 451.00 Tm (Grundlage: AWS-Auftragsverarbeitungsbedingungen \(Data Processing Addendum\) samt) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 68.00 438.00 Tm (EU-Standardvertragsklauseln; nach Angaben von AWS werden Eingaben und Ausgaben nicht gespeichert,) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 68.00 425.00 Tm (nicht zum Training von Modellen verwendet und nicht an den jeweiligen Modellanbieter weitergegeben) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 58.00 410.00 Tm (•) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 68.00 410.00 Tm (Nur Unterauftragsverarbeiter, soweit der Anbieter den Zugang zu Amazon Bedrock selbst bereitstellt; sonst gilt) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 68.00 397.00 Tm (§ 5 Abs. 5) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 382.00 Tm (Weitere in der Suite auswählbare KI-Anbieter \(z. B. Anthropic, OpenAI, die Bildmodelle von Stability AI über) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 369.00 Tm (Amazon Bedrock in der Region us-west-2 oder ein eigener Server\) werden ausschließlich mit eigenem Zugang) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 356.00 Tm (des Verantwortlichen genutzt; für sie gilt § 5 Abs. 5. Für verbundene Dienste und die Websuche gelten § 5 Abs. 6) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 343.00 Tm (und 7; sie sind keine Unterauftragsverarbeiter.) Tj ET
+0.078 0.129 0.239 rg
+BT /F2 11.5 Tf 1 0 0 1 56.00 309.00 Tm (Unterschrift des Auftragsverarbeiters) Tj ET
+0.122 0.141 0.188 rg
+BT /F1 9.5 Tf 1 0 0 1 56.00 292.00 Tm (Für den Auftragsverarbeiter \(Anbieter der KI Business Suite\):) Tj ET
+BT /F1 9.5 Tf 1 0 0 1 56.00 271.00 Tm (Datum: 18. Dezember 2026) Tj ET
+q 165.00 0 0 41.65 56.00 219.00 cm /Im1 Do Q
+0.7 w 56.00 215.00 m 276.00 215.00 l S
+BT /F1 9.5 Tf 1 0 0 1 56.00 202.00 Tm (Herrmann Schiffermüller) Tj ET
 0.420 0.447 0.502 rg
 0.7 w 56.00 50.00 m 539.00 50.00 l S
-BT /F1 7.5 Tf 1 0 0 1 56.00 38.00 Tm (AVV KI Business Suite · Stand 14. Dezember 2026) Tj ET
+BT /F1 7.5 Tf 1 0 0 1 56.00 38.00 Tm (AVV KI Business Suite · Stand 21. Dezember 2026) Tj ET
 BT /F1 7.5 Tf 1 0 0 1 495.22 38.00 Tm (Seite 6 von 6) Tj ET
 endstream
 endobj
+17 0 obj
+<< /Type /XObject /Subtype /Image /Width 206 /Height 52 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /SMask 18 0 R /Length 4912 >>
+stream
+xœíœ}xÕÇéáêêºJ×**TZªËSô¤õ$’ÇRlmeõkEHí§²	ÍÃĞŒU¶åi†()©…¥¥XCJDe–‡L©Ü¿—ïççsçşîkßÕ¦ïû]÷÷Üç>÷çœóyxÎ9÷'€ 8	qäÈ‘Z„ Nfüõ×_rQ¥5íğáÃşùç?-E†Ì¾ù×ïƒõë×¿ÿşû………ñ–¿ÈŒ½TEÉ+°V¹ğ»ÍJƒ6
+
+ÊÊÊJHH¨¢“UEÅ®Ğ¡KNNˆˆˆ‰‰yõÕW¥Dƒ]y JÛ¼yóO?ıT®gÍš•““SşÆ¨Bøã?ø‹‚9RJV¬XñØc9eÒ4ÕÛuëÖÍ˜1ã«¯¾âú·ß~[°`ÁâÅ‹µZffæüùóË/| •G<ğ]gË–-kqA¡¡¡ß~ûmŞÅßüüüŞ½{·iÓfáÂ…İºuÛ¹s'J•nÖDÓV®\YÚöË ×¾—dLğ;ği'N<pà€Y¸lÙ2¼PZ+((ˆŒŒÄ¡ÉÏwß}wÔ¨Qñññâ9o¾ùæ†Ê,s©À«wïŞ½cÇììì~øÍß¾}»%O å˜í¡C‡fÎœ™——W\…·Şzëƒ>p·tHÔ¤I“NØ¾$bJ-ZD^)“(%¸²¶mÛnŞ¼Ù1b1Ã‡'¤V¨c‘Æa}úô¡/~øann.£x"v©š’ú<şÍ7ß ·NÀ1q ~}ôÑGğ.w:)£GÜ”5(Ì;ï¼ã»}k²æÍ›ç~¤gÏ±±±Vá¾}û’’’Ü-øjDt¤¨¨È//JMM­V­Ú“O>Ù¥K±ÜŠ“¿ÊoÄˆ\L˜0Áë°À RRRWòxï½÷NØşÆkÕªõë¯¿¢fP/w;uëÖÅ	Xåk×®•ì â|‚´<}útç˜>œpÌrtj˜òÃwÅ§q½zõjì·Bå¯ZØ³gÖ'×S§NõZ‡#p\æ‰&¬Y³Æ÷HÊ#[·n}öÙgáf¿ÿş»Ş’Ég[¶lé~ğõ×_/CºQ<x°ä1NÉÆÒ¥K¿üòKóªe&Î ,,Ì©¬š¶ÿ~wı+³´FàØ¶mĞ$˜¹»ºîU€—_~y×®]%Ñ4R‰„„„õë×¤¬
+ÄæÚ*Ü»w/¶*J5°‰‰‰íÛ·'[‰‹‹{á…¤¿-”U•–\¦k×®!­ œÊÀ°{mÒ²jÕªò´ì84@®Qƒï¾ûÎ¼+J2tèĞÙ³g{}œlÔ9QÎ/¤ÅÊæàá­Zµ²¡Ëèÿ_|QúU8^{íµîİ»Ë5V&×$/ c(À!Cd	º‚xš4KÆD˜€iäçç—ä)D­_¿¾û.I7=z´ÛöË‰7ŞxC—)V®\éNğE÷ÜsãÍ‚ĞÒ¹sçz½e!99Y² %9ò£ä¶,Á˜1c$û+m*"91-…d\âûŒ3¦M›æsh"v=ôÙ
+’
+ÏğÊ+¯Ày Ì’Ø¦sÛm·õíÛ×}wıõ×_“ú]æaÃ†Ñ¬ãñ™DIw:Bˆt.MÙd]Â7¨ãv}ÒÁ¥ÿşfe)ÏÉÉ©*IÖ&Ra•ü±–>|xÉ’%HH /§9…ãI²²³³+Nˆ"¹Øœ9s¶oß.å8Š’dgÇ-_zé¥’™(,,„yâmĞ[ÿÊ¼iÓ&UìåË—3bæ]FŒÁl×®İO?ıd=(ƒ	c÷İ>ÕÈ7É÷wîÜé¸L;77·zõêÖ#âT÷ŠÊ?‹…¢<ú“¾`°¹%¤×¨r6ÿŠ!şòË/0jœdÊªÛ²©çûY´¨iÓ¦>ø µ¡L#xfÇ³?(ÙŸ4hø|¨•uJ…ÌÌÌˆˆ¯ÀNø¢·<ğz+88XH²ÑÀ·ß~»¤=ù[€Ã–¬Yã¾‰´­[·¶ê“–ZŒ×/WïØ±ãóÏ?7£	˜Îdğh¦JG:tè …¢¨¨™lÇ$%%áü+s½zõCš<x°×
+mÛ¶ıä“O¼¶€ş °o›Eccc­*¹NIIiĞ ×§¸e®„TÌœ9SÙ¬Ì	Ë?şÈÅ7Ş¨é§tWCZZbDÑ(Uõ¢Ÿ}ö™Ã×ñGÍàr„˜;ï¼Ó¼Û;v¬ã‰&Ï=÷œãWoŒ‡'Xs1pà@Ùf²€<ğF¯oDHê}È#åä›bøVµ+VœsÎ9Œ˜ûAÆÁëÂİ?Bƒo*?^E’q3£‘>Éù³ĞØ¶m›WÛGóO¸$HÄ” òüóÏ?Ş¼õÒK/4qŒÌ‹_å=Šyóæ=óÌ3CÙñqùÔSO	“7!
+ Ip/‹™ÀèpÔO?ı´»eòè¸¸¸ËÕÓ2%(gåÉ7Ì¬EºFE,àbÕªU-Z´Bİ# "ë$Gøşûïı.#ïË0Fqhî¡Ó’Ç¼W¯^r}ûí·ÿüóÏZ'//.ÍE³fÍÄøıúõû¯Î1ı1å<pà@“&MdØ´SS0¯v†*~çÀñèÒM7İdê°#c¸uëV?ôíø}í’«.„Ç]9>>^Œn]é¾íÃ?œœœ¬5ÉêÔ©sÚi§áñ RøröÂªÛ­[7ë8ÎOåcù±ÃÃÃ{÷î-?ÉUo¹å³jÆ„>\–ÊıMjÖ¬Ù§OSşÂ=0avÊ”)*›	,npÏ=Åùj)„ûD,™i¶ÿşPè¨Wá’ç¦¥¥•¿kÇ©ØRæoß¾½uH‰¬ÿÑGÕŸxsl:jÔ¨![œÇ¿EE=L`"¤J	A¡8j˜˜èõØŒHI›“'OvSÂË¹7ôØ¦}×]w™«<>lØ0ı‰ö6oŞ]¥š¾¨T‚ùØñ$ægu–J%hû˜1cÖ¬Y³ÿş.¸Àr/ò j%pŒhKä'2f–mé êDOõÔ.-HÒˆr†……ÉJ»ãÚ¼ö¯fÈ»t?×¬Y\ˆÁÊÜõ‰ƒJbÑ_|Qëgee5mÚTnmØğõ€è§—-[.$HÜRé¢î¦M›JØ;³ÌÁ968(Ò!CŠóBË—/'ˆCW´ñî»ï>Ù|<ğÀƒ"A¨ˆ-f’#"µŞP0×šCegg“u:®$jŒ7Îjı´% Ğ¤f	í f²5Ó¸qc]lìİ»÷’K.‘…DL€DOÊ/^Lxòİæ‹8åõÄ@¢|	§ò¡‡rg‚†‰Ååää_Ì[0IÓ6múvhìˆ¼ÜÃ‡tÖzÃ7¸ß"ÂL›6R”‘‘Á\0ï%”Pµ4&&FJ¦¦Öı‹Í›77lØPÄsŒ@*B§¹ÍAFƒ½ÈŒ”Ê›Qùw,ãÕÆW¯^³íØ±£ÉW©‰Û×)kÕª•Ğ“b15˜å8"	(
+~J^©Ç¡:¤ág™½M›6¡ÃXÜ¹ç+Y	hİºµòâoTN(]@lIñ05¢å   ÷8 ±™™™î­À]»váÜõÉp§–.á®¾újÇ“ë¬©äøˆÔ:"âFbü¸	©©iZá‰'­:}J§ƒD	3/((`.è¬›H˜õêÕ=z4ã,YddÌ%LH:LDˆˆˆˆŠŠòš0\š 2P4­ÌKtwSkY¯Ç%wÚws#6åŞ‹D[Ğ(¦É*'{ÅË™›xõûï¿_BT˜Y†T~[{s;wfeÆŒë-ŸqC`†‘˜»eËØã¢E‹Ï©oˆ·,‰ß{ï½p(a¸àH¯© 2øpF[ƒY#vÅWà¢½®ñŞ±cÇêN(Æ«.‘’3Ï<“¡T×^{-¹ª>EøëÔ©“»µ’ÀäÆ˜ Ó4pà o6mşÏ¢F‰¨˜Š$}ËG15‘‘]U’d_ lY #Cï¬Bl¼nİºâjğ7ß|³sÌKğ—‰Óõ"¨šø®uëÖIòbccå@‘/fH˜[²d	sgbLIIÑENÌ–@	.ú¼óÎ³«]»6*„g»ã;°óVhh¨^Ëa­´‰{49-Ã«ß#8İ!™×_½õ.œ6¯Ó]^ZÇE²c‘[ÒÆ¤zõêt\2;‹—’>@ìµq8¶ƒßÆ
+®»î:T—ÆñZ™#FŒÚ÷ËÑó`›4vŸù,ĞaÚ™2yrxDX³fWz)~Á‚ù²[ÍÎ^%‡%Ïº„¡+³ ºs@&ƒ"d3,ZİEl©Œ’kh ^x!	ÏâFn½õVfµ×è¦@ieçP«ş¥½ûî»%á‚0ÀÜ3EëÜG¸Ï?ÿ|Œñâ‹/ÆEôï×]"#FÛá0ÊFLÙ˜;¤2CBB ÆrÇ–Îã‘‘‘ÖÈ@QÒÓÓ‰kZˆÒµ;é-Ø#w1¯*A÷1SBìåšk®ÁŸ/,¦&¥<õØôioFGp·VrØâ²ô¨Òÿ%Ÿ—qçuËRº0.aÂ‚ùG#Â'YÙ=zôÄËsP‡…\«V­Ë/¿œ·kÀ’»¤’}ÈOÄ–ÄÙñøö«®º*--M6+aM¬Y³férîğJ.ºè"};Q%q<üÙ}PœĞ)	fNàÃû…‡‡wèØ1=-uŞœ¹³çÌ5;=-Ô€¸IN«!jë2Ô“!EÕe3‹ªã0¹ĞÏ†Ê5ÓfBB‘˜A÷×®]KnHÈ3›"­›:u*oÄ/ácwïŞ.YY‰Øà¤I“°ĞSN9Å¼…`hªÉf÷¡i¼²QüÔ•øXnn®¹îM÷[ÜÖ‚aá®~î-Ğ€‹n×®Cá}}ŸŒr”2˜åÿj[WZÜ§zˆSíÚµ3KyäıÊ’1„mjœ-½²Z¦³JˆzBøÀ‘ÂW¥ÀÏ ·ĞW†VCº„û"ûFeÁ¤8»Qc+´”$5ıZ„W$I´Öâğ`„cf¿oß¾ÂN%“Ò¢Ã¸2Í5T%pàˆ‡gãÕÚkRÇM1‰˜^tt4	£Üê×¯_ıúõI½1ì/ªsgJ(ZÁÀvïŞÍGOY¢GîÅL†]¨¾•Ô(PÂV á‘aãåâò8ÖG³nÁp0X³£'T{gÜ4†œ#ƒiµÀÀšçg4}ÀS1A´oŞEÓ²ë:uê 8t………Ì¬JrÄ9*ÙmÊtNúÓÊ5cÕ[èYÕÆ5‘ñ½K«&Ğ	&ˆDÏPBh°•çšmÊ5ÁBèwy \Ñ}ØŸ	C-²²²ôsŠbV§Ÿ~ºE]„3ûkG€ÄĞú*œş*­	[¶l)™ƒ†ÚÈY8$ì’“ZÉE^^Ë¯fÍšBÆæÌ™ƒ:™qÙ\·ÁW[ŸHà}!v¯	{İ˜ğúM“Ö,­ÍºGŞòNæO«²ïw‘Yq¿<pk² Vƒ@‹N=õÔ5j4iÒ„<	ónµàßÍtæİüÿ/GÍY€‰Iò…ã…ûˆ˜¢{XDPPn¸`5Ğ'uJ…ì™ËÑ&a+ë„¤É––;k¢âZ®´PwgfÄ¨Å6!™nİ+3„Àá]ğ‡ÌÌL’#¹ecçÎIÙÈèÑ•¹¥i‘e
+t»>¬Ç|ÆgÈú•Wo¹êÙ³§ş$¤ÊJHå9t2^*‡œÍY‡TdggË‡Bşä–L/êã¨ù©×¥NÂåÙgŸİ¨Q#åÍø+?tNéŸğ´¨¨(¹FÿáçÿBŸó·—‚{‘kgXutŸ`wÙe—™uÊ«ß<äÈñhË-h˜®~÷xHHˆ¹okÂ¬šF¢QÜ9Ş Ê™ ñãÇëNaMs\šL.£ëêò?’I¿c÷îİÂôŠ¬LV™è¾¬|ZAB®û;'N”E6kÌá0Ì…ùq„ãaİª¢•Ğ0sçÈ\¢œy9r¤{! ¿£   K—.Âv|;IIIr–¦rº‚ÔÔT$ÍñœÊˆ‰‰Y½zõ‡şş0 QÏÜ88xğ`¯^½°ñâÖr}£rjZ=¬èáFƒdG rvá$À¡C‡¬HüÌÊÊ¢ü¤Éñ»víêãMéfµjÕ*3Õ<	`-kw]¥Ñ©S§eË–ù¨0eÊŒË__£ğ¯E‹-¬³ˆ1¥¼¼<ßz@ %DXX˜µ® ıY²dIÙ¶ À	µu\VPTT”^«ğïÄôéÓõ…	Ä}ÅÇÇ—íÈ€WäççëgÑ"åŸ'€Ñ¸qcó mdd¤~>@ ~Äš5käÜşÒ¥K¯¼òJâ¦8@Å 55µvíÚQQQ•y‹¶ªànö
+endstream
+endobj
+18 0 obj
+<< /Type /XObject /Subtype /Image /Width 206 /Height 52 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length 33 >>
+stream
+xœíÁ1   Â ş©g           x0Êm°
+endstream
+endobj
 xref
-0 17
+0 19
 0000000000 65535 f 
 0000000009 00000 n 
 0000000058 00000 n 
 0000000148 00000 n 
 0000000245 00000 n 
 0000000347 00000 n 
-0000000483 00000 n 
-0000006728 00000 n 
-0000006864 00000 n 
-0000013739 00000 n 
-0000013876 00000 n 
-0000020864 00000 n 
-0000021002 00000 n 
-0000027955 00000 n 
-0000028093 00000 n 
-0000035836 00000 n 
-0000035974 00000 n 
+0000000510 00000 n 
+0000006893 00000 n 
+0000007056 00000 n 
+0000014168 00000 n 
+0000014332 00000 n 
+0000021157 00000 n 
+0000021322 00000 n 
+0000028275 00000 n 
+0000028440 00000 n 
+0000036183 00000 n 
+0000036348 00000 n 
+0000041929 00000 n 
+0000047025 00000 n 
 trailer
-<< /Size 17 /Root 1 0 R >>
+<< /Size 19 /Root 1 0 R >>
 startxref
-41936
+47227
 %%EOF

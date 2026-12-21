@@ -41,8 +41,8 @@ pruefe($an($erika)['an'] === 'buchhaltung@muster.test', 'Die eigene Rechnungsmai
 $g = $rech->mailVorgabe(['art' => 'gutschrift', 'bezug_id' => null] + $rech->nachId($rech->entwurfSpeichern(null, ['kontakt_id' => $firma, 'datum' => date('Y-m-d')], $pos)));
 pruefe($g['an'] === 'rechnung@muster.test', 'Gutschriften gehen an dieselbe Adresse');
 
-$kon->speichern($firma, ['kontakt_rolle' => 'kunde'] + $firmaDaten);
-pruefe($kon->nachId($firma)['rechnungsmail'] === '' && $an($firma)['an'] === 'buchhaltung@muster.test', 'Andere Rolle leert die Rechnungsmail');
+$kon->speichern($firma, ['rechnungsmail' => ''] + $firmaDaten);
+pruefe($kon->nachId($firma)['rechnungsmail'] === '' && $an($firma)['an'] === 'buchhaltung@muster.test', 'Leere Rechnungsmail der Firma: es gilt wieder die des Rechnungskontakts');
 
 $solo = $kon->speichern(null, ['typ' => 'person', 'nachname' => 'Solo', 'email' => 'solo@solo.test']);
 pruefe($an($solo)['an'] === 'solo@solo.test', 'Ohne Firma keine fremde Rechnungsmail');

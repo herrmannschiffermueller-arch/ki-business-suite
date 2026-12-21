@@ -105,7 +105,7 @@ require_once __DIR__ . '/seitenleiste.php';
 </aside>
 <div class="min-w-0 flex-1">
 <?php if (!$kopfOhneTitel): ?>
-<div class="border-b border-linie bg-flaeche/70">
+<div id="seitenkopf" class="border-b border-linie bg-flaeche/70 lg:sticky lg:top-14 lg:z-30">
   <div class="mx-auto max-w-[1400px] px-4 pt-6 sm:px-6<?= $unterNav === [] ? ' pb-5' : ' pb-3' ?>">
     <div class="flex flex-wrap items-end justify-between gap-3">
       <h1 id="seitentitel" class="text-2xl font-semibold sm:text-[1.75rem]"><?= e($titel) ?></h1>

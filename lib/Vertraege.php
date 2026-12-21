@@ -163,6 +163,7 @@ final class Vertraege
 
     public function loeschen(int $id): void
     {
+        (new VertragDateien($this->pdo, $this->orgId))->alleLoeschen($id);
         $this->pdo->prepare('DELETE FROM kbs_einkauf_vertraege WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
     }
 

@@ -38,7 +38,7 @@ require __DIR__ . '/../includes/kopf.php';
           <td><?= $k['email'] ? '<a href="mailto:' . e($k['email']) . '">' . e($k['email']) . '</a>' : '' ?></td>
           <td class="whitespace-nowrap"><?= e($k['telefon'] ?: $k['mobil']) ?></td>
           <td class="text-leise"><?= e($k['ort'] !== '' ? $k['ort'] : (string)($k['firma_ort'] ?? '')) ?></td>
-          <td class="whitespace-nowrap"><?= Kontakte::rolleName($k) !== '' ? '<span class="badge badge-akzent">' . e(Kontakte::rolleName($k)) . '</span> ' : '' ?><?= $k['kunde'] ? '<span class="badge badge-akzent">Kunde</span> ' : '' ?><?= $k['lieferant'] ? '<span class="badge">Lieferant</span>' : '' ?></td>
+          <td class="whitespace-nowrap"><?= Kontakte::rolleName($k) !== '' ? '<span class="badge badge-akzent">' . e(Kontakte::rolleName($k)) . '</span> ' : '' ?><?= $k['kunde'] ? '<span class="badge badge-akzent">Kunde</span> ' : '' ?><?= $k['lieferant'] ? '<span class="badge">Lieferant</span>' : '' ?><?= $k['partner'] ? ' <span class="badge">Partner</span>' : '' ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>

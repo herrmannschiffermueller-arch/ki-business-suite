@@ -39,6 +39,8 @@
 .q08-kontaktzeile{display:flex;align-items:baseline;gap:34px;margin-top:10px;}
 .q08-mail{font-size:52px;font-weight:700;color:#19c6e8;}
 .q08-web{font-size:34px;color:#8a97b8;}
+.q08-dsgvo{align-self:flex-start;display:inline-flex;align-items:center;gap:12px;margin-top:22px;padding:8px 26px;border-radius:100px;font-size:27px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.q08-dsgvo svg{width:32px;height:32px;flex:none;}
 .q08-test{align-self:flex-start;margin-top:30px;padding:12px 34px;border-radius:100px;font-size:34px;font-weight:800;color:#6ee7b7;background:rgba(52,211,153,.16);border:2px solid rgba(110,231,183,.55);}
 
 .q08-alt{left:880px;right:120px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;}
@@ -60,6 +62,7 @@
     <div class="q08-endtext" id="q08-endtext">
       <p class="q08-wortmarke" id="q08-wortmarke"><span class="q08-ki">KI</span> Business Suite</p>
       <p class="q08-kicker q08-claim" id="q08-claim">Intelligente Lösungen für Unternehmen</p>
+      <p class="q08-dsgvo" id="q08-dsgvo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.4"/></svg>EU-DSGVO konform</p>
       <div id="q08-kontakt">
         <p class="q08-bereiche"><span id="q08-b1">FIBU · Vertrieb · Projekte</span><span id="q08-b2">Marketing · KI-Agent</span></p>
         <div class="q08-linie" id="q08-linie"></div>
@@ -100,6 +103,7 @@
   tl.set("#q08-endtext", {opacity:1}, 1.82);
   tl.fromTo("#q08-wortmarke", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.91, ease:"power3.out"}, 1.95);
   tl.fromTo("#q08-claim", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.91, ease:"power3.out"}, 2.275);
+  tl.fromTo("#q08-dsgvo", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.91, ease:"power3.out"}, 2.535);
   tl.fromTo("#q08-b1", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.91, ease:"power3.out"}, 2.6);
   tl.fromTo("#q08-b2", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.91, ease:"power3.out"}, 2.86);
   tl.fromTo("#q08-jetzt", {opacity:0, x:140, filter:"blur(10px)"}, {opacity:1, x:0, filter:"blur(0px)", duration:0.91, ease:"power3.out"}, 3.77);

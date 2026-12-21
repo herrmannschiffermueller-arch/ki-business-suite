@@ -255,10 +255,10 @@ final class MarketingMail
         if (class_exists('PHPMailer\\PHPMailer\\PHPMailer', false)) {
             return;
         }
-        $ordner = rtrim((string)(defined('HSC_APPS_PFAD') ? HSC_APPS_PFAD : KBS_WURZEL . '/../hsc-fbd-apps'), '/\\') . '/lib/PHPMailer';
+        $ordner = __DIR__ . '/PHPMailer';
         foreach (['Exception', 'PHPMailer', 'SMTP'] as $datei) {
             if (!is_file("$ordner/$datei.php")) {
-                throw new RuntimeException('PHPMailer nicht gefunden – HSC_APPS_PFAD prüfen.');
+                throw new RuntimeException('PHPMailer nicht gefunden – den Ordner lib/PHPMailer vollständig hochladen.');
             }
             require_once "$ordner/$datei.php";
         }

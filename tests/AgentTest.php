@@ -20,7 +20,7 @@ $attrappe = new class ($antworten, $anfragen) implements KiModell {
         return array_shift($this->antworten);
     }
 };
-Agent::schluesselSpeichern($pdo, $oa, 'mistral', 'mistral-start-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $oa, 'anthropic', 'claude-start-schluessel-123', 'claude-opus-5-5');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$oa]);
 $agentA = new Agent($pdo, $oa, $ua, $attrappe);
 
@@ -35,7 +35,7 @@ $letzte = end($anfragen)['messages'];
 $ergebnis = $letzte[count($letzte) - 1]['content'][0];
 pruefe($ergebnis['type'] === 'tool_result' && $ergebnis['content'] === '[]', 'Werkzeug sieht keine Kontakte einer anderen Organisation');
 $erste = $anfragen[0];
-pruefe($erste['model'] === 'mistral-large-latest', 'Standardmodell der Organisation, ohne Anbieter-Präfix an den Anbieter');
+pruefe($erste['model'] === 'claude-opus-5-5', 'Standardmodell der Organisation, ohne Anbieter-Präfix an den Anbieter');
 pruefe(!isset($erste['tool_choice']) && $erste['max_tokens'] === KiClient::MAX_TOKENS, 'Kein erzwungenes Werkzeug, begrenzte Antwortlänge');
 pruefe(array_reduce($erste['tools'], fn($ok, $t) => $ok && $t['input_schema']['additionalProperties'] === false, true), 'Alle Werkzeuge mit additionalProperties false');
 pruefe(count($agentA->verlauf()) === 4, 'Verlauf: Frage, Werkzeugaufruf, Ergebnis, Antwort');
@@ -77,25 +77,25 @@ pruefe((new Projekte($pdo, $ob))->aufgaben($projB) === [], 'Agent kann nicht in 
 // 5) Ablehnung durch das Modell und API-Fehler
 $antworten = [['content' => [], 'stop_reason' => 'refusal']];
 pruefe(str_contains($agentA->frage('…')['antwort'], 'nicht bearbeiten'), 'Refusal wird abgefangen');
-$fehlerAgent = new Agent($pdo, $oa, $ua, new KiClient('mistral', KiAnbieter::url('mistral'), 'test', fn() => ['status' => 401, 'body' => '{"message":"Unauthorized"}']));
+$fehlerAgent = new Agent($pdo, $oa, $ua, new KiClient('bedrock', KiAnbieter::bedrockOffenUrl('eu-central-1'), 'test', fn() => ['status' => 401, 'body' => '{"message":"Unauthorized"}']));
 erwarteFehler(fn() => $fehlerAgent->frage('Hallo'), 'abgelehnt', 'Ungültiger Schlüssel ergibt verständliche Meldung');
 
 // 6) Anbieter und Schlüssel: nur Open-Weight bzw. EU, Schlüssel verschlüsselt
-Agent::schluesselSpeichern($pdo, $oa, 'mistral', 'mistral-geheim-' . str_repeat('x', 20), 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $oa, 'anthropic', 'claude-geheim-' . str_repeat('x', 20), 'claude-opus-5-5');
 $org = (new Organisationen($pdo))->nachId($oa);
-$roh = $pdo->query("SELECT schluessel FROM kbs_agent_zugaenge WHERE org_id = $oa AND anbieter = 'mistral'")->fetchColumn();
-pruefe(!str_contains((string)$roh, 'mistral-geheim') && Agent::schluesselVorhanden($org) && KiModelle::zugaenge($oa)['mistral']['schluessel'] === 'mistral-geheim-' . str_repeat('x', 20),
+$roh = $pdo->query("SELECT schluessel FROM kbs_agent_zugaenge WHERE org_id = $oa AND anbieter = 'anthropic'")->fetchColumn();
+pruefe(!str_contains((string)$roh, 'claude-geheim') && Agent::schluesselVorhanden($org) && KiModelle::zugaenge($oa)['anthropic']['schluessel'] === 'claude-geheim-' . str_repeat('x', 20),
     'API-Schlüssel liegt nur verschlüsselt in der Datenbank');
 erwarteFehler(fn() => Agent::schluesselSpeichern($pdo, $oa, 'claude', 'sk-ant-1234567890', 'claude-opus-5-5'), 'Anbieter', 'Claude ist kein zugelassener Anbieter');
-erwarteFehler(fn() => Agent::schluesselSpeichern($pdo, $oa, 'ionos', '', 'llama'), 'Schlüssel', 'Neuer Anbieter verlangt einen Schlüssel');
-erwarteFehler(fn() => Agent::schluesselSpeichern($pdo, $oa, 'mistral', 'mit leerzeichen drin', 'x'), 'ungültig', 'Unpassender Schlüssel abgelehnt');
+erwarteFehler(fn() => Agent::schluesselSpeichern($pdo, $oa, 'bedrock', '', 'anthropic.claude-opus-5-5', 'eu-west-1'), 'Schlüssel', 'Neuer Anbieter verlangt einen Schlüssel');
+erwarteFehler(fn() => Agent::schluesselSpeichern($pdo, $oa, 'anthropic', 'mit leerzeichen drin', 'claude-opus-5-5'), 'ungültig', 'Unpassender Schlüssel abgelehnt');
 erwarteFehler(fn() => Agent::schluesselSpeichern($pdo, $oa, 'eigen', 'schluessel-123', 'llama3', 'http://ki.beispiel.de/v1'), 'https', 'Eigener Server nur mit https');
 erwarteFehler(fn() => Agent::schluesselSpeichern($pdo, $oa, 'eigen', 'schluessel-123', 'llama3', 'https://127.0.0.1/v1'), 'Interne', 'Eigener Server: keine Loopback-Adresse');
 erwarteFehler(fn() => Agent::schluesselSpeichern($pdo, $oa, 'eigen', 'schluessel-123', 'llama3', 'https://192.168.1.20/v1'), 'Interne', 'Eigener Server: keine private Adresse');
 erwarteFehler(fn() => Agent::schluesselSpeichern($pdo, $oa, 'eigen', 'schluessel-123', 'llama3', 'https://localhost/v1'), 'Interne', 'Eigener Server: kein localhost');
 pruefe(array_filter(KiAnbieter::LISTE, fn($a) => $a[1] !== '' && !str_starts_with($a[1], 'https://')) === [], 'Alle Anbieter-Adressen mit https');
-Agent::schluesselSpeichern($pdo, $oa, 'mistral', '', 'mistral-small-latest');
-pruefe((new Organisationen($pdo))->nachId($oa)['agent_modell'] === 'mistral:mistral-small-latest', 'Modell wechseln ohne neuen Schlüssel');
+Agent::schluesselSpeichern($pdo, $oa, 'anthropic', '', 'claude-sonnet-5-5');
+pruefe((new Organisationen($pdo))->nachId($oa)['agent_modell'] === 'anthropic:claude-sonnet-5-5', 'Modell wechseln ohne neuen Schlüssel');
 
 // 6b) Übersetzung ins OpenAI-kompatible Format und zurück
 $verlaufT = [
@@ -114,14 +114,14 @@ pruefe($a['stop_reason'] === 'tool_use' && $a['content'][0] === ['type' => 'text
     'Antwort mit Werkzeugaufruf zurückübersetzt, Denkschritte entfernt');
 pruefe(KiClient::antwort(['content' => 'Fertig.'])['stop_reason'] === 'end_turn', 'Antwort ohne Werkzeug beendet die Runde');
 $gesehen = [];
-$client = new KiClient('mistral', KiAnbieter::url('mistral'), 'k', function ($m, $url, $daten) use (&$gesehen) {
+$client = new KiClient('bedrock', KiAnbieter::bedrockOffenUrl('eu-central-1'), 'k', function ($m, $url, $daten) use (&$gesehen) {
     $gesehen[] = [$m, $url, $daten];
-    return $m === 'GET' ? ['status' => 200, 'body' => '{"data":[{"id":"mistral-small-latest"},{"id":"codestral-latest"}]}']
+    return $m === 'GET' ? ['status' => 200, 'body' => '{"data":[{"id":"openai.gpt-oss-20b"},{"id":"deepseek.v3.2"}]}']
         : ['status' => 200, 'body' => '{"choices":[{"message":{"content":"Hallo"}}]}'];
 });
-pruefe($client->modelle() === ['codestral-latest', 'mistral-small-latest'] && $gesehen[0][1] === 'https://api.eu.mistral.ai/v1/models', 'Modellliste vom EU-Endpunkt, sortiert');
+pruefe($client->modelle() === ['deepseek.v3.2', 'openai.gpt-oss-20b'] && $gesehen[0][1] === 'https://bedrock-mantle.eu-central-1.api.aws/v1/models', 'Modellliste vom Endpunkt, sortiert');
 $client->nachricht(['model' => 'm', 'system' => 's', 'messages' => [['role' => 'user', 'content' => 'x']], 'tools' => Agent::werkzeuge()]);
-pruefe($gesehen[1][1] === 'https://api.eu.mistral.ai/v1/chat/completions' && $gesehen[1][2]['tool_choice'] === 'auto', 'Chat-Anfrage an den EU-Endpunkt');
+pruefe($gesehen[1][1] === 'https://bedrock-mantle.eu-central-1.api.aws/v1/chat/completions' && $gesehen[1][2]['tool_choice'] === 'auto', 'Chat-Anfrage an den Endpunkt');
 $agentA->verlaufLoeschen();
 pruefe($agentA->verlauf() === [], 'Neues Gespräch löscht den Verlauf');
 
@@ -158,17 +158,19 @@ $bedrock = new BedrockClaude('eu-west-1', 'bedrock-schluessel', function ($m, $u
     return ['status' => 200, 'body' => json_encode(['content' => [['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'suite_hilfe', 'input' => ['frage' => 'x']]], 'stop_reason' => 'tool_use'])];
 });
 $r = $bedrock->nachricht(['model' => 'anthropic.claude-opus-5-5', 'system' => 'S', 'tools' => Agent::werkzeuge(), 'messages' => [['role' => 'user', 'content' => 'Hallo']], 'max_tokens' => 4096]);
-pruefe($gesehen[0][1] === 'https://bedrock-mantle.eu-west-1.api.aws/anthropic/v1/messages', 'Bedrock: Messages-API in der EU-Region Irland');
-pruefe($gesehen[0][2]['model'] === 'anthropic.claude-opus-5-5' && $gesehen[0][2]['max_tokens'] === BedrockClaude::MAX_TOKENS && $gesehen[0][2]['messages'][0]['content'] === 'Hallo',
+pruefe($gesehen[0][1] === 'https://bedrock-runtime.eu-west-1.amazonaws.com/anthropic/v1/messages', 'Bedrock: Messages-API auf bedrock-runtime in der EU-Region Irland');
+pruefe($gesehen[0][2]['model'] === 'eu.anthropic.claude-opus-5-5' && $gesehen[0][2]['max_tokens'] === BedrockClaude::MAX_TOKENS && $gesehen[0][2]['messages'][0]['content'] === 'Hallo',
     'Bedrock: Anfrage im Messages-Format, genug Raum für Antworten');
 pruefe($r['stop_reason'] === 'tool_use' && $r['content'][0]['name'] === 'suite_hilfe', 'Bedrock: Werkzeugaufruf kommt im internen Format zurück');
 erwarteFehler(fn() => new BedrockClaude('us-east-1', 'x'), 'EU-Regionen', 'Bedrock nur in EU-Regionen');
 $fehler = new BedrockClaude('eu-north-1', 'x', fn() => ['status' => 403, 'body' => '{"message":"denied"}']);
+$ohneRecht = new BedrockClaude('eu-west-1', 'x', fn() => ['status' => 403, 'body' => '{"Message":"User: arn:aws:iam::1:user/K is not authorized to perform: bedrock:InvokeModel because no identity-based policy allows the bedrock:InvokeModel action"}'], ['kennung' => 'AKIAEXAMPLE1234567890', 'geheim' => 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY']);
+erwarteFehler(fn() => $ohneRecht->nachricht(['model' => 'anthropic.claude-haiku-5-5', 'system' => 's', 'messages' => []]), 'IAM → Benutzer → Berechtigungen', 'Bedrock: fehlende IAM-Berechtigung mit konkretem Hinweis');
 erwarteFehler(fn() => $fehler->nachricht(['model' => 'anthropic.claude-sonnet-5-5', 'system' => 's', 'messages' => []]), 'Modellzugriff', 'Bedrock: abgelehnter Zugriff mit verständlicher Meldung');
 Agent::schluesselSpeichern($pdo, $oa, 'bedrock', 'ABSKbedrock-geheim-123', 'anthropic.claude-sonnet-5-5', 'eu-north-1');
 $roh = $pdo->query("SELECT schluessel FROM kbs_agent_zugaenge WHERE org_id = $oa AND anbieter = 'bedrock'")->fetchColumn();
 pruefe(KiModelle::zugaenge($oa)['bedrock']['url'] === 'eu-north-1' && !str_contains((string)$roh, 'bedrock-geheim')
-    && KiModelle::client($oa, 'bedrock:anthropic.claude-sonnet-5-5') instanceof BedrockClaude, 'Bedrock-Zugang gespeichert (Region, Schlüssel verschlüsselt), Agent nutzt den Bedrock-Client');
-pruefe(KiModelle::client($oa, 'mistral:mistral-small-latest') instanceof KiClient && isset(KiModelle::zugaenge($oa)['mistral']), 'Mistral bleibt neben Bedrock eingerichtet');
+    && KiModelle::client($oa, 'bedrock:anthropic.claude-sonnet-5-5') instanceof BedrockWahl, 'Bedrock-Zugang gespeichert (Region, Schlüssel verschlüsselt), Agent nutzt den Bedrock-Client');
+pruefe(KiModelle::client($oa, 'anthropic:claude-sonnet-5-5') instanceof AnthropicClaude && isset(KiModelle::zugaenge($oa)['anthropic']), 'Anthropic bleibt neben Bedrock eingerichtet');
 erwarteFehler(fn() => Agent::schluesselSpeichern($pdo, $oa, 'bedrock', '', 'anthropic.claude-sonnet-5-5', 'us-east-1'), 'EU-Regionen', 'Bedrock: Region außerhalb der EU abgelehnt');
-erwarteFehler(fn() => Agent::schluesselSpeichern($pdo, $oa, 'bedrock', '', 'claude-opus-5-5', 'eu-west-1'), 'Claude-Modell', 'Bedrock: nur Modelle aus der Liste');
+erwarteFehler(fn() => Agent::schluesselSpeichern($pdo, $oa, 'bedrock', '', 'claude-opus-5-5', 'eu-west-1'), 'aus der Liste', 'Bedrock: nur Modelle aus der Liste');

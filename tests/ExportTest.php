@@ -42,7 +42,7 @@ $tabellen = $ex->tabellen();
 pruefe($tabellen[0] === 'kbs_organisationen' && $tabellen[1] === 'kbs_benutzer', 'Organisation und Benutzer zuerst (Import-Reihenfolge)');
 pruefe(!array_intersect($tabellen, OrgExport::GLOBAL), 'Globale Tabellen (Plattform-Admins, Anmeldeversuche) fehlen');
 $alleTabellen = $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE 'kbs\\_%'")->fetchColumn();
-pruefe(count($tabellen) + count(OrgExport::GLOBAL) + count(OrgExport::OHNE_EXPORT) === (int)$alleTabellen, 'Alle übrigen kbs_-Tabellen werden exportiert (außer dem Suchindex)');
+pruefe(count($tabellen) + count(OrgExport::GLOBAL) + count(OrgExport::OHNE_EXPORT) === (int)$alleTabellen, 'Alle übrigen kbs_-Tabellen werden exportiert');
 
 $sqlOrg = $ex->sql('kbs_organisationen')['inhalt'];
 pruefe(str_contains($sqlOrg, 'Test export GmbH') && str_contains($sqlOrg, 'DE89370400440532013000'), 'Stammdaten entschlüsselt im SQL');
@@ -56,7 +56,7 @@ pruefe($ex->sql('kbs_dp_konten')['zeilen'] > 100, 'Kontenrahmen (SKR04) der Orga
 pruefe(str_contains($ex->sql('kbs_rechnung_positionen')['inhalt'], 'CREATE TABLE'), 'Kindtabellen ohne org_id (Positionen) lassen sich exportieren');
 
 // SQL-Dateien lassen sich in eine leere Datenbank einspielen
-$importDb = TEST_DB_NAME . '_import';
+$importDb = KBS_TEST_DB . '_import';
 $server = Db::server();
 $server->exec("DROP DATABASE IF EXISTS `$importDb`");
 $server->exec("CREATE DATABASE `$importDb` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");

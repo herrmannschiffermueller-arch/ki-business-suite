@@ -72,7 +72,7 @@ pruefe(AgentLokal::stichwoerter('Was wissen wir über die Firma Nordlicht?') ===
 // Umschalten
 erwarteFehler(fn() => Agent::modusSetzen($pdo, $ol, 'ki'), 'zuerst', '„Mit KI-Modell“ erst mit eingerichtetem Anbieter');
 erwarteFehler(fn() => Agent::modusSetzen($pdo, $ol, 'egal'), 'wählen', 'Unbekannter Modus abgelehnt');
-Agent::schluesselSpeichern($pdo, $ol, 'mistral', 'lokal-test-schluessel', 'mistral-small-latest');
+Agent::schluesselSpeichern($pdo, $ol, 'bedrock', 'lokal-test-schluessel', 'openai.gpt-oss-20b', 'eu-central-1');
 pruefe(Agent::lokal($orgs->nachId($ol)), 'Anbieter speichern schaltet nicht von selbst auf KI-Modell um');
 Agent::modusSetzen($pdo, $ol, 'ki');
 $agentKi = new Agent($pdo, $ol, $ul, $attrappe);
@@ -85,7 +85,7 @@ pruefe(Agent::bereit($orgs->nachId($ol)), 'Zurück auf lokal ist der KI-Assisten
 
 // Nachrüsten: bestehende Organisationen mit eingerichtetem Anbieter behalten das KI-Modell
 [$oalt] = testOrg($pdo, 'lokal-alt');
-Agent::schluesselSpeichern($pdo, $oalt, 'mistral', 'alt-test-schluessel', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $oalt, 'bedrock', 'alt-test-schluessel', 'openai.gpt-oss-20b', 'eu-central-1');
 $pdo->exec('ALTER TABLE kbs_organisationen DROP COLUMN agent_modus');
 Db::nachruesten($pdo);
 pruefe($orgs->nachId($oalt)['agent_modus'] === 'ki' && $orgs->nachId($om)['agent_modus'] === 'lokal', 'Nachrüsten: eingerichtete Organisationen behalten das KI-Modell, alle anderen lokal');

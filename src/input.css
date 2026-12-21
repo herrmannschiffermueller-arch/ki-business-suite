@@ -135,8 +135,8 @@
   .tabelle tr.storniert td { @apply text-leise line-through decoration-leise/60; }
 
   .hinweis { @apply rounded-lg border px-4 py-3 text-sm; }
-  .hinweis-ok { @apply border-plus/30 bg-plus/10 text-plus; }
-  .hinweis-fehler { @apply border-minus/30 bg-minus/10 text-minus; }
+  .hinweis-ok { @apply border-plus/30 text-plus; background-color: color-mix(in srgb, var(--color-plus) 7%, var(--color-flaeche)); }
+  .hinweis-fehler { @apply border-minus/30 text-minus; background-color: color-mix(in srgb, var(--color-minus) 7%, var(--color-flaeche)); }
   .hinweis-info { @apply border-linie bg-flaeche text-text; }
 
   .reiter { @apply flex gap-1 overflow-x-auto; }
@@ -408,3 +408,22 @@ input[type="checkbox"]:disabled { opacity: .5; cursor: not-allowed; }
 /* Zeichenzähler unter Textfeldern (assets/js/app.js) */
 .zeichenzaehler { margin-top: .25rem; text-align: right; font-size: .75rem; line-height: 1rem; font-variant-numeric: tabular-nums; color: var(--kbs-leise); }
 .zeichenzaehler-voll { color: var(--kbs-akzent-lesbar); font-weight: 600; }
+
+/* Hintergrundbild auf allen Seiten: feststehend und unscharf; der Überstand verhindert helle Ränder durch die Unschärfe. */
+body::before { content: ""; position: fixed; inset: -24px; z-index: -1; pointer-events: none; background: url("../img/bg-register.webp") center / cover no-repeat; filter: blur(12px); }
+/* Was nicht auf Karten steht, bekommt eine helle Fläche, damit es lesbar bleibt. Die Übersicht besteht aus Karten und bleibt ohne. */
+#inhalt:not(:has([data-woche])), body > main:not(.min-h-screen), main > .max-w-sm, .min-h-screen > * > .max-w-sm { background-color: color-mix(in srgb, var(--color-flaeche) 85%, transparent); border-radius: 1rem; }
+#inhalt:not(:has([data-woche])), body > main:not(.min-h-screen) { width: calc(100% - 1.5rem); margin-block: .75rem; }
+main > .max-w-sm, .min-h-screen > * > .max-w-sm { padding: 1.5rem; }
+#inhalt + footer { width: calc(100% - 1.5rem); margin: 0 auto .75rem; padding-block: .75rem; border-radius: .75rem; background-color: color-mix(in srgb, var(--color-flaeche) 85%, transparent); }
+.lg\:flex > div > .border-b { background-color: color-mix(in srgb, var(--color-flaeche) 85%, transparent); }
+/* Feste Titelzeile (ab Desktop-Breite sticky unter der Kopfzeile): darunter scrollender Inhalt nur verschwommen sichtbar */
+@media (min-width: 64rem) { #seitenkopf { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); } }
+#inhalt [class*="bg-akzent-hauch/60"] { background-color: color-mix(in srgb, var(--kbs-akzent) 8%, #fff); }
+@media print { body::before { display: none; } #inhalt, body > main { background: none; } }
+/* Anmeldung und Registrierung: statt des Bildes ein dezentes Sechseck-Netz in der Logoform, zur Mitte hin ausgeblendet. */
+.waben, body.waben-seite::before { --waben-grau: color-mix(in srgb, var(--kbs-papier) 80%, #8b919c);
+  background: radial-gradient(farthest-side, var(--waben-grau) 55%, transparent), url("../img/waben.svg") var(--waben-grau); }
+body.waben-seite::before { inset: 0; filter: none; }
+body:has(.waben)::before { display: none; }
+.min-h-screen > .waben > .max-w-sm { background-color: var(--color-flaeche); border: 1px solid var(--kbs-linie); }

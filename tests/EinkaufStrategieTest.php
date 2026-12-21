@@ -68,7 +68,7 @@ $attrappe = new class ($antworten, $anfragen) implements KiModell {
     }
 };
 $ki = new EinkaufAgent($pdo, $org, $attrappe);
-Agent::schluesselSpeichern($pdo, $org, 'mistral', 'test-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $org, 'bedrock', 'test-schluessel-123', 'openai.gpt-oss-20b', 'eu-central-1');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$org]);
 erwarteFehler(fn() => $ki->vertragsAnalyse('X', 'Y', '  '), 'Vertragstext', 'Ohne Text keine Analyse');
 $antworten = [['content' => [['type' => 'tool_use', 'id' => 'a1', 'name' => 'analyse_speichern', 'input' => ['zusammenfassung' => 'Rahmenvertrag über 24 Monate.', 'risiken' => '- Haftung begrenzt', 'verhandlungspunkte' => '- Preisgleitklausel']]], 'stop_reason' => 'tool_use']];

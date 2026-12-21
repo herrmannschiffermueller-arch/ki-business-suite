@@ -30,7 +30,7 @@ require __DIR__ . '/../includes/kopf.php';
 <form method="get" class="mb-4 flex flex-wrap items-end gap-3">
   <input type="hidden" name="kampagne" value="<?= (int)$k['id'] ?>">
   <div class="min-w-64 flex-1"><label class="label" for="suche">Suche</label><input class="input" id="suche" name="suche" value="<?= e($suche) ?>" placeholder="Name, Firma, E-Mail oder Ort"></div>
-  <div><label class="label" for="rolle">Rolle</label><select class="select w-36" id="rolle" name="rolle" data-auto-absenden><?= optionen(['' => 'Alle', 'kunde' => 'Kunden', 'lieferant' => 'Lieferanten'], $rolle) ?></select></div>
+  <div><label class="label" for="rolle">Rolle</label><select class="select w-36" id="rolle" name="rolle" data-auto-absenden><?= optionen(['' => 'Alle', 'kunde' => 'Kunden', 'lieferant' => 'Lieferanten', 'partner' => 'Partner'], $rolle) ?></select></div>
   <button class="btn btn-rand">Suchen</button>
 </form>
 <form method="post" class="karte">
@@ -51,7 +51,7 @@ require __DIR__ . '/../includes/kopf.php';
           <td class="font-medium text-tinte"><?= e(Kontakte::name($x)) ?><?= $dabei ? ' <span class="badge">schon dabei</span>' : '' ?></td>
           <td class="text-leise"><?= e($x['typ'] === 'person' ? trim(($x['firma_name'] ?? '') . ($x['position'] ? ' · ' . $x['position'] : ''), ' ·') : 'Firma') ?></td>
           <td><?= e($x['email']) ?></td>
-          <td class="whitespace-nowrap"><?= $x['kunde'] ? '<span class="badge badge-akzent">Kunde</span> ' : '' ?><?= $x['lieferant'] ? '<span class="badge">Lieferant</span>' : '' ?></td>
+          <td class="whitespace-nowrap"><?= $x['kunde'] ? '<span class="badge badge-akzent">Kunde</span> ' : '' ?><?= $x['lieferant'] ? '<span class="badge">Lieferant</span>' : '' ?><?= $x['partner'] ? ' <span class="badge">Partner</span>' : '' ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>

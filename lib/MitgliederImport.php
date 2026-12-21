@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 /**
- * CSV-Import für die App „Mitglieder“ (Umstieg aus Excel oder einer anderen Vereinssoftware).
- * Trennzeichen Semikolon, Komma oder Tabulator (aus der Kopfzeile erkannt), UTF-8 (mit oder ohne BOM) oder
+ * Import für die App „Mitglieder“ (Umstieg aus Excel oder einer anderen Vereinssoftware). Andere Formate als CSV
+ * liest MitgliederDateien; sie münden in dieselben Zeilen. CSV: Trennzeichen Semikolon, Komma oder Tabulator (aus der Kopfzeile erkannt), UTF-8 (mit oder ohne BOM) oder
  * Windows-1252. Spalten werden über die Kopfzeile zugeordnet; Pflicht ist der Nachname (oder ein Name, der sich in
  * Vor- und Nachname teilen lässt). Der CSV-Export der App lässt sich wieder einlesen.
  * Ablauf: lesen() → pruefen() (Vorschau mit Status je Zeile) → importieren() (nur Zeilen mit Status „ok“).
@@ -52,6 +52,12 @@ final class MitgliederImport
      */
     public static function lesen(string $inhalt): array
     {
+        return self::ausTabelle(self::csvTabelle($inhalt), 1);
+    }
+
+    /** CSV-Text als Tabelle (Zeilennummer => Zellen); auch vom Import der Mitarbeiter genutzt. */
+    public static function csvTabelle(string $inhalt): array
+    {
         if (strlen($inhalt) > self::MAX_BYTES) {
             throw new EingabeFehler('Die CSV-Datei ist zu groß (höchstens 2 MB).');
         }
@@ -75,7 +81,18 @@ final class MitgliederImport
         $h = fopen('php://memory', 'r+');
         fwrite($h, $inhalt);
         rewind($h);
-        $kopf = (array)fgetcsv($h, null, $trenner, '"', '');
+        $tabelle = [];
+        $nr = 0;
+        while (($felder = fgetcsv($h, null, $trenner, '"', '')) !== false) {
+            $tabelle[++$nr] = $felder;
+        }
+        fclose($h);
+        return $tabelle;
+    }
+
+    /** Spaltennummer => Feld, aus den Zellen einer Kopfzeile. */
+    private static function zuordnung(array $kopf): array
+    {
         $zuordnung = [];
         foreach ($kopf as $i => $name) {
             $s = self::schluessel((string)$name);
@@ -83,19 +100,32 @@ final class MitgliederImport
                 $zuordnung[$i] = self::SPALTEN[$s];
             }
         }
-        if (!in_array('nachname', $zuordnung, true) && !in_array('name', $zuordnung, true)) {
-            fclose($h);
+        return $zuordnung;
+    }
+
+    /** Felder, die eine Kopfzeile benennt; leer, wenn sie keine ist (ohne „Nachname“ bzw. „Name“). @return list<string> */
+    public static function kopfFelder(array $kopf): array
+    {
+        $felder = array_values(self::zuordnung($kopf));
+        return in_array('nachname', $felder, true) || in_array('name', $felder, true) ? $felder : [];
+    }
+
+    /**
+     * Zeilen einer Tabelle (Zeilennummer => Zellen); die Zeile $kopf nennt die Spalten.
+     * @return array{zeilen: list<array<string,string>>, spalten: list<string>}
+     */
+    public static function ausTabelle(array $tabelle, int $kopf): array
+    {
+        if (self::kopfFelder($tabelle[$kopf] ?? []) === []) {
             throw new EingabeFehler('In der Kopfzeile fehlt die Spalte „Nachname“ (oder „Name“). Am besten die Vorlage verwenden.');
         }
+        $zuordnung = self::zuordnung($tabelle[$kopf]);
         $zeilen = [];
-        $nr = 1;
-        while (($felder = fgetcsv($h, null, $trenner, '"', '')) !== false) {
-            $nr++;
-            if ($felder === [null] || implode('', array_map('trim', array_map('strval', $felder))) === '') {
+        foreach ($tabelle as $nr => $felder) {
+            if ($nr <= $kopf || $felder === [null] || implode('', array_map('trim', array_map('strval', $felder))) === '') {
                 continue;
             }
             if (count($zeilen) >= self::MAX_ZEILEN) {
-                fclose($h);
                 throw new EingabeFehler('Die Datei hat mehr als ' . self::MAX_ZEILEN . ' Mitglieder – bitte aufteilen.');
             }
             $z = ['nr' => (string)$nr];
@@ -105,7 +135,6 @@ final class MitgliederImport
             }
             $zeilen[] = $z;
         }
-        fclose($h);
         if ($zeilen === []) {
             throw new EingabeFehler('Die Datei enthält keine Mitglieder (nur die Kopfzeile).');
         }

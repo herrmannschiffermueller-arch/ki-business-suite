@@ -82,7 +82,7 @@ $attrappe = new class ($antworten, $anfragenAnKi) implements KiModell {
 $ki = new EinkaufAgent($pdo, $org, $attrappe);
 pruefe(!EinkaufAgent::verfuegbar((new Organisationen($pdo))->nachId($org)), 'Lokaler Modus: KI nicht verfügbar');
 erwarteFehler(fn() => $ki->anfrageEntwurf($a->nachId($id), $l->lieferant($lA)), 'nicht eingeschaltet', 'Ohne KI-Modell kein KI-Entwurf');
-Agent::schluesselSpeichern($pdo, $org, 'mistral', 'test-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $org, 'bedrock', 'test-schluessel-123', 'openai.gpt-oss-20b', 'eu-central-1');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$org]);
 pruefe(EinkaufAgent::verfuegbar((new Organisationen($pdo))->nachId($org)), 'Mit KI-Modell verfügbar');
 $antworten = [['content' => [['type' => 'tool_use', 'id' => 'e1', 'name' => 'entwurf_speichern', 'input' => ['betreff' => 'Anfrage Edelstahlband', 'text' => "Sehr geehrte Damen und Herren,\n\nbitte senden Sie uns ein Angebot."]]], 'stop_reason' => 'tool_use']];

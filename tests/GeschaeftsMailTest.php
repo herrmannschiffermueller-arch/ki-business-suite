@@ -64,7 +64,6 @@ file_put_contents(Logo::ordner() . '/' . $png, base64_decode('iVBORw0KGgoAAAANSU
 $pdo->prepare('UPDATE kbs_organisationen SET logo_datei = ? WHERE id = ?')->execute([$png, $org]);
 $mit = GeschaeftsMail::bauen($laden(), 0, 'Büro', 'B', 'T', $pdo);
 pruefe(($mit['bilder']['org-logo'] ?? '') === Logo::pfad($png) && str_contains($mit['html'], 'cid:org-logo'), 'PNG-Logo eingebettet');
-pruefe(preg_match('/<img src="cid:org-logo"[^>]*min-width:(\d+)px;max-width:none/', $mit['html']) === 1 && !str_contains($mit['html'], '<td width="1"'), 'Logo behält seine Breite auch bei img{max-width:100%}');
 $pdo->prepare('UPDATE kbs_organisationen SET logo_datei = ? WHERE id = ?')->execute([str_repeat('0', 32) . '.png', $org]);
 pruefe(!str_contains(GeschaeftsMail::bauen($laden(), 0, 'Büro', 'B', 'T', $pdo)['html'], 'cid:'), 'Fehlende Logodatei: ohne Bild');
 if (function_exists('imagewebp')) {

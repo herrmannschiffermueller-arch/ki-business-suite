@@ -7,15 +7,18 @@ declare(strict_types=1);
  *
  * Die Datei AVV-KBS-2026.pdf im Wurzelverzeichnis wird hieraus erzeugt: php bin/agb-pdf.php (zusammen mit den AGB).
  * Sie ist Bestandteil des Vertrags (§ 13 AGB) und wird mit der Zustimmung bei der Registrierung abgeschlossen.
- * KI-Anbieter: Nutzt der Kunde eigene Zugänge (heutiger Stand, siehe KiAnbieter), sind Amazon Bedrock und Mistral
- * seine eigenen Auftragsverarbeiter; stellt der Anbieter die Zugänge, sind sie Unterauftragsverarbeiter (Anlage 3).
+ * KI-Anbieter: Nutzt der Kunde eigene Zugänge (heutiger Stand, siehe KiAnbieter), ist Amazon Bedrock
+ * sein eigener Auftragsverarbeiter; stellt der Anbieter die Zugänge, sind sie Unterauftragsverarbeiter (Anlage 3).
  * Dienste, die der Kunde selbst einschaltet oder verbindet (§ 5 Abs. 6 und 7), sind keine Unterauftragsverarbeiter: Kommt
  * ein Dienst hinzu (AgentBausteine::LISTE), gehört er in § 5 Abs. 6 und in Anlage 1.
  */
 final class Avv
 {
     public const DATEI = 'AVV-KBS-2026.pdf';
-    public const STAND = '14. Dezember 2026';
+    public const STAND = '21. Dezember 2026';
+
+    /** Tag der Unterschrift des Anbieters (fest, damit er beim Neuerzeugen des PDFs nicht mitwandert). */
+    public const UNTERSCHRIEBEN_AM = '18. Dezember 2026';
 
     /** @return array<string, string[]> Überschrift => Absätze („• “ = Aufzählung, „## “ = fette Zwischenzeile) */
     public static function abschnitte(): array
@@ -34,7 +37,7 @@ final class Avv
             '§ 2 Verantwortlichkeit und Weisungen' => [
                 '(1) Der Verantwortliche ist für die Rechtmäßigkeit der Verarbeitung und die Wahrung der Betroffenenrechte verantwortlich (Art. 4 Nr. 7 DSGVO). Er entscheidet, welche Daten er in die Suite eingibt.',
                 '(2) Der Auftragsverarbeiter verarbeitet die Daten ausschließlich auf dokumentierte Weisung des Verantwortlichen, es sei denn, er ist durch das Recht der Union oder eines Mitgliedstaats zur Verarbeitung verpflichtet; in diesem Fall teilt er dem Verantwortlichen diese Anforderungen vorab mit, sofern das Recht dies nicht verbietet.',
-                '(3) Weisungen sind der Hauptvertrag, diese Vereinbarung sowie die Bedienung der Suite durch die Benutzer des Verantwortlichen. Nutzt ein Benutzer eine Funktion mit KI-Modell – etwa den KI-Assistenten, den E-Mail-Entwurf, die Texte im Marketing, die Unterstützung im Einkauf (Anfragen, Ausschreibungen, Bestellungen, Auslesen von Eingangsrechnungen, Einschätzungen zu Lieferanten, Verträgen und Ausgaben), den KI-Kommentar im Controlling, die Texterkennung der Wissensdatenbank oder Workflows mit KI-Schritt –, ist dies die Weisung, die dafür erforderlichen Daten an den KI-Anbieter zu übermitteln. Bei Abläufen, die ohne einzelne Anfrage laufen, etwa der automatischen Texterkennung, liegt die Weisung darin, dass ein Administrator sie einschaltet. Richtet ein Administrator oder Benutzer die Verbindung zu einem Dienst nach § 5 Abs. 6 ein oder schaltet ein Administrator die Websuche ein, ist dies samt der anschließenden Nutzung durch die Benutzer die Weisung, die dafür erforderlichen Daten an diesen Dienst zu übermitteln und dort abzurufen. Weitere Weisungen erteilt der Verantwortliche in Textform.',
+                '(3) Weisungen sind der Hauptvertrag, diese Vereinbarung sowie die Bedienung der Suite durch die Benutzer des Verantwortlichen. Nutzt ein Benutzer eine Funktion mit KI-Modell – etwa den KI-Assistenten, den E-Mail-Entwurf, die Texte im Marketing, die Unterstützung im Einkauf (Anfragen, Ausschreibungen, Bestellungen, Auslesen von Eingangsrechnungen, Einschätzungen zu Lieferanten, Verträgen und Ausgaben), den KI-Kommentar im Controlling, die Texterkennung der Wissensdatenbank, das Einlesen von Mitglieder- und Mitarbeiterlisten aus PDF, Fotos oder Dateien ohne Tabelle oder Workflows mit KI-Schritt –, ist dies die Weisung, die dafür erforderlichen Daten an den KI-Anbieter zu übermitteln. Bei Abläufen, die ohne einzelne Anfrage laufen, etwa der automatischen Texterkennung, liegt die Weisung darin, dass ein Administrator sie einschaltet. Richtet ein Administrator oder Benutzer die Verbindung zu einem Dienst nach § 5 Abs. 6 ein oder schaltet ein Administrator die Websuche ein, ist dies samt der anschließenden Nutzung durch die Benutzer die Weisung, die dafür erforderlichen Daten an diesen Dienst zu übermitteln und dort abzurufen. Weitere Weisungen erteilt der Verantwortliche in Textform.',
                 '(4) Ist der Auftragsverarbeiter der Ansicht, dass eine Weisung gegen Datenschutzvorschriften verstößt, weist er den Verantwortlichen unverzüglich darauf hin und darf die Ausführung bis zur Bestätigung oder Änderung aussetzen.',
             ],
             '§ 3 Pflichten des Auftragsverarbeiters' => [
@@ -55,14 +58,14 @@ final class Avv
                 '(2) Der Auftragsverarbeiter informiert den Verantwortlichen mindestens vier Wochen vorab in Textform über jede beabsichtigte Hinzuziehung oder Ersetzung. Der Verantwortliche kann innerhalb dieser Frist aus wichtigem datenschutzrechtlichem Grund widersprechen. Können sich die Parteien nicht einigen, darf der Verantwortliche den Hauptvertrag zum Zeitpunkt der Änderung kündigen.',
                 '(3) Der Auftragsverarbeiter erlegt jedem Unterauftragsverarbeiter vertraglich dieselben Datenschutzpflichten auf, die in dieser Vereinbarung festgelegt sind (Art. 28 Abs. 4 DSGVO), und haftet für dessen Einhaltung.',
                 '(4) Keine Unterauftragsverhältnisse sind Nebenleistungen wie Telekommunikation, Post- und Transportdienste oder die Wartung der Hardware durch den Rechenzentrumsbetreiber, soweit dabei kein Zugriff auf die Daten vorgesehen ist.',
-                '(5) KI-Anbieter mit eigenem Zugang des Kunden: Hinterlegt der Verantwortliche in der Suite einen eigenen Zugang (API-Schlüssel) zu einem KI-Anbieter, etwa Amazon Bedrock oder Mistral AI, besteht das Vertragsverhältnis unmittelbar zwischen dem Verantwortlichen und diesem Anbieter. Der KI-Anbieter ist dann Auftragsverarbeiter des Verantwortlichen und kein Unterauftragsverarbeiter des Anbieters; der Abschluss eines Auftragsverarbeitungsvertrags mit ihm, die Wahl der Region und des Tarifs liegen beim Verantwortlichen. Der Auftragsverarbeiter übermittelt die Anfragen nur auf Weisung nach § 2 Abs. 3 und speichert den Zugang verschlüsselt.',
+                '(5) KI-Anbieter mit eigenem Zugang des Kunden: Hinterlegt der Verantwortliche in der Suite einen eigenen Zugang (API-Schlüssel) zu einem KI-Anbieter, etwa Amazon Bedrock, besteht das Vertragsverhältnis unmittelbar zwischen dem Verantwortlichen und diesem Anbieter. Der KI-Anbieter ist dann Auftragsverarbeiter des Verantwortlichen und kein Unterauftragsverarbeiter des Anbieters; der Abschluss eines Auftragsverarbeitungsvertrags mit ihm, die Wahl der Region und des Tarifs liegen beim Verantwortlichen. Der Auftragsverarbeiter übermittelt die Anfragen nur auf Weisung nach § 2 Abs. 3 und speichert den Zugang verschlüsselt.',
                 '(6) Dienste mit eigenem Zugang des Kunden: Der KI-Assistent und die Konnektoren lassen sich mit Gmail und Google-Diensten (Kalender, Meet, Drive, Docs, Sheets, Slides, Aufgaben, Kontakte, Formulare), Microsoft 365 (Teams, Outlook, OneDrive), Slack, Zoom, LinkedIn und ElevenLabs verbinden. Der Verantwortliche nutzt dafür seine eigenen Konten, Apps oder Schlüssel; das Vertragsverhältnis besteht unmittelbar zwischen ihm und dem jeweiligen Dienst. Die Dienste sind keine Unterauftragsverarbeiter des Auftragsverarbeiters. Den Abschluss erforderlicher Verträge, etwa zur Auftragsverarbeitung, und die Prüfung, ob er die Dienste einsetzen darf, übernimmt der Verantwortliche. Zugangsdaten und Token speichert der Auftragsverarbeiter verschlüsselt.',
                 '(7) Websuche: Schaltet ein Administrator des Verantwortlichen die Websuche ein, ruft der Server des Auftragsverarbeiters die Suchmaschine DuckDuckGo (Duck Duck Go, Inc., USA) und öffentliche Webseiten ab. Dabei gehen die Suchbegriffe, die das KI-Modell aus der Anfrage des Benutzers bildet, bzw. die Adressen der Seiten an deren Betreiber; diese sehen die IP-Adresse des Servers, nicht die des Benutzers. Die Suite weist das KI-Modell an, keine persönlichen oder vertraulichen Daten in Suchbegriffe zu schreiben, ausschließen lässt sich das nicht. DuckDuckGo und die Betreiber der Webseiten sind eigenständige Empfänger und keine Unterauftragsverarbeiter; ein Auftragsverarbeitungsvertrag mit ihnen besteht nicht. Arbeitet der KI-Assistent mit Claude direkt bei Anthropic (§ 5 Abs. 5), sucht anstelle von DuckDuckGo die Websuche von Anthropic (Anthropic, PBC, USA) im Rahmen des eigenen Zugangs des Verantwortlichen; öffentliche Webseiten kann weiterhin auch der Server des Auftragsverarbeiters abrufen. Ohne Einschalten findet keine Websuche statt; ein Administrator kann sie jederzeit ausschalten.',
             ],
             '§ 6 Ort der Verarbeitung und Drittländer' => [
                 '(1) Der Auftragsverarbeiter und seine Unterauftragsverarbeiter verarbeiten die Daten in der Europäischen Union bzw. im Europäischen Wirtschaftsraum; ausgenommen sind die vom Verantwortlichen veranlassten Übermittlungen nach § 5 Abs. 5 bis 7. Hosting und Datenbank befinden sich in Rechenzentren der Hetzner Online GmbH in Deutschland.',
                 '(2) Eine Übermittlung in ein Drittland erfolgt nur, wenn die Voraussetzungen der Art. 44 ff. DSGVO erfüllt sind. Soweit ein Unterauftragsverarbeiter einer Muttergesellschaft in einem Drittland angehört (Amazon Web Services), ist die Verarbeitung vertraglich auf die gewählte EU-Region beschränkt; ergänzend gelten die EU-Standardvertragsklauseln bzw. die Zertifizierung nach dem EU-US Data Privacy Framework.',
-                '(3) KI-Anbieter mit eigenem Zugang des Verantwortlichen nach § 5 Abs. 5 (etwa Claude direkt bei Anthropic, OpenRouter oder Venice.ai), die Dienste nach § 5 Abs. 6 und die Websuche nach § 5 Abs. 7 können Daten in Drittländern verarbeiten, insbesondere in den USA. Der Verantwortliche setzt sie nur ein, wenn er zuvor geprüft hat, dass die Voraussetzungen der Art. 44 ff. DSGVO erfüllt sind.',
+                '(3) KI-Anbieter mit eigenem Zugang des Verantwortlichen nach § 5 Abs. 5 (etwa Claude direkt bei Anthropic, die GPT-Modelle direkt bei OpenAI oder die Bildmodelle von Stability AI über Amazon Bedrock in der Region Oregon, USA), die Dienste nach § 5 Abs. 6 und die Websuche nach § 5 Abs. 7 können Daten in Drittländern verarbeiten, insbesondere in den USA. Der Verantwortliche setzt sie nur ein, wenn er zuvor geprüft hat, dass die Voraussetzungen der Art. 44 ff. DSGVO erfüllt sind.',
             ],
             '§ 7 Nachweise und Kontrollen' => [
                 '(1) Der Auftragsverarbeiter weist die Einhaltung seiner Pflichten auf Anfrage in geeigneter Weise nach, vorrangig durch Selbstauskünfte, diese Vereinbarung samt Anlagen und Zertifikate seiner Unterauftragsverarbeiter (z. B. ISO/IEC 27001).',
@@ -131,16 +134,11 @@ final class Avv
                 '• Ort der Verarbeitung: Deutschland (Rechenzentren Nürnberg und Falkenstein)',
                 '• Grundlage: Auftragsverarbeitungsvertrag nach Art. 28 DSGVO mit Hetzner; Zertifizierung nach ISO/IEC 27001',
                 '## 2. Amazon Web Services EMEA SARL, 38 Avenue John F. Kennedy, L-1855 Luxemburg (Amazon Bedrock)',
-                '• Leistung: Ausführung der KI-Modelle „Claude“ von Anthropic über Amazon Bedrock für den KI-Assistenten',
-                '• Ort der Verarbeitung: ausschließlich die gewählte EU-Region ' . $regionen . '; keine regionsübergreifende Weiterleitung',
-                '• Grundlage: AWS-Auftragsverarbeitungsbedingungen (Data Processing Addendum) samt EU-Standardvertragsklauseln; nach Angaben von AWS werden Eingaben und Ausgaben nicht gespeichert, nicht zum Training von Modellen verwendet und nicht an den Modellanbieter Anthropic weitergegeben',
+                '• Leistung: Ausführung von KI-Modellen über Amazon Bedrock für den KI-Assistenten',
+                '• Ort der Verarbeitung: Claude-Modelle über das EU-Inferenzprofil von AWS, das die Anfragen innerhalb der EU auf die Regionen Frankfurt, Stockholm, Mailand, Spanien, Irland und Paris verteilen kann (keine Verarbeitung außerhalb der EU); offene Modelle ausschließlich in der gewählten EU-Region (' . $regionen . ')',
+                '• Grundlage: AWS-Auftragsverarbeitungsbedingungen (Data Processing Addendum) samt EU-Standardvertragsklauseln; nach Angaben von AWS werden Eingaben und Ausgaben nicht gespeichert, nicht zum Training von Modellen verwendet und nicht an den jeweiligen Modellanbieter weitergegeben',
                 '• Nur Unterauftragsverarbeiter, soweit der Anbieter den Zugang zu Amazon Bedrock selbst bereitstellt; sonst gilt § 5 Abs. 5',
-                '## 3. Mistral AI SAS, Paris, Frankreich',
-                '• Leistung: Ausführung von KI-Modellen von Mistral AI für den KI-Assistenten',
-                '• Ort der Verarbeitung: EU-Endpunkt (api.eu.mistral.ai), Verarbeitung in der EU',
-                '• Grundlage: Auftragsverarbeitungsvereinbarung (Data Processing Agreement) von Mistral AI; Nutzung nur mit kostenpflichtigem Tarif, bei dem Eingaben nicht zum Training verwendet werden; die von Mistral AI eingesetzten weiteren Unterauftragsverarbeiter ergeben sich aus deren jeweils aktueller Liste',
-                '• Nur Unterauftragsverarbeiter, soweit der Anbieter den Zugang zu Mistral AI selbst bereitstellt; sonst gilt § 5 Abs. 5',
-                'Weitere in der Suite auswählbare KI-Anbieter (z. B. IONOS, STACKIT, Scaleway, OVHcloud, OpenRouter, Anthropic, Venice.ai oder ein eigener Server) werden ausschließlich mit eigenem Zugang des Verantwortlichen genutzt; für sie gilt § 5 Abs. 5. Für verbundene Dienste und die Websuche gelten § 5 Abs. 6 und 7; sie sind keine Unterauftragsverarbeiter.',
+                'Weitere in der Suite auswählbare KI-Anbieter (z. B. Anthropic, OpenAI, die Bildmodelle von Stability AI über Amazon Bedrock in der Region us-west-2 oder ein eigener Server) werden ausschließlich mit eigenem Zugang des Verantwortlichen genutzt; für sie gilt § 5 Abs. 5. Für verbundene Dienste und die Websuche gelten § 5 Abs. 6 und 7; sie sind keine Unterauftragsverarbeiter.',
             ],
         ];
     }
@@ -149,6 +147,12 @@ final class Avv
     public static function pdf(): string
     {
         return RechtsPdf::erzeugen('Auftragsverarbeitungsvereinbarung', 'Auftragsverarbeitungsvereinbarung',
-            'nach Art. 28 DSGVO zur Nutzung der KI Business Suite', self::STAND, 'AVV KI Business Suite', self::abschnitte());
+            'nach Art. 28 DSGVO zur Nutzung der KI Business Suite', self::STAND, 'AVV KI Business Suite', self::abschnitte(), [
+            'ueberschrift' => 'Unterschrift des Auftragsverarbeiters',
+            'zeilen' => ['Für den Auftragsverarbeiter (Anbieter der KI Business Suite):'],
+            'name' => 'Herrmann Schiffermüller',
+            'datum' => self::UNTERSCHRIEBEN_AM,
+            'bild' => __DIR__ . '/signatur/herrmann-schiffermueller.png',
+        ]);
     }
 }

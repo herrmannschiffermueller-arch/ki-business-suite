@@ -48,7 +48,7 @@ pruefe((int)$pdo->query("SELECT COUNT(*) FROM kbs_konnektor_verbindungen WHERE o
     'Token liegen verschlüsselt in der Datenbank');
 
 // ---------- Werkzeuge ----------
-Agent::schluesselSpeichern($pdo, $lfOrg, 'mistral', 'mistral-start-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $lfOrg, 'bedrock', 'mistral-start-schluessel-123', 'openai.gpt-oss-20b', 'eu-central-1');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$lfOrg]);
 $lfModellAntworten = [];
 $lfAnfragen = [];
@@ -89,7 +89,7 @@ pruefe(count($lfAufrufe) === 2 && $lfPost['url'] === 'https://api.linkedin.com/r
     && in_array('linkedin-version: ' . AgentLinkedIn::VERSION, $lfPost['kopf'], true) && !isset($lfJ['content']), 'LinkedIn: nach Freigabe ein Beitrag im eigenen Profil');
 pruefe($lfJ['commentary'] === 'Neu bei uns \(ab heute\): \#KI im Büro – mehr dazu \@Montag.', 'LinkedIn: Sonderzeichen werden geschützt und nicht verschluckt');
 
-// LinkedIn mit Bild (Bildablage nur mit eingerichtetem Venice)
+// LinkedIn mit Bild (Bildablage nur mit eingerichteten Bildmodellen)
 $lfModellAntworten = [$lfText('Kein Bild.')];
 $lfAgent->frage('Hallo');
 pruefe(str_contains(json_encode(end($lfAnfragen)['tools'], JSON_UNESCAPED_UNICODE), 'Ein Bild ist gerade nicht verfügbar'), 'Ohne Bildablage nur Text');
@@ -97,10 +97,10 @@ $pdo->prepare('UPDATE kbs_organisationen SET kennung = CONCAT(?, id) WHERE kennu
 $pdo->prepare('UPDATE kbs_organisationen SET kennung = ? WHERE id = ?')->execute([KBS_EIGENE_ORG, $lfOrg]);
 $lfOrdner = sys_get_temp_dir() . '/kbs-lf-' . bin2hex(random_bytes(4));
 AgentMedien::setzeBasis($lfOrdner);
-KiModelle::zugangSpeichern($pdo, $lfOrg, 'venice', 'venice-lf-' . str_repeat('x', 20), [KiAnbieter::BILD_MODELL]);
+KiModelle::zugangSpeichern($pdo, $lfOrg, 'bedrock', 'bedrock-lf-' . str_repeat('x', 20), [KiAnbieter::STABILITY_MODELL_STANDARD], 'eu-west-1');
 $lfPng = "\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR" . pack('NN', 400, 400) . "\x08\x02\x00\x00\x00" . "\x00\x00\x00\x00" . 'BILDDATEN';
-$lfBild = (new AgentMedien($pdo, $lfLaden(), $lfNutzer, new VeniceMedien('')))->startbildSpeichern($lfPng, 'brezen.png');
-$lfFremd = (new AgentMedien($pdo, $lfLaden(), $lfAdmin, new VeniceMedien('')))->startbildSpeichern($lfPng, 'fremd.png');
+$lfBild = (new AgentMedien($pdo, $lfLaden(), $lfNutzer, new BedrockBild('', KiAnbieter::STABILITY_MODELL_STANDARD)))->startbildSpeichern($lfPng, 'brezen.png');
+$lfFremd = (new AgentMedien($pdo, $lfLaden(), $lfAdmin, new BedrockBild('', KiAnbieter::STABILITY_MODELL_STANDARD)))->startbildSpeichern($lfPng, 'fremd.png');
 $lfAgent->verlaufLoeschen();
 $lfAufrufe = [];
 $lfModellAntworten = [$lfRuf('l2', 'linkedin_posten', ['text' => 'Mit Bild', 'bild_nr' => $lfFremd['id']]), $lfText('Das Bild gibt es nicht.')];

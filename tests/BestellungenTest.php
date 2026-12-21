@@ -30,7 +30,7 @@ $best = $b->nachId($id);
 pruefe(preg_match('/^BE-0001-\d{4}$/', $best['nummer']) === 1 && $best['status'] === 'entwurf' && $best['bemerkung'] === 'Eilt', 'Bestellnummer BE-0001-<Jahr>, Entwurf, Bemerkung lesbar');
 pruefe(count($b->positionen($id)) === 2 && $b->summe($id) === 125000 + 12000, 'Zwei Positionen (leere übergangen), Netto 1.370,00 €');
 pruefe(str_starts_with((string)(function () use ($id) {
-    $roh = Db::verbinden(TEST_DB_NAME);
+    $roh = Db::verbinden(KBS_TEST_DB);
     $roh->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]);
     return $roh->query("SELECT bezeichnung FROM kbs_einkauf_bestellpositionen WHERE bestellung_id = $id LIMIT 1")->fetchColumn();
 })(), Tresor::PRAEFIX), 'Positionsbezeichnung liegt verschlüsselt in der Datenbank');
@@ -142,7 +142,7 @@ $attrappe = new class ($antworten, $anfragenAnKi) implements KiModell {
     }
 };
 $ki = new EinkaufAgent($pdo, $org, $attrappe);
-Agent::schluesselSpeichern($pdo, $org, 'mistral', 'test-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $org, 'bedrock', 'test-schluessel-123', 'openai.gpt-oss-20b', 'eu-central-1');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$org]);
 $antworten = [['content' => [['type' => 'tool_use', 'id' => 'b1', 'name' => 'entwurf_speichern', 'input' => ['betreff' => 'Bestellung', 'text' => "Sehr geehrte Damen und Herren,\n\nwir bestellen."]]], 'stop_reason' => 'tool_use']];
 $m = $ki->bestellMail('bestellung', $b->nachId($gross), $b->positionen($gross));
@@ -152,3 +152,41 @@ pruefe(array_column($anfragenAnKi[0]['tools'], 'name') === ['entwurf_speichern']
 $antworten = [['content' => [['type' => 'tool_use', 'id' => 'b2', 'name' => 'entwurf_speichern', 'input' => ['betreff' => 'Lieferverzug', 'text' => 'Bitte Termin nennen.']]], 'stop_reason' => 'tool_use']];
 $m = $ki->bestellMail('verzug', $b->nachId($gross), $b->positionen($gross), 9);
 pruefe(str_contains($anfragenAnKi[1]['messages'][0]['content'][0]['text'], 'Lieferverzug (seit 9 Tagen)'), 'KI-Erinnerung nennt die Verzugstage');
+
+// ---------- Dateien ----------
+$ordner = sys_get_temp_dir() . '/kbs-best-' . bin2hex(random_bytes(4));
+BestellungDateien::setzeBasis($ordner);
+$lf = (new Lieferanten($pdo, $org))->anlegen(['firmenname' => 'Datei GmbH']);
+$neu = $b->speichern(null, ['kontakt_id' => $lf, 'positionen' => [['bezeichnung' => 'Band', 'menge' => '1', 'einheit' => 'Stk', 'preis' => '5,00']]]);
+$bd = new BestellungDateien($pdo, $org);
+$did = $bd->speichern($neu, $admin, "%PDF-1.4\n%%EOF", 'zeichnung.pdf');
+pruefe($bd->liste($neu)[0]['name'] === 'zeichnung.pdf' && $bd->lesen($did)['inhalt'] === "%PDF-1.4\n%%EOF", 'Bestellung: Datei gespeichert und lesbar');
+$b->loeschen($neu);
+pruefe(glob("$ordner/$org/*.bin") === [], 'Bestellung löschen entfernt die Dateien');
+BestellungDateien::dateienDerOrganisationLoeschen($org);
+@rmdir($ordner);
+BestellungDateien::setzeBasis(null);
+
+// ---------- Vertragsdateien (gleicher Baustein) ----------
+$ordner = sys_get_temp_dir() . '/kbs-vtr-' . bin2hex(random_bytes(4));
+VertragDateien::setzeBasis($ordner);
+$vt = new Vertraege($pdo, $org);
+$vid = $vt->speichern(null, ['kontakt_id' => $lf, 'titel' => 'Rahmenvertrag', 'beginn' => '2026-12-18', 'kuendigungsfrist' => '90', 'verlaengerung' => '12']);
+$vd = new VertragDateien($pdo, $org);
+$did = $vd->speichern($vid, $admin, "%PDF-1.4\n%%EOF", 'vertrag.pdf');
+pruefe($vd->lesen($did)['name'] === 'vertrag.pdf', 'Vertrag: Datei gespeichert und lesbar');
+$vt->loeschen($vid);
+pruefe(glob("$ordner/$org/*.bin") === [], 'Vertrag löschen entfernt die Dateien');
+VertragDateien::dateienDerOrganisationLoeschen($org);
+@rmdir($ordner);
+VertragDateien::setzeBasis(null);
+
+// ---------- Anrede des Lieferanten ----------
+pruefe(Lieferanten::anrede([]) === 'Sehr geehrte Damen und Herren,' && Lieferanten::anrede(['anrede' => 'Frau']) === 'Sehr geehrte Damen und Herren,', 'Ohne Kontakt: Damen und Herren');
+pruefe(Lieferanten::anrede(['anrede' => 'Herr', 'kontaktperson' => 'Kurz']) === 'Sehr geehrter Herr Kurz,' && Lieferanten::anrede(['kontaktperson' => 'Kim Lang']) === 'Guten Tag Kim Lang,', 'Anrede mit Kontakt');
+$lief = new Lieferanten($pdo, $org);
+$lm = $lief->anlegen(['firmenname' => 'Anrede AG', 'anrede' => 'Frau', 'kontaktperson' => 'Müller']);
+(new Kontakte($pdo, $org))->speichern($lm, ['typ' => 'firma', 'firmenname' => 'Anrede AG', 'anrede' => 'Frau', 'lieferant' => 1]);
+$bm = $b->speichern(null, ['kontakt_id' => $lm, 'positionen' => [['bezeichnung' => 'Band', 'menge' => '1', 'einheit' => 'Stk', 'preis' => '5,00']]]);
+$mail = Bestellungen::mailVorlage($b->nachId($bm), $b->positionen($bm), 'Test');
+pruefe(str_starts_with($mail['text'], 'Sehr geehrte Frau Müller,'), 'Bestellmail nutzt Anrede und Kontakt; anderes Speichern lässt den Kontakt stehen');

@@ -3,12 +3,17 @@
 $pdo = Db::get();
 
 // ---------- Katalog ----------
-pruefe(array_keys(WorkflowKatalog::AUSLOESER) === ['chance_gewonnen', 'rechnung_bezahlt', 'rechnung_ueberfaellig', 'vertrag_kuendigungsfrist', 'bestellung_lieferverzug', 'bestellung_freigegeben', 'eingangsrechnung_faellig',
-    'skonto_frist', 'abgleich_abweichung', 'chance_verloren', 'chance_phase_dauer', 'chance_schritt_ueberfaellig', 'aufgabe_ueberfaellig', 'projekt_abgeschlossen', 'projekt_ende_naht', 'projekt_ampel_rot', 'agil_sprint_ende', 'agil_sprint_ueberfaellig', 'agil_ruht', 'meilenstein_ueberfaellig', 'marketing_antwort', 'marketing_auswertung', 'marketing_abmeldung', 'mitarbeiter_angelegt', 'personal_frist', 'personal_austritt', 'personal_krank', 'fahrt_luecke', 'fahrt_monat', 'fahrt_km_sprung', 'fibu_ustva', 'fibu_monat', 'fibu_jahr', 'archiv_frei', 'archiv_pruefung', 'archiv_fehler', 'personal_antrag_offen']
+pruefe(array_keys(WorkflowKatalog::AUSLOESER) === ['chance_gewonnen', 'rechnung_bezahlt', 'rechnung_ueberfaellig', 'vertrag_kuendigungsfrist', 'bestellung_lieferverzug', 'bestellung_freigegeben',
+    'eingangsrechnung_faellig', 'skonto_frist', 'abgleich_abweichung', 'chance_verloren', 'chance_phase_dauer', 'chance_schritt_ueberfaellig',
+    'aufgabe_ueberfaellig', 'projekt_abgeschlossen', 'projekt_ende_naht', 'projekt_ampel_rot', 'agil_sprint_ende', 'agil_sprint_ueberfaellig',
+    'agil_ruht', 'meilenstein_ueberfaellig', 'marketing_antwort', 'marketing_auswertung', 'marketing_abmeldung', 'mitarbeiter_angelegt',
+    'personal_frist', 'personal_austritt', 'personal_krank', 'fahrt_luecke', 'fahrt_monat', 'fahrt_km_sprung',
+    'fibu_ustva', 'fibu_monat', 'fibu_jahr', 'archiv_frei', 'archiv_pruefung', 'archiv_fehler',
+    'personal_antrag_offen']
     && array_keys(WorkflowKatalog::platzhalter('rechnung')) === ['{nummer}', '{empfaenger}', '{betrag}', '{faellig}', '{bezahlt_am}']
     && array_keys(WorkflowKatalog::platzhalter('chance')) === ['{titel}', '{firma}', '{wert}', '{naechster_schritt}', '{termin}', '{phase}', '{tage}']
     && array_keys(WorkflowKatalog::platzhalter('vertrag')) === ['{titel}', '{lieferant}', '{kuendigen_bis}']
-    && array_keys(WorkflowKatalog::platzhalter('bestellung')) === ['{nummer}', '{lieferant}', '{liefertermin}', '{verzug_tage}', '{positionen}', '{summe}']
+    && array_keys(WorkflowKatalog::platzhalter('bestellung')) === ['{anrede}', '{nummer}', '{lieferant}', '{liefertermin}', '{verzug_tage}', '{positionen}', '{summe}']
     && array_keys(WorkflowKatalog::platzhalter('eingangsrechnung')) === ['{nummer}', '{lieferant}', '{betrag}', '{faellig}', '{skonto_bis}', '{skonto}', '{abweichung}'],
     'Katalog: Auslöser und Platzhalter je Bezug');
 pruefe(WorkflowKatalog::AUSLOESER['vertrag_kuendigungsfrist']['parameter']['tage'] === [30, 1, 365] && WorkflowKatalog::AUSLOESER['eingangsrechnung_faellig']['parameter']['tage'] === [3, 0, 60]
@@ -31,7 +36,7 @@ $def = $wd->nachId($id);
 pruefe($id > 0 && (int)$def['aktiv'] === 0, 'Gültige Definition wird gespeichert, inaktiv');
 pruefe($def['name'] === 'Verzug melden' && $def['schritte'] === [['typ' => 'hinweis', 'text' => '{nummer} ist {verzug_tage} Tage überfällig']] && $def['parameter'] === [],
     'Schritttext unverändert, fremde Felder abgeschnitten');
-$roh = Db::verbinden(TEST_DB_NAME);
+$roh = Db::verbinden(KBS_TEST_DB);
 $roh->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]);
 $rohZeile = $roh->query('SELECT name, schritte FROM kbs_workflow_definitionen WHERE id = ' . (int)$id)->fetch(PDO::FETCH_NUM);
 pruefe(str_starts_with((string)$rohZeile[0], Tresor::PRAEFIX) && str_starts_with((string)$rohZeile[1], Tresor::PRAEFIX), 'Name und Schritte liegen verschlüsselt in der Datenbank');

@@ -7,15 +7,28 @@ $kontakte = new Kontakte($pdo, $oa);
 $crm = new Crm($pdo, $oa);
 
 // Rollen der Kontakte
-$firma = $kontakte->speichern(null, ['typ' => 'firma', 'firmenname' => 'Tomato Akademie GmbH', 'kontakt_rolle' => 'kunde']);
+$firma = $kontakte->speichern(null, ['typ' => 'firma', 'firmenname' => 'Tomato Akademie GmbH', 'kontakt_rolle' => 'einkauf']);
 $eva = $kontakte->speichern(null, ['typ' => 'person', 'vorname' => 'Eva', 'nachname' => 'Rot', 'firma_id' => $firma, 'kontakt_rolle' => 'geschaeftsfuehrer']);
 $max = $kontakte->speichern(null, ['typ' => 'person', 'vorname' => 'Max', 'nachname' => 'Grün', 'firma_id' => $firma, 'kontakt_rolle' => 'rechnungskontakt']);
 $andere = $kontakte->speichern(null, ['typ' => 'firma', 'firmenname' => 'Andere AG']);
 $frei = $kontakte->speichern(null, ['typ' => 'person', 'nachname' => 'Frei']);
-pruefe(Kontakte::rolleName($kontakte->nachId($eva)) === 'Geschäftsführer', 'Rolle der Person gespeichert');
-pruefe(Kontakte::rolleName($kontakte->nachId($firma)) === 'Kunde', 'Rolle der Firma gespeichert');
+pruefe(Kontakte::rolleName($kontakte->nachId($eva)) === 'Geschäftsführung', 'Rolle der Person gespeichert');
+pruefe(Kontakte::rolleName($kontakte->nachId($firma)) === '', 'Firmen haben keine Rolle');
 erwarteFehler(fn() => $kontakte->speichern(null, ['typ' => 'person', 'nachname' => 'X', 'kontakt_rolle' => 'chef']), 'Rolle', 'Unbekannte Rolle abgelehnt');
 pruefe(count(array_filter($kontakte->personen(), fn($p) => $p['firma_id'] === $firma)) === 2, 'Personen der Firma für die Auswahl');
+
+// CRM-Auswahllisten: nur Kontakte mit dem Schalter „Kunde“, der schon gewählte bleibt
+$kim = $kontakte->speichern(null, ['typ' => 'person', 'nachname' => 'Kim', 'kunde' => 1]);
+$kundenFirma = $kontakte->speichern(null, ['typ' => 'firma', 'firmenname' => 'Kunde GmbH', 'kunde' => 1]);
+pruefe(array_keys($kontakte->auswahl('firma', true)) === [$kundenFirma], 'Auswahl Firma: nur Kunden');
+pruefe(array_column($kontakte->personen(true), 'id') === [$kim], 'Auswahl Ansprechpartner: nur Kunden');
+pruefe(isset($kontakte->auswahl('firma', true, $andere)[$andere]), 'Auswahl Firma: gespeicherte Firma bleibt wählbar');
+pruefe(array_column($kontakte->personen(true, $eva), 'id') === [$eva, $kim], 'Auswahl Ansprechpartner: gespeicherte Person bleibt wählbar');
+$partner = $kontakte->speichern(null, ['typ' => 'firma', 'firmenname' => 'Partner KG', 'partner' => 1]);
+pruefe(array_column($kontakte->liste('', '', 'partner'), 'id') == [$partner], 'Schalter Partner gespeichert und filterbar');
+$kontakte->loeschen($partner);
+$kontakte->loeschen($kundenFirma);
+$kontakte->loeschen($kim);
 
 // Personen einer Firma übernehmen Anschrift und Website aus der Firma
 $adrFirma = $kontakte->speichern(null, ['typ' => 'firma', 'firmenname' => 'Adress GmbH', 'strasse' => 'Hauptstr. 1', 'plz' => '91541', 'ort' => 'Rothenburg',
@@ -60,7 +73,7 @@ $hn = $crm->historie($hid, 'notiz');
 pruefe(count($hs) === 2 && $hs[0]['text'] === 'Angebot schicken' && $hs[0]['faellig_am'] === '2026-12-02' && $hs[1]['text'] === 'Erst mal drüber schlafen'
     && $hs[1]['faellig_am'] === '2026-11-29' && (int)$hs[0]['benutzer_id'] === $ua && $hs[0]['benutzer'] !== null, 'Frühere Schritte samt Fälligkeit, neueste zuerst, mit Benutzer');
 pruefe(count($hn) === 1 && $hn[0]['text'] === 'Opportunity initial angelegt.', 'Frühere Notiz aufbewahrt');
-$roh = Db::verbinden(TEST_DB_NAME);
+$roh = Db::verbinden(KBS_TEST_DB);
 $roh->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]);
 pruefe(str_starts_with((string)$roh->query("SELECT `text` FROM kbs_crm_historie WHERE chance_id = $hid LIMIT 1")->fetchColumn(), Tresor::PRAEFIX), 'Historie verschlüsselt gespeichert');
 pruefe((new Crm($pdo, $ob))->historie($hid, 'schritt') === [], 'Andere Organisation sieht die Historie nicht');
@@ -90,3 +103,24 @@ pruefe((int)$crm->nachId($id)['kontakt_id'] === $firma, 'Nachrüsten: Chance mit
 // Rechnung aus der Chance geht an die Firma
 $rid = (new Rechnungen($pdo, $oa))->ausChance($id);
 pruefe((int)(new Rechnungen($pdo, $oa))->nachId($rid)['kontakt_id'] === $firma, 'Rechnung aus der Chance geht an die Firma');
+
+// Nachrüsten: bisherige Rollen „Kunde“ und „Partner“ werden zu Schaltern
+$pdo->prepare("UPDATE kbs_kontakte SET kunde = 0, kontakt_rolle = 'partner' WHERE id = ?")->execute([$andere]);
+$pdo->prepare("UPDATE kbs_kontakte SET kunde = 0, kontakt_rolle = 'kunde' WHERE id = ?")->execute([$frei]);
+Db::nachruesten($pdo);
+$a = $kontakte->nachId($andere);
+$f = $kontakte->nachId($frei);
+pruefe($a['partner'] == 1 && $a['kunde'] == 0 && $a['kontakt_rolle'] === '' && $f['kunde'] == 1 && $f['kontakt_rolle'] === '', 'Nachrüsten: Rolle Kunde/Partner wird zum Schalter');
+
+// Beziehung kommt aus der Firma, auch nachträglich; die Person bekommt keine eigene Lieferantennummer
+$bf = $kontakte->speichern(null, ['typ' => 'firma', 'firmenname' => 'Beziehung AG', 'kunde' => 1]);
+$bp = $kontakte->speichern(null, ['typ' => 'person', 'nachname' => 'Erbe', 'firma_id' => $bf, 'partner' => 1, 'kontakt_rolle' => 'fuhrpark']);
+$p = $kontakte->nachId($bp);
+pruefe($p['kunde'] == 1 && $p['partner'] == 0 && Kontakte::rolleName($p) === 'Fuhrpark', 'Person übernimmt die Beziehung ihrer Firma');
+$kontakte->speichern($bf, ['typ' => 'firma', 'firmenname' => 'Beziehung AG', 'lieferant' => 1]);
+$p = $kontakte->nachId($bp);
+pruefe($p['kunde'] == 0 && $p['lieferant'] == 1 && (string)$p['lieferantennummer'] === '', 'Änderung der Firma gilt für ihre Personen, ohne eigene Lieferantennummer');
+$pdo->prepare("UPDATE kbs_kontakte SET kunde = 1, lieferant = 0, kontakt_rolle = 'administrator' WHERE id = ?")->execute([$bp]);
+Db::nachruesten($pdo);
+$p = $kontakte->nachId($bp);
+pruefe($p['lieferant'] == 1 && $p['kunde'] == 0 && $p['kontakt_rolle'] === 'andere', 'Nachrüsten: Beziehung aus der Firma, Administrator wird Andere');

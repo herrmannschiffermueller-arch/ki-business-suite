@@ -39,9 +39,9 @@
 .q05-frei{margin-top:8px;font-size:26px;color:#6ee7b7;font-weight:600;}
 
 </style>
-<div id="root" data-composition-id="q2-05-projekte-marketing" data-width="1920" data-height="1080" data-start="0" data-duration="10.6">
-  <div class="clip q05-bg" id="q05-hintergrund" data-start="0" data-duration="10.6" data-track-index="0"><div class="q05-glow"></div></div>
-  <div class="clip q05-ebene" id="q05-inhalt" data-start="0" data-duration="10.6" data-track-index="1">
+<div id="root" data-composition-id="q2-05-projekte-marketing" data-width="1920" data-height="1080" data-start="0" data-duration="9.85">
+  <div class="clip q05-bg" id="q05-hintergrund" data-start="0" data-duration="9.85" data-track-index="0"><div class="q05-glow"></div></div>
+  <div class="clip q05-ebene" id="q05-inhalt" data-start="0" data-duration="9.85" data-track-index="1">
     <div class="q05-wabe" id="q05-wabe"><div class="q05-zelle" id="q05-z-agent" style="left:275px;top:236px"><div class="q05-innen"></div><div class="q05-an" id="q05-an-agent"></div><div class="q05-text"><i></i><small>KI-Agent</small></div></div><div class="q05-zelle" id="q05-z-fibu" style="left:142px;top:4px"><div class="q05-innen"></div><div class="q05-an" id="q05-an-fibu"></div><div class="q05-text">FIBU</div></div><div class="q05-zelle" id="q05-z-kontakte" style="left:408px;top:4px"><div class="q05-innen"></div><div class="q05-an" id="q05-an-kontakte"></div><div class="q05-text">Kontakte</div></div><div class="q05-zelle" id="q05-z-crm" style="left:541px;top:236px"><div class="q05-innen"></div><div class="q05-an" id="q05-an-crm"></div><div class="q05-text">CRM</div></div><div class="q05-zelle" id="q05-z-rechnungen" style="left:408px;top:466px"><div class="q05-innen"></div><div class="q05-an" id="q05-an-rechnungen"></div><div class="q05-text">Rechnungen</div></div><div class="q05-zelle" id="q05-z-projekte" style="left:142px;top:466px"><div class="q05-innen"></div><div class="q05-an" id="q05-an-projekte"></div><div class="q05-text">Projekte</div></div><div class="q05-zelle" id="q05-z-marketing" style="left:9px;top:236px"><div class="q05-innen"></div><div class="q05-an" id="q05-an-marketing"></div><div class="q05-text">Marketing</div></div></div>
     <div class="q05-spalte">
       <p class="q05-kicker" id="q05-kick">Arbeit</p>
@@ -87,12 +87,12 @@
   const z = {v:0};
   tl.fromTo(z, {v:0}, {v:48, duration:1.43, ease:"power2.out", onUpdate: () => { q("#q05-zahl").textContent = Math.round(z.v); } }, 3.25);
   tl.fromTo("#q05-frei", {opacity:0, y:12}, {opacity:1, y:0, duration:0.585, ease:"power3.out"}, 4.55);
-  tl.to("#q05-an-projekte", {opacity:0.6, duration:0.9, yoyo:true, repeat:3, ease:"sine.inOut"}, 4.80);
-  tl.to("#q05-an-marketing", {opacity:0.6, duration:0.9, yoyo:true, repeat:3, ease:"sine.inOut"}, 4.80);
-  tl.to("#q05-kick", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.90);
-  tl.to("#q05-titel", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.98);
-  tl.to("#q05-karte1", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 9.06);
-  tl.to("#q05-karte2", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 9.14);
+  tl.to("#q05-an-projekte", {opacity:0.6, duration:0.9, yoyo:true, repeat:3, ease:"sine.inOut"}, 4.05);
+  tl.to("#q05-an-marketing", {opacity:0.6, duration:0.9, yoyo:true, repeat:3, ease:"sine.inOut"}, 4.05);
+  tl.to("#q05-kick", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.15);
+  tl.to("#q05-titel", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.23);
+  tl.to("#q05-karte1", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.31);
+  tl.to("#q05-karte2", {opacity:0, x:-140, filter:"blur(10px)", duration:0.8, ease:"power2.in"}, 8.39);
   window.__timelines["q2-05-projekte-marketing"] = tl;
 })();
 </script>

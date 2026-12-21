@@ -39,6 +39,7 @@ if (istPost()) {
 }
 $titel = $m !== null ? Personal::name($m) : 'Neuer Mitarbeiter';
 $unter = 'mitarbeiter';
+$zusatzSkripte = ['js/spracheingabe.js']; // Mikrofon-Knöpfe an den Textfeldern mit data-sprache
 if ($m !== null) {
     $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('personal/abwesenheit.php', ['mitarbeiter' => $id])) . '">Abwesenheit eintragen</a>';
 }
@@ -47,7 +48,8 @@ $benutzer = [0 => '– kein Benutzer –'] + array_column((new Benutzer(db(), $i
 $tage = Personal::arbeitstageListe((string)$w['arbeitstage']);
 $feld = fn(string $name, string $text, string $typ = 'text', array $extra = []) => '<div' . (isset($extra['breit']) ? ' class="sm:col-span-2"' : '') . '><label class="label" for="f-' . $name . '">' . e($text) . '</label>'
     . '<input class="input" id="f-' . $name . '" name="' . $name . '" type="' . $typ . '" value="' . e((string)($w[$name] ?? '')) . '"'
-    . (isset($extra['pflicht']) ? ' required' : '') . (isset($extra['max']) ? ' maxlength="' . (int)$extra['max'] . '"' : '') . (isset($extra['modus']) ? ' inputmode="' . e($extra['modus']) . '"' : '') . '>'
+    . (isset($extra['pflicht']) ? ' required' : '') . (isset($extra['max']) ? ' maxlength="' . (int)$extra['max'] . '"' : '') . (isset($extra['modus']) ? ' inputmode="' . e($extra['modus']) . '"' : '')
+    . (isset($extra['sprache']) ? ' data-sprache="' . e($extra['sprache']) . '"' : '') . '>'
     . (isset($extra['hilfe']) ? '<p class="hilfe">' . e($extra['hilfe']) . '</p>' : '') . '</div>';
 ?>
 <?php if ($fehler !== ''): ?><div class="hinweis hinweis-fehler mb-5 max-w-4xl" role="alert"><?= e($fehler) ?></div><?php endif; ?>
@@ -59,23 +61,23 @@ $feld = fn(string $name, string $text, string $typ = 'text', array $extra = []) 
   <section class="karte">
     <div class="karte-kopf"><h2 class="karte-titel">Person</h2></div>
     <div class="karte-inhalt grid gap-4 sm:grid-cols-2">
-      <?= $feld('vorname', 'Vorname', 'text', ['pflicht' => 1, 'max' => 80]) ?>
-      <?= $feld('nachname', 'Nachname', 'text', ['pflicht' => 1, 'max' => 80]) ?>
+      <?= $feld('vorname', 'Vorname', 'text', ['pflicht' => 1, 'max' => 80, 'sprache' => 'text']) ?>
+      <?= $feld('nachname', 'Nachname', 'text', ['pflicht' => 1, 'max' => 80, 'sprache' => 'text']) ?>
       <?= $feld('personalnummer', 'Personalnummer', 'text', ['max' => 20, 'hilfe' => 'Leer = nächste freie Nummer.']) ?>
       <?= $feld('geburtsdatum', 'Geburtsdatum', 'date') ?>
-      <?= $feld('email', 'E-Mail', 'email', ['max' => 190, 'hilfe' => 'Für Antworten auf Urlaubsanträge (sonst die Adresse des verknüpften Benutzers).']) ?>
-      <?= $feld('telefon', 'Telefon', 'tel', ['max' => 40]) ?>
-      <?= $feld('strasse', 'Straße und Hausnummer', 'text', ['max' => 120, 'breit' => 1]) ?>
+      <?= $feld('email', 'E-Mail', 'email', ['max' => 190, 'sprache' => 'email', 'hilfe' => 'Für Antworten auf Urlaubsanträge (sonst die Adresse des verknüpften Benutzers).']) ?>
+      <?= $feld('telefon', 'Telefon', 'tel', ['max' => 40, 'sprache' => 'telefon']) ?>
+      <?= $feld('strasse', 'Straße und Hausnummer', 'text', ['max' => 120, 'breit' => 1, 'sprache' => 'text']) ?>
       <?= $feld('plz', 'PLZ', 'text', ['max' => 10, 'modus' => 'numeric']) ?>
-      <?= $feld('ort', 'Ort', 'text', ['max' => 80]) ?>
-      <?= $feld('iban', 'IBAN', 'text', ['max' => 42, 'breit' => 1]) ?>
+      <?= $feld('ort', 'Ort', 'text', ['max' => 80, 'sprache' => 'text']) ?>
+      <?= $feld('iban', 'IBAN', 'text', ['max' => 42, 'breit' => 1, 'sprache' => 'kennung']) ?>
     </div>
   </section>
   <section class="karte">
     <div class="karte-kopf"><h2 class="karte-titel">Vertrag</h2></div>
     <div class="karte-inhalt grid gap-4 sm:grid-cols-2">
-      <?= $feld('position', 'Position', 'text', ['max' => 100]) ?>
-      <?= $feld('abteilung', 'Abteilung', 'text', ['max' => 80]) ?>
+      <?= $feld('position', 'Position', 'text', ['max' => 100, 'sprache' => 'text']) ?>
+      <?= $feld('abteilung', 'Abteilung', 'text', ['max' => 80, 'sprache' => 'text']) ?>
       <div><label class="label" for="f-vertragsart">Vertragsart</label><select class="select" id="f-vertragsart" name="vertragsart"><?= optionen(Personal::VERTRAGSARTEN, $w['vertragsart']) ?></select></div>
       <?= $feld('gehalt', 'Bruttogehalt monatlich in €', 'text', ['modus' => 'decimal', 'hilfe' => 'Vorschlag für den monatlichen Lohnlauf.']) ?>
       <?= $feld('eintritt', 'Eintritt', 'date', ['pflicht' => 1]) ?>
@@ -109,7 +111,7 @@ $feld = fn(string $name, string $text, string $typ = 'text', array $extra = []) 
         <select class="select" id="f-benutzer" name="benutzer_id"><?= optionen($benutzer, (int)($w['benutzer_id'] ?? 0)) ?></select>
         <p class="hilfe">Verknüpft den Mitarbeiter mit seinem Benutzerkonto: Er sieht dann unter „Personal“ sein Urlaubskonto, seine Abwesenheiten und freigegebene Dokumente und kann Urlaub beantragen.</p>
       </div>
-      <div><label class="label" for="f-notiz">Notiz (nur für Administratoren)</label><textarea class="textarea" id="f-notiz" name="notiz" rows="3" maxlength="4000"><?= e((string)$w['notiz']) ?></textarea></div>
+      <div><label class="label" for="f-notiz">Notiz (nur für Administratoren)</label><textarea class="textarea" id="f-notiz" name="notiz" rows="3" maxlength="4000" data-sprache="text"><?= e((string)$w['notiz']) ?></textarea></div>
     </div>
   </section>
   <div class="flex flex-wrap items-center justify-between gap-3">

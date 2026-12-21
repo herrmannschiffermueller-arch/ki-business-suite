@@ -138,7 +138,7 @@ pruefe($wfA->anzahlOffen() === 0, 'Kein offener Workflow mehr');
 $crmA->setzePhase($ch, 'verhandlung');
 pruefe($crmA->setzePhase($ch, 'gewonnen') && $wfA->ausloesen('chance_gewonnen', $ch, $adminA) === null && count($wfA->liste()) === 1,
     'Zurücksetzen und erneut gewinnen legt keinen zweiten Lauf an');
-$roh = Db::verbinden(TEST_DB_NAME);
+$roh = Db::verbinden(KBS_TEST_DB);
 $roh->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]); // liest ohne Entschlüsseln
 pruefe(str_starts_with((string)$roh->query("SELECT meldung FROM kbs_workflow_schritte WHERE lauf_id = $lid AND schritt = 'mail'")->fetchColumn(), Tresor::PRAEFIX)
     && str_starts_with((string)$roh->query("SELECT versendet_an FROM kbs_rechnungen WHERE id = $rid")->fetchColumn(), Tresor::PRAEFIX), 'Meldung und Empfänger verschlüsselt');

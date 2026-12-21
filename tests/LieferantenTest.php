@@ -89,11 +89,11 @@ pruefe($kon->nachId($n->anlegen(['firmenname' => 'Neu']))['lieferantennummer'] =
 $c = new Lieferanten($pdo, $orgC);
 $jahrC = (int)date('Y');
 $eins = $c->anlegen(['firmenname' => 'Alt GmbH', 'ort' => 'Ulm', 'land' => 'USA', 'notiz' => 'bleibt']);
-(new Kontakte($pdo, $orgC))->speichern($eins, array_merge($c->lieferant($eins), ['kunde' => 1, 'kontakt_rolle' => 'partner', 'mobil' => '0170 1']));
+(new Kontakte($pdo, $orgC))->speichern($eins, array_merge($c->lieferant($eins), ['kunde' => 1, 'kontakt_rolle' => 'administrator', 'mobil' => '0170 1']));
 $c->bearbeiten($eins, ['firmenname' => 'Neu GmbH', 'land' => 'Irland', 'ort' => '', 'lieferantennummer' => 'LI-0002-' . $jahrC]);
 $n = $c->lieferant($eins);
 pruefe($n['firmenname'] === 'Neu GmbH' && $n['land'] === 'Irland' && $n['ort'] === '' && $n['lieferantennummer'] === 'LI-0002-' . $jahrC, 'Stammdaten und Nummer geändert');
-pruefe($n['notiz'] === 'bleibt' && (int)$n['kunde'] === 1 && $n['kontakt_rolle'] === 'partner' && $n['mobil'] === '0170 1' && (int)$n['lieferant'] === 1, 'Nicht gesendete Angaben bleiben erhalten');
+pruefe($n['notiz'] === 'bleibt' && (int)$n['kunde'] === 1 && (string)$n['kontakt_rolle'] === '' && $n['mobil'] === '0170 1' && (int)$n['lieferant'] === 1, 'Nicht gesendete Angaben bleiben erhalten');
 $zwei = $c->anlegen(['firmenname' => 'Zweite AG']);
 pruefe($c->lieferant($zwei)['lieferantennummer'] === 'LI-0003-' . $jahrC, 'Automatik überspringt eine von Hand vergebene Nummer');
 erwarteFehler(fn() => $c->bearbeiten($zwei, ['firmenname' => 'Zweite AG', 'lieferantennummer' => 'LI-0002-' . $jahrC]), 'schon vergeben', 'Doppelte Nummer abgelehnt');

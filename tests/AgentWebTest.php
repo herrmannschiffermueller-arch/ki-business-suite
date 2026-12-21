@@ -3,7 +3,7 @@
 $pdo = Db::get();
 [$org, $admin] = testOrg($pdo, 'agentweb', 'euer');
 $laden = fn() => (new Organisationen($pdo))->nachId($org);
-Agent::schluesselSpeichern($pdo, $org, 'mistral', 'mistral-web-schluessel-1', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $org, 'bedrock', 'mistral-web-schluessel-1', 'openai.gpt-oss-20b', 'eu-central-1');
 Agent::modusSetzen($pdo, $org, 'ki');
 
 pruefe(AgentWeb::fuer($laden()) === null, 'Ohne Freischaltung keine Websuche');

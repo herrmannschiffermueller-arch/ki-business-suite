@@ -90,7 +90,7 @@ $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('kontakte/index.php')) 
 require __DIR__ . '/../includes/kopf.php';
 $feldNamen = ['anrede' => 'Anrede', 'vorname' => 'Vorname', 'nachname' => 'Nachname', 'name' => 'Name', 'firmenname' => 'Firma', 'position' => 'Position',
     'email' => 'E-Mail', 'telefon' => 'Telefon', 'mobil' => 'Mobil', 'fax' => 'Fax', 'strasse' => 'Straße', 'plz' => 'PLZ', 'ort' => 'Ort', 'land' => 'Land',
-    'website' => 'Website', 'ust_id' => 'USt-IdNr.', 'art' => 'Art', 'rolle' => 'Rolle', 'kunde' => 'Kunde', 'lieferant' => 'Lieferant', 'notiz' => 'Notiz'];
+    'website' => 'Website', 'ust_id' => 'USt-IdNr.', 'art' => 'Art', 'rolle' => 'Rolle', 'kunde' => 'Kunde', 'lieferant' => 'Lieferant', 'partner' => 'Partner', 'notiz' => 'Notiz'];
 $kachel = fn(string $titel, string $wert, string $zusatz): string => '<div class="karte p-5"><p class="text-sm text-leise">' . e($titel) . '</p>'
     . '<p class="mt-1 font-kopf text-2xl font-semibold text-tinte">' . e($wert) . '</p><p class="mt-1 text-xs text-leise">' . e($zusatz) . '</p></div>';
 ?>

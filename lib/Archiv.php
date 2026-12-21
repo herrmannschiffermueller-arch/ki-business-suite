@@ -23,6 +23,7 @@ final class Archiv
 {
     public const QUELLEN = [
         'fibu' => 'FIBU',
+        'briefe' => 'Geschäftsbriefe',
         'rechnungen' => 'Rechnungen',
         'eingangsrechnungen' => 'Eingangsrechnungen',
         'crm' => 'CRM',
@@ -48,7 +49,7 @@ final class Archiv
         'geschaeftsbrief' => ['name' => 'Geschäftsbrief', 'jahre' => 6, 'hilfe' => 'empfangene und abgesandte Handels- und Geschäftsbriefe'],
         'vertrag' => ['name' => 'Vertrag', 'jahre' => 6, 'hilfe' => 'Verträge und sonstige steuerlich bedeutsame Unterlagen'],
         'personalunterlage' => ['name' => 'Personalunterlage', 'jahre' => 6, 'hilfe' => 'Arbeitsverträge, Zeugnisse, Bescheinigungen'],
-        'importdatei' => ['name' => 'Importdatei', 'jahre' => 6, 'hilfe' => 'CSV-Listen aus Mitglieder- und Marketing-Importen'],
+        'importdatei' => ['name' => 'Importdatei', 'jahre' => 6, 'hilfe' => 'Listen und Dateien aus Mitglieder-, Personal- und Marketing-Importen'],
         'sonstiges' => ['name' => 'Sonstiges', 'jahre' => 10, 'hilfe' => 'alles Übrige'],
         'wissensunterlage' => ['name' => 'Wissensunterlage', 'jahre' => null, 'hilfe' => 'Anhänge der Wissensdatenbank, ohne Aufbewahrungsfrist (nur aus der Wissensdatenbank)'],
     ];
@@ -63,6 +64,7 @@ final class Archiv
         'chance' => 'Verkaufschance',
         'mitarbeiter' => 'Mitarbeiter',
         'wissen_artikel' => 'Wissensartikel',
+        'brief' => 'Geschäftsbrief',
     ];
 
     /** Erlaubte Dateitypen (MIME => Endung). */
@@ -258,6 +260,14 @@ final class Archiv
         if (str_starts_with($mime, 'text/') && !isset(self::TYPEN[$mime]) && (str_ends_with(mb_strtolower($name), '.txt') || str_ends_with(mb_strtolower($name), '.md'))
             && !in_array($mime, ['text/x-php', 'text/html', 'text/x-shellscript', 'text/javascript'], true)) {
             return 'text/plain';
+        }
+        // Manche Programme schreiben Word- und Excel-Dateien so, dass finfo nur ein ZIP oder unbekannte Bytes erkennt
+        if (in_array($mime, ['application/octet-stream', 'application/zip'], true) && str_starts_with($inhalt, "PK\x03\x04")) {
+            foreach (['docx' => 'word/document.xml', 'xlsx' => 'xl/workbook.xml'] as $endung => $teil) {
+                if (str_ends_with(mb_strtolower($name), '.' . $endung) && str_contains($inhalt, $teil)) {
+                    return (string)array_search($endung, self::TYPEN, true);
+                }
+            }
         }
         return $mime;
     }
@@ -457,6 +467,7 @@ final class Archiv
             'chance' => 'kbs_crm_chancen',
             'mitarbeiter' => 'kbs_mitarbeiter',
             'wissen_artikel' => 'kbs_wissen_artikel',
+            'brief' => 'kbs_briefe',
             default => null,
         };
         if ($tabelle === null) {

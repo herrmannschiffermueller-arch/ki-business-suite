@@ -89,7 +89,7 @@ AgentBausteine::googleSpeichern($pdo, $org, $admin, ['google_client_id' => $clie
 pruefe((AgentBausteine::google($laden())['refresh_token'] ?? '') === 'erneuerung-1', 'Unveränderter Zugang behält die Verbindung');
 
 // ---------- Werkzeuge des Agenten ----------
-Agent::schluesselSpeichern($pdo, $org, 'mistral', 'mistral-start-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $org, 'bedrock', 'mistral-start-schluessel-123', 'openai.gpt-oss-20b', 'eu-central-1');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$org]);
 $antworten = [];
 $anfragen = [];

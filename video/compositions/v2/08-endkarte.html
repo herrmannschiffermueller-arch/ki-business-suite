@@ -37,6 +37,8 @@
 .v08-name{margin-top:26px;font-size:71px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;}
 .v08-mail{margin-top:19px;font-size:65px;font-weight:700;color:#19c6e8;}
 .v08-web{margin-top:19px;font-size:41px;color:#8a97b8;}
+.v08-dsgvo{display:inline-flex;align-items:center;gap:14px;margin-top:30px;padding:10px 32px;border-radius:100px;font-size:32px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}
+.v08-dsgvo svg{width:38px;height:38px;flex:none;}
 .v08-test{display:inline-block;margin-top:44px;padding:16px 40px;border-radius:100px;font-size:42px;font-weight:800;color:#6ee7b7;background:rgba(52,211,153,.16);border:2px solid rgba(110,231,183,.55);}
 
 .v08-pillen{left:65px;right:151px;top:1030px;display:flex;flex-wrap:wrap;justify-content:center;gap:18px;}
@@ -54,6 +56,7 @@
       <img id="v08-zeichen" src="assets/kbs-zeichen.png" alt="">
       <p class="v08-wortmarke" id="v08-wortmarke"><span class="v08-ki">KI</span> Business Suite</p>
       <p class="v08-kicker v08-claim" id="v08-claim">Intelligente Lösungen für Unternehmen</p>
+      <p class="v08-dsgvo" id="v08-dsgvo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.4"/></svg>EU-DSGVO konform</p>
     </div>
     <div class="v08-kontakt" id="v08-kontakt">
       <p class="v08-bereiche"><span id="v08-b1">FIBU · Vertrieb · Projekte</span><span id="v08-b2">Marketing · KI-Agent</span></p>
@@ -90,11 +93,12 @@
   tl.to("#v08-z-marketing", {x:266, y:0, scale:0.3, opacity:0, duration:0.78, ease:"power3.in"}, 0.585);
   tl.to("#v08-z-agent", {opacity:0, duration:0.39}, 1.105);
   tl.set("#v08-marke", {opacity:1}, 1.105);
-  gsap.set(["#v08-wortmarke","#v08-claim"], {opacity:0});
+  gsap.set(["#v08-wortmarke","#v08-claim","#v08-dsgvo"], {opacity:0});
   tl.fromTo("#v08-zeichen", {y:308, scale:0.21, transformOrigin:"50% 50%"}, {y:0, scale:1, duration:1.3, ease:"expo.out"}, 1.105);
   tl.fromTo("#v08-schein", {opacity:0, scale:0.7}, {opacity:1, scale:1, duration:1.56, ease:"power2.out"}, 1.3);
   tl.fromTo("#v08-wortmarke", {opacity:0, y:36}, {opacity:1, y:0, duration:0.78, ease:"power3.out"}, 1.95);
   tl.fromTo("#v08-claim", {opacity:0, y:16}, {opacity:1, y:0, duration:0.78, ease:"power3.out"}, 2.275);
+  tl.fromTo("#v08-dsgvo", {opacity:0, y:16}, {opacity:1, y:0, duration:0.78, ease:"power3.out"}, 2.535);
   tl.set("#v08-kontakt", {opacity:1}, 2.47);
   tl.fromTo("#v08-b1", {opacity:0, y:20}, {opacity:1, y:0, duration:0.65, ease:"power3.out"}, 2.6);
   tl.fromTo("#v08-b2", {opacity:0, y:20}, {opacity:1, y:0, duration:0.65, ease:"power3.out"}, 2.86);

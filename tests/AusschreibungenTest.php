@@ -24,11 +24,51 @@ erwarteFehler(fn() => $au->speichern(null, ['titel' => 'X', 'frist' => '2026-02-
 $id = $au->speichern(null, ['titel' => 'Rahmenvertrag Edelstahlband', 'beschreibung' => '12 t je Quartal, Güte 1.4301', 'frist' => '2026-12-31']);
 $a = $au->nachId($id);
 pruefe($a['titel'] === 'Rahmenvertrag Edelstahlband' && Ausschreibungen::gewichte($a) === [50, 25, 15, 10] && $a['status'] === 'entwurf', 'Ausschreibung mit Standardgewichten angelegt');
-$raw = Db::verbinden(TEST_DB_NAME);
+$raw = Db::verbinden(KBS_TEST_DB);
 $raw->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]);
 pruefe(str_starts_with((string)$raw->query("SELECT titel FROM kbs_einkauf_ausschreibungen WHERE id = $id")->fetchColumn(), Tresor::PRAEFIX), 'Titel liegt verschlüsselt in der Datenbank');
 $au->speichern($id, ['titel' => 'Rahmenvertrag Edelstahlband 2027', 'beschreibung' => '12 t je Quartal', 'frist' => '2026-12-31', 'gew_preis' => '40', 'gew_qualitaet' => '30', 'gew_lieferung' => '20', 'gew_nachhaltigkeit' => '10']);
 pruefe(Ausschreibungen::gewichte($au->nachId($id)) === [40, 30, 20, 10], 'Entwurf lässt sich ändern (Gewichte 40/30/20/10)');
+
+// ---------- Dateien ----------
+$ordner = sys_get_temp_dir() . '/kbs-aus-' . bin2hex(random_bytes(4));
+AusschreibungDateien::setzeBasis($ordner);
+$ad = new AusschreibungDateien($pdo, $org);
+$tmp = tempnam(sys_get_temp_dir(), 'aus');
+file_put_contents($tmp, "%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF");
+$feld = ['name' => ['Zeichnung.pdf', ''], 'tmp_name' => [$tmp, ''], 'error' => [UPLOAD_ERR_OK, UPLOAD_ERR_NO_FILE]];
+$gelesen = AusschreibungDateien::uploadsLesen($feld, false);
+pruefe(count($gelesen) === 1 && $gelesen[0][1] === 'Zeichnung.pdf', 'Upload: leeres Feld wird übersprungen');
+erwarteFehler(fn() => $ad->speichern($id, $admin, '<?php echo 1;', 'boese.php'), 'Format', 'PHP-Datei wird abgelehnt');
+$did = $ad->speichern($id, $admin, $gelesen[0][0], 'Zeichnung.pdf');
+pruefe($ad->lesen($did)['inhalt'] === $gelesen[0][0] && $ad->liste($id)[0]['name'] === 'Zeichnung.pdf', 'Datei gespeichert und lesbar');
+pruefe(!str_contains((string)file_get_contents(glob("$ordner/$org/*.bin")[0]), '%PDF'), 'Datei liegt verschlüsselt auf der Platte');
+erwarteFehler(fn() => (new AusschreibungDateien($pdo, $fremd))->lesen($did), 'nicht', 'Fremde Organisation kann die Datei nicht lesen');
+$weg = $au->speichern(null, ['titel' => 'Wird gelöscht']);
+$ad->speichern($weg, $admin, $gelesen[0][0], 'a.pdf');
+$au->loeschen($weg);
+pruefe(count(glob("$ordner/$org/*.bin")) === 1, 'Löschen der Ausschreibung entfernt ihre Dateien');
+$ad->loeschen($id, $did);
+pruefe($ad->liste($id) === [] && glob("$ordner/$org/*.bin") === [], 'Datei im Entwurf entfernt');
+AusschreibungDateien::dateienDerOrganisationLoeschen($org);
+@rmdir($ordner);
+@unlink($tmp);
+AusschreibungDateien::setzeBasis(null);
+
+// ---------- Dateien einer Anfrage (gleicher Baustein) ----------
+$ordner = sys_get_temp_dir() . '/kbs-anf-' . bin2hex(random_bytes(4));
+AnfrageDateien::setzeBasis($ordner);
+$anf = new Anfragen($pdo, $org);
+$anfId = $anf->anlegen(['titel' => 'Bandstahl']);
+$af = new AnfrageDateien($pdo, $org);
+$did = $af->speichern($anfId, $admin, "%PDF-1.4\n%%EOF", 'lv.pdf');
+pruefe($af->liste($anfId)[0]['bezug_id'] === $anfId && $af->lesen($did)['name'] === 'lv.pdf' && count(glob("$ordner/$org/*.bin")) === 1, 'Anfrage: Datei gespeichert und lesbar');
+$anf->statusSetzen($anfId, 'abgebrochen');
+erwarteFehler(fn() => $af->loeschen($anfId, $did), 'abgeschlossenen', 'Abgeschlossene Anfrage: Dateien bleiben');
+AnfrageDateien::dateienDerOrganisationLoeschen($org);
+pruefe(glob("$ordner/$org/*.bin") === [], 'Anfrage-Dateien der Organisation gelöscht');
+@rmdir($ordner);
+AnfrageDateien::setzeBasis(null);
 
 // ---------- Unterlagen ----------
 $vorlage = Ausschreibungen::unterlagenVorlage($au->nachId($id));
@@ -138,7 +178,7 @@ $attrappe = new class ($antworten, $anfragenAnKi) implements KiModell {
     }
 };
 $ki = new EinkaufAgent($pdo, $org, $attrappe);
-Agent::schluesselSpeichern($pdo, $org, 'mistral', 'test-schluessel-123', 'mistral-large-latest');
+Agent::schluesselSpeichern($pdo, $org, 'bedrock', 'test-schluessel-123', 'openai.gpt-oss-20b', 'eu-central-1');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$org]);
 $antworten = [['content' => [['type' => 'tool_use', 'id' => 'u1', 'name' => 'unterlagen_speichern', 'input' => ['text' => "1. Gegenstand\nEdelstahlband\n\n3. Zuschlagskriterien\nPreis 40 %"]]], 'stop_reason' => 'tool_use']];
 $text = $ki->ausschreibungsunterlagen($au->nachId($id));

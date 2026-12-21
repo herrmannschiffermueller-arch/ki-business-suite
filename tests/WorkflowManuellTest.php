@@ -29,7 +29,7 @@ pruefe(WorkflowDefinitionen::ausloeserName($d) === 'Neue Eingangsrechnung liegt 
 $wd->speichern(null, ['name' => 'Zweiter', 'parameter' => ['name' => 'Monatsabschluss']] + $manuell, $admin);
 $wd->speichern(null, ['name' => 'Dritter'] + $manuell, $admin);
 pruefe($wd->eigeneAusloeser() === ['Monatsabschluss', 'Neue Eingangsrechnung liegt vor'], 'Eigene Auslöser einmal je Name, sortiert');
-$roh = Db::verbinden(TEST_DB_NAME);
+$roh = Db::verbinden(KBS_TEST_DB);
 $roh->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]);
 pruefe(!str_contains((string)$roh->query("SELECT `parameter` FROM kbs_workflow_definitionen WHERE id = $id")->fetchColumn(), 'Eingangsrechnung'), 'Name des Auslösers liegt verschlüsselt in der Datenbank');
 erwarteFehler(fn() => $wd->pruefen(['parameter' => ['name' => '  ']] + $manuell), 'Auslöser', 'Eigener Auslöser braucht einen Namen');

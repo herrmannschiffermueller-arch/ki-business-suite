@@ -1,6 +1,6 @@
 // Spracheingabe für Textfelder: Jedes Feld mit data-sprache (Text, E-Mail, Telefon, Textfläche) bekommt einen Mikrofon-Knopf.
 // Nur Spracherkennung auf dem Gerät (processLocally): Die Audiodaten verlassen den Rechner nicht. Browser, die das nicht
-// können, zeigen keinen Knopf. Die Nachbearbeitung (E-Mail, Telefon, Website) steht in Spracheingabe.aufbereiten().
+// können, zeigen keinen Knopf. Die Nachbearbeitung (E-Mail, Telefon, Website, IBAN, Benutzername …) steht in Spracheingabe.aufbereiten().
 (function () {
   const Erkennung = window.SpeechRecognition || window.webkitSpeechRecognition || null;
   const SPRACHE = { langs: ['de-DE'], processLocally: true };
@@ -22,12 +22,42 @@
       if (art === 'telefon') t = t.replace(/^(\+?\d{2,4})(\d)/, '$1 $2').trim();
     } else if (art === 'ust') {
       t = t.toUpperCase().replace(/\s+/g, '');
+    } else if (art === 'kennung') { // IBAN, BIC, USt-IdNr.: nur Großbuchstaben und Ziffern
+      t = t.toLowerCase().split(/[\s,.\-]+/).map((w) => ZIFFERN[w] ?? w).join('').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    } else if (art === 'steuernummer') {
+      t = t.toLowerCase().replace(/schrägstrich|slash/g, ' / ').split(/[\s,.]+/).map((w) => ZIFFERN[w] ?? w).join('').replace(/[^0-9/]/g, '');
+    } else if (art === 'benutzer') {
+      t = t.toLowerCase().replace(/\s*\bpunkt\b\s*/g, '.').replace(/\s*\b(bindestrich|minus)\b\s*/g, '-').replace(/\s*\bunterstrich\b\s*/g, '_')
+        .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9._-]/g, '').replace(/\.+$/, '');
+    } else if (art === 'anschrift' || art === 'brieftext') {
+      const anschrift = art === 'anschrift';
+      t = t.replace(/\s+([,.;:!?])/g, '$1');
+      // Gesprochene Befehle „neuer Absatz“ und „neue Zeile“ (samt Kommas darum) werden zu Umbrüchen; in der Anschrift fällt auch ein Punkt davor weg
+      const rand = anschrift ? '[\\s,.]*' : '[ \\t,]*';
+      t = t.replace(new RegExp(rand + '\\b(neuer absatz|neue zeile)\\b[\\s,.]*', 'gi'), (_, befehl) => (!anschrift && /absatz/i.test(befehl) ? '\n\n' : '\n'));
+      t = t.replace(anschrift ? /(^|\n)(\p{Ll})/gu : /(\n)(\p{Ll})/gu, (_, vor, zeichen) => vor + zeichen.toUpperCase());
     } else {
       t = t.replace(/\s+([,.;:!?])/g, '$1');
     }
     return t;
   }
-  window.Spracheingabe = { aufbereiten };
+
+  /** Gesprochenes an den Feldinhalt anhängen: Anschrift als neue Zeile, Brieftext nach einem Umbruch ohne Leerzeichen. */
+  function zusammen(art, vorher, neu) {
+    const alt = art === 'brieftext' ? vorher.replace(/[ \t]+$/, '') : vorher.trim();
+    if (!alt) return neu;
+    if (art === 'anschrift') { // jedes Diktat ist eine eigene Zeile, Leerzeilen gibt es im Fenster nicht
+      const zeile = neu.replace(/^\n+|\n+$/g, '');
+      return zeile ? alt + '\n' + zeile : alt;
+    }
+    if (art === 'brieftext') { // an der Nahtstelle zählt der größere Umbruch, beide addieren sich nicht
+      const [davor, danach, rest] = [alt.match(/\n*$/)[0], neu.match(/^\n*/)[0], neu.replace(/^\n+/, '')];
+      const umbruch = davor.length > danach.length ? davor : danach;
+      if (umbruch) return alt.slice(0, alt.length - davor.length) + umbruch + rest.replace(/^\p{Ll}/u, (z) => z.toUpperCase());
+    }
+    return alt + ' ' + neu;
+  }
+  window.Spracheingabe = { aufbereiten, zusammen };
 
   if (!felder.length || !Erkennung || !('processLocally' in Erkennung.prototype) || typeof Erkennung.available !== 'function') return;
 
@@ -36,6 +66,7 @@
   meldung.setAttribute('role', 'status');
   meldung.hidden = true;
   const formular = felder[0].closest('form');
+  if (formular.classList.contains('mx-auto')) meldung.classList.add('mx-auto', 'mt-6'); // zentrierte Formulare (Registrierung)
   formular.parentNode.insertBefore(meldung, formular);
 
   let aktiv = null; // { erkennung, knopf }
@@ -64,7 +95,7 @@
 
     const art = feld.dataset.sprache;
     const anhaengen = feld.tagName === 'TEXTAREA';
-    const vorher = anhaengen ? feld.value.trim() : '';
+    const vorher = anhaengen ? feld.value : '';
     const erkennung = new Erkennung();
     erkennung.lang = 'de-DE';
     erkennung.processLocally = true;
@@ -76,7 +107,8 @@
     erkennung.onresult = (e) => {
       gehoert = Array.from(e.results).map((r) => r[0].transcript).join(' ');
       const text = aufbereiten(art, gehoert);
-      feld.value = anhaengen && vorher ? vorher + ' ' + text : text;
+      const wert = anhaengen ? zusammen(art, vorher, text) : text;
+      feld.value = feld.maxLength > 0 ? wert.slice(0, feld.maxLength) : wert; // maxlength gilt nicht für gesetzte Werte
       feld.dispatchEvent(new Event('input', { bubbles: true }));
     };
     erkennung.onerror = (e) => {
@@ -92,6 +124,9 @@
     };
     try { erkennung.start(); } catch (fehler) { sagen('Spracheingabe konnte nicht starten (' + fehler.message + ').'); }
   }
+
+  // Diktier-Hinweise nur dort zeigen, wo es auch die Mikrofon-Knöpfe gibt
+  document.querySelectorAll('[data-sprache-hinweis]').forEach((hinweis) => { hinweis.hidden = false; });
 
   felder.forEach((feld) => {
     const huelle = document.createElement('div');

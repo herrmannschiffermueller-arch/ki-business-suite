@@ -10,8 +10,10 @@ if ($id > 0 && $alt === null) {
     http_response_code(404);
     exit('Workflow nicht gefunden.');
 }
-$ausloeserNamen = array_map(fn($a) => $a['name'], WorkflowKatalog::AUSLOESER);
-$erstesAusloeser = (string)array_key_first(WorkflowKatalog::AUSLOESER);
+// Nur Auslöser anbieten, die im Paket der Organisation eintreten können
+$imPaket = WorkflowKatalog::imPaket($ich['org']);
+$ausloeserNamen = array_map(fn($a) => $a['name'], $imPaket);
+$erstesAusloeser = (string)array_key_first($imPaket);
 
 // Arbeitsstand: gespeicherte Definition, bzw. beim Absenden das Formular
 $w = $alt !== null
@@ -95,8 +97,14 @@ if ($eigenerName !== '' && !in_array($eigenerName, $eigene, true)) {
 }
 $gewaehlt = $w['ausloeser'] === 'manuell' ? 'manuell:' . $eigenerName : $w['ausloeser'];
 $bereiche = WorkflowDefinitionen::bereichGruppen($ich['org']);
-if ($w['bereich'] === '') {
-    $w['bereich'] = $a['bereiche'][0];
+// Vorauswahl ohne passende App im Paket (eigener Auslöser im Verein: „CRM“): erster wählbarer Bereich
+if ($w['bereich'] === '' || in_array($w['bereich'], Apps::paketOhne($ich['org']['paket'] ?? null), true)) {
+    $w['bereich'] = in_array($a['bereiche'][0], Apps::paketOhne($ich['org']['paket'] ?? null), true)
+        ? (string)array_key_first(array_merge([], ...array_values($bereiche))) : $a['bereiche'][0];
+}
+// Ein gespeicherter Auslöser außerhalb des Pakets (ältere Vorlage) bleibt sichtbar
+if ($w['ausloeser'] !== 'manuell') {
+    $ausloeserNamen[$w['ausloeser']] ??= $a['name'];
 }
 // Ein gespeicherter, nicht mehr freigeschalteter Bereich bleibt sichtbar, statt still durch einen anderen ersetzt zu werden
 if (!in_array($w['bereich'], array_merge([], ...array_values(array_map('array_keys', $bereiche))), true)) {

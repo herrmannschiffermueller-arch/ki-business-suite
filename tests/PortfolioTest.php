@@ -5,7 +5,7 @@ $pdo = Db::get();
 [$o, $u] = testOrg($pdo, 'ppm-a', 'euer');
 [$o2, $u2] = testOrg($pdo, 'ppm-b', 'euer');
 $proj = new Projekte($pdo, $o);
-$rohDb = Db::verbinden(TEST_DB_NAME);
+$rohDb = Db::verbinden(KBS_TEST_DB);
 $rohDb->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]); // liest ohne Entschlüsseln
 $roh = fn(string $sql) => $rohDb->query($sql)->fetch(PDO::FETCH_NUM);
 $plan = new ProjektPlanung($pdo, $o);

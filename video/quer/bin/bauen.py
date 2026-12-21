@@ -24,10 +24,11 @@ SEITE = {'x': -520, 'scale': 0.62}   # Szenen 03–06: Mitte (440, 540)
 GROSS = {'x': -520, 'scale': 0.8}    # Szene 07: Mitte (440, 540)
 ZEICHEN_X = 440                      # Mitte des Sechsecks auf der Endkarte (wie die Wabe links)
 TEMPO = 1.3
-SZENEN = [('q2-01-alte-endkarte', '01-alte-endkarte', 8.5), ('q2-02-wabe', '02-wabe', 9.5),
-          ('q2-03-fibu', '03-fibu', 10), ('q2-04-vertrieb', '04-vertrieb', 10),
-          ('q2-05-projekte-marketing', '05-projekte-marketing', 10), ('q2-06-ki-agent', '06-ki-agent', 11),
-          ('q2-07-saas', '07-saas', 10), ('q2-08-endkarte', '08-endkarte', 11)]
+# Gesamtlänge 80 s (Musik ist 80 s lang); die Wabe-Szene entfällt, die Übersicht (01b: Startseite, Dashboard, KI-Agent) bekommt ihre Zeit
+SZENEN = [('q2-01-alte-endkarte', '01-alte-endkarte', 9.5), ('q2-01b-uebersicht', '01b-uebersicht', 11.5),
+          ('q2-03-fibu', '03-fibu', 9.25), ('q2-04-vertrieb', '04-vertrieb', 9.25),
+          ('q2-05-projekte-marketing', '05-projekte-marketing', 9.25), ('q2-06-ki-agent', '06-ki-agent', 11),
+          ('q2-07-saas', '07-saas', 9.25), ('q2-08-endkarte', '08-endkarte', 11)]
 BLENDE = 0.6
 LAENGE = {fid: v for fid, _d, v in SZENEN}
 
@@ -166,6 +167,8 @@ END_CSS = lambda p: f'''
 .{p}-kontaktzeile{{display:flex;align-items:baseline;gap:34px;margin-top:10px;}}
 .{p}-mail{{font-size:52px;font-weight:700;color:#19c6e8;}}
 .{p}-web{{font-size:34px;color:#8a97b8;}}
+.{p}-dsgvo{{align-self:flex-start;display:inline-flex;align-items:center;gap:12px;margin-top:22px;padding:8px 26px;border-radius:100px;font-size:27px;font-weight:700;color:#8fd8f5;background:rgba(37,99,235,.28);border:1.5px solid rgba(143,200,238,.35);}}
+.{p}-dsgvo svg{{width:32px;height:32px;flex:none;}}
 .{p}-test{{align-self:flex-start;margin-top:30px;padding:12px 34px;border-radius:100px;font-size:34px;font-weight:800;color:#6ee7b7;background:rgba(52,211,153,.16);border:2px solid rgba(110,231,183,.55);}}
 '''
 
@@ -176,6 +179,7 @@ def endkarte(p, b1, b2, zusatz=''):
     <div class="{p}-endtext" id="{p}-endtext">
       <p class="{p}-wortmarke" id="{p}-wortmarke"><span class="{p}-ki">KI</span> Business Suite</p>
       <p class="{p}-kicker {p}-claim" id="{p}-claim">Intelligente Lösungen für Unternehmen</p>
+      <p class="{p}-dsgvo" id="{p}-dsgvo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.8 12.2 2.2 2.2 4.3-4.4"/></svg>EU-DSGVO konform</p>
       <div id="{p}-kontakt">
         <p class="{p}-bereiche"><span id="{p}-b1">{b1}</span><span id="{p}-b2">{b2}</span></p>
         <div class="{p}-linie" id="{p}-linie"></div>
@@ -188,15 +192,64 @@ def endkarte(p, b1, b2, zusatz=''):
 
 
 # ── 01 Alte Endkarte: steht da, Kontakt und Bereiche treten ab, Sechseck und Wortmarke bleiben ───────────────────────
+OS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 5l-4 14"/></svg>'
+
+
 def szene01():
     p, fid = 'q01', 'q2-01-alte-endkarte'
     skript = f'tl.fromTo("#{p}-zeichen", {{filter:"brightness(1.18)"}}, {{filter:"brightness(1)", duration:1.2, ease:"sine.inOut"}}, 0);'
+    extra = END_CSS(p) + f'''
+.{p}-os{{left:820px;top:880px;display:flex;align-items:center;gap:30px;white-space:nowrap;}}
+.{p}-os-pille{{display:inline-flex;align-items:center;gap:16px;padding:14px 36px;border-radius:100px;font-size:36px;font-weight:800;color:#6ee7b7;background:rgba(52,211,153,.16);border:2px solid rgba(110,231,183,.55);}}
+.{p}-os-pille svg{{width:42px;height:42px;flex:none;}}
+.{p}-os-zeile{{font-size:34px;font-weight:700;color:#e2e8f8;}}
+'''
+    badge = (f'<div class="{p}-os" id="{p}-os"><span class="{p}-os-pille">{OS_ICON}Jetzt Open Source</span>'
+             f'<p class="{p}-os-zeile">auf GitHub verfügbar</p></div>')
     v = LAENGE[fid]
     spaet = '\n  '.join([
+        f'tl.fromTo("#{p}-os", {{opacity:0, y:30}}, {{opacity:1, y:0, duration:0.7, ease:"power3.out"}}, 1.2);',
+        f'tl.to("#{p}-dsgvo", {{opacity:0, y:-20, duration:0.7, ease:"power2.in"}}, {v - 3.2});',
         f'tl.to("#{p}-kontakt > *", {{opacity:0, y:60, filter:"blur(8px)", duration:0.9, stagger:0.1, ease:"power2.in"}}, {v - 3.2});',
         f'tl.to("#{p}-schein", {{opacity:0.55, duration:1.6, ease:"sine.inOut"}}, {v - 2.6});',
-        f'tl.fromTo("#{p}-zeichen", {{scale:1}}, {{scale:1.04, duration:1.1, yoyo:true, repeat:1, ease:"sine.inOut", transformOrigin:"50% 50%", immediateRender:false}}, {v - 2.4});'])
-    return frame(fid, p, endkarte(p, 'Buchhaltung · Kunden · Rechnungen', 'Projekte · Marketing'), skript, END_CSS(p), spaet)
+        f'tl.fromTo("#{p}-zeichen", {{scale:1}}, {{scale:1.04, duration:1.1, yoyo:true, repeat:1, ease:"sine.inOut", transformOrigin:"50% 50%", immediateRender:false}}, {v - 2.4});',
+        f'tl.to("#{p}-os", {{y:-400, duration:1.0, ease:"power3.inOut"}}, {v - 2.2});'])
+    return frame(fid, p, endkarte(p, 'Buchhaltung · Kunden · Rechnungen', 'Projekte · Marketing') + badge, skript, extra, spaet)
+
+
+# ── 01b Übersicht: Screenshot der Suite im Browser-Fenster rechts; Sechseck und Wortmarke bleiben wie am Ende von Szene 01 ──
+def szene01b():
+    p, fid = 'q01b', 'q2-01b-uebersicht'
+    extra = END_CSS(p) + f'''
+.{p}-fenster{{left:820px;width:900px;top:500px;border-radius:28px;overflow:hidden;background:#fff;border:1.5px solid rgba(143,200,238,.35);box-shadow:0 36px 80px rgba(3,8,30,.55);}}
+.{p}-leiste{{height:52px;display:flex;align-items:center;gap:11px;padding:0 22px;background:#0e1a45;font-size:23px;font-weight:600;color:#b9c4e0;}}
+.{p}-leiste i{{width:15px;height:15px;border-radius:50%;background:#3b4a7d;display:block;}}
+.{p}-bild{{position:relative;height:426px;overflow:hidden;}}
+.{p}-bild img{{position:absolute;left:0;top:0;display:block;width:900px;height:426px;object-fit:cover;}}
+.{p}-leiste span{{position:relative;}}
+.{p}-leiste b{{position:absolute;left:104px;top:0;line-height:52px;font-weight:600;white-space:nowrap;}}
+'''
+    inhalt = f'''{endkarte(p, '', '')}
+    <div class="{p}-fenster" id="{p}-fenster"><div class="{p}-leiste"><i></i><i></i><i></i><b id="{p}-lt1">KI Business Suite · Anmeldung</b><b id="{p}-lt2">KI Business Suite · Übersicht</b><b id="{p}-lt3">KI Business Suite · KI-Agent</b></div>
+      <div class="{p}-bild"><img id="{p}-bild1" src="assets/kbs-startseite.png" alt="Startseite der KI Business Suite"><img id="{p}-bild2" src="assets/kbs-dashboard.png" alt="Dashboard der KI Business Suite"><img id="{p}-bild3" src="assets/kbs-ki-agent.png" alt="KI-Agent der KI Business Suite"></div></div>'''
+    skript = '\n  '.join([f'tl.set("#{p}-dsgvo", {{opacity:0}}, 0);', f'tl.set("#{p}-kontakt", {{opacity:0}}, 0);', f'tl.set("#{p}-schein", {{opacity:0.55}}, 0);',
+                        f'tl.set("#{p}-bild2", {{opacity:0}}, 0);', f'tl.set("#{p}-lt2", {{opacity:0}}, 0);',
+                        f'tl.set("#{p}-bild3", {{opacity:0}}, 0);', f'tl.set("#{p}-lt3", {{opacity:0}}, 0);'])
+    v = LAENGE[fid]
+    spaet = '\n  '.join([ein(p, 'fenster', 0.25),
+                         f'tl.fromTo("#{p}-bild1", {{scale:1, transformOrigin:"1% 28%"}}, {{scale:1.25, duration:3.4, ease:"sine.inOut"}}, 0.9);',
+                         f'tl.to("#{p}-bild2", {{opacity:1, duration:0.6, ease:"power2.inOut"}}, 4.2);',
+                         f'tl.to("#{p}-lt1", {{opacity:0, duration:0.4}}, 4.2);',
+                         f'tl.to("#{p}-lt2", {{opacity:1, duration:0.4}}, 4.4);',
+                         f'tl.fromTo("#{p}-bild2", {{scale:1, transformOrigin:"27% 30%"}}, {{scale:1.35, duration:1.6, ease:"sine.inOut", immediateRender:false}}, 4.4);',
+                         f'tl.to("#{p}-bild2", {{transformOrigin:"60% 85%", duration:1.0, ease:"sine.inOut"}}, 6.0);',
+                         f'tl.to("#{p}-bild3", {{opacity:1, duration:0.6, ease:"power2.inOut"}}, 7.2);',
+                         f'tl.to("#{p}-lt2", {{opacity:0, duration:0.4}}, 7.2);',
+                         f'tl.to("#{p}-lt3", {{opacity:1, duration:0.4}}, 7.4);',
+                         f'tl.fromTo("#{p}-bild3", {{scale:1, transformOrigin:"50% 30%"}}, {{scale:1.3, duration:2.2, ease:"sine.inOut", immediateRender:false}}, 7.4);',
+                         f'tl.to("#{p}-bild3", {{transformOrigin:"55% 82%", duration:1.0, ease:"sine.inOut"}}, 9.5);',
+                         ausgang(p, ['fenster'], v - 1.1)])
+    return frame(fid, p, inhalt, skript, extra, spaet)
 
 
 # ── 02 Die Wabe: Sechseck wandert in die Mitte der Wabe (rechts), sechs Apps legen sich herum, Titel links ─────────
@@ -246,10 +299,16 @@ def funktionsszene(fid, p, kicker, titel, karten, vorher, jetzt, extra_css, skri
       <p class="{p}-titel" id="{p}-titel">{titel}</p>
       {karten}
     </div>'''
-    zeilen = [wabe_start(p, SEITE, an=vorher), an_aus(p, aus=vorher, an=jetzt),
+    erste = not vorher  # Szene 03: Die Wabe entsteht hier selbst (keine Wabe-Szene davor)
+    zeilen = [wabe_start(p, SEITE, an=vorher, ohne=erste), an_aus(p, aus=vorher, an=jetzt),
               ein(p, 'kick', 0.25, 0.7), ein(p, 'titel', 0.4),
               f'tl.to("#{p}-wabe", {{scale:{SEITE["scale"] * 1.08:.3f}, duration:0.45, yoyo:true, repeat:1, ease:"sine.inOut"}}, 0.05);',
               skript]
+    if erste:
+        zeilen.append(f'tl.fromTo("#{p}-z-agent", {{opacity:0, scale:0.85}}, {{opacity:1, scale:1, duration:0.45, ease:"power2.out"}}, 0.1);')
+        for i, (s_, _t, dx, dy) in enumerate(ZELLEN):
+            zeilen.append(f'tl.fromTo("#{p}-z-{s_}", {{opacity:0, x:{-dx * 0.7:.0f}, y:{-dy * 0.7:.0f}, scale:0.4}}, '
+                          f'{{opacity:1, x:0, y:0, scale:1, duration:0.6, ease:"back.out(1.5)"}}, {0.3 + i * 0.14:.2f});')
     v = LAENGE[fid]
     spaet = [f'tl.to("#{p}-an-{s}", {{opacity:0.6, duration:0.9, yoyo:true, repeat:3, ease:"sine.inOut"}}, {v - 5.2:.2f});' for s in jetzt]
     spaet.append(ausgang(p, ['kick', 'titel'] + karten_ids, v - 1.1))
@@ -481,7 +540,7 @@ def szene08():
                f'tl.fromTo("#{p}-zeichen", {{y:-20, scale:0.244, transformOrigin:"50% 50%"}}, {{y:0, scale:1, duration:1.0, ease:"expo.out"}}, 0.85);',
                f'tl.fromTo("#{p}-schein", {{opacity:0, scale:0.7}}, {{opacity:1, scale:1, duration:1.2, ease:"power2.out"}}, 1.0);',
                f'tl.set("#{p}-endtext", {{opacity:1}}, 1.4);']
-    for i, (el, t) in enumerate([('wortmarke', 1.5), ('claim', 1.75), ('b1', 2.0), ('b2', 2.2), ('jetzt', 2.9),
+    for i, (el, t) in enumerate([('wortmarke', 1.5), ('claim', 1.75), ('dsgvo', 1.95), ('b1', 2.0), ('b2', 2.2), ('jetzt', 2.9),
                                  ('name', 3.2), ('mail', 3.6), ('web', 3.9)]):
         zeilen.append(ein(p, el, t, 0.7))
     zeilen += [f'tl.fromTo("#{p}-linie", {{scaleX:0}}, {{scaleX:1, duration:0.6, ease:"power3.inOut", transformOrigin:"0% 50%"}}, 2.45);',
@@ -539,7 +598,7 @@ def wurzel():
 
 if __name__ == '__main__':
     os.makedirs(ZIEL, exist_ok=True)
-    for name, f in [('01-alte-endkarte.html', szene01), ('02-wabe.html', szene02), ('03-fibu.html', szene03),
+    for name, f in [('01-alte-endkarte.html', szene01), ('01b-uebersicht.html', szene01b), ('03-fibu.html', szene03),
                     ('04-vertrieb.html', szene04), ('05-projekte-marketing.html', szene05),
                     ('06-ki-agent.html', szene06), ('07-saas.html', szene07), ('08-endkarte.html', szene08)]:
         schreiben(name, f())

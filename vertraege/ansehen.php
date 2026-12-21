@@ -28,9 +28,21 @@ $pruefung = Vertraege::pruefen((string)$v['text']);
 $titel = (string)$v['titel'];
 $app = 'vertraege';
 $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('vertraege/index.php')) . '">Zur Liste</a><a class="btn btn-primaer" href="' . e(url('vertraege/bearbeiten.php', ['id' => $id])) . '">Bearbeiten</a>';
+$anhaenge = (new VertragDateien(db(), $orgId))->liste($id);
 require __DIR__ . '/../includes/kopf.php';
 $zeile = fn(string $label, string $wert) => '<div class="grid grid-cols-[9rem_1fr] gap-3 py-2"><dt class="text-leise">' . e($label) . '</dt><dd class="min-w-0 text-tinte">' . $wert . '</dd></div>';
 ?>
+<?php if ($anhaenge !== []): ?>
+<section class="karte mb-5">
+  <div class="karte-inhalt">
+    <h2 class="mb-2 text-base font-semibold text-tinte">Dateien zum Vertrag</h2>
+    <ul class="divide-y divide-linie text-sm">
+      <?php foreach ($anhaenge as $d): ?><li class="py-2"><a class="break-all font-medium underline" href="<?= e(url('vertraege/datei.php', ['id' => $d['id']])) ?>"><?= e($d['name']) ?></a> <span class="text-leise">(<?= e(Archiv::groesseText($d['groesse'])) ?>)</span></li><?php endforeach; ?>
+    </ul>
+  </div>
+</section>
+<?php endif; ?>
+
 <div class="grid gap-5 lg:grid-cols-3">
   <section class="karte">
     <div class="karte-inhalt">

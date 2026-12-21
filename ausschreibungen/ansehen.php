@@ -85,6 +85,7 @@ if (istPost()) {
 }
 
 $bieter = $aus->bieter($id);
+$anhaenge = (new AusschreibungDateien(db(), $orgId))->liste($id);
 $ausw = $aus->auswertung($id);
 $dabei = array_map('intval', array_column($bieter, 'kontakt_id'));
 $auswahl = [];
@@ -111,6 +112,17 @@ $knopf = fn(string $aktion, string $text, string $klasse = 'btn-rand', string $e
     <?php if (trim((string)$a['beschreibung']) !== ''): ?><p class="mt-3 whitespace-pre-line text-sm text-tinte"><?= e((string)$a['beschreibung']) ?></p><?php endif; ?>
   </div>
 </section>
+
+<?php if ($anhaenge !== []): ?>
+<section class="karte mb-5 max-w-3xl">
+  <div class="karte-inhalt">
+    <h2 class="mb-2 text-base font-semibold text-tinte">Dateien zum Bedarf</h2>
+    <ul class="divide-y divide-linie text-sm">
+      <?php foreach ($anhaenge as $d): ?><li class="py-2"><a class="break-all font-medium underline" href="<?= e(url('ausschreibungen/datei.php', ['id' => $d['id']])) ?>"><?= e($d['name']) ?></a> <span class="text-leise">(<?= e(Archiv::groesseText($d['groesse'])) ?>)</span></li><?php endforeach; ?>
+    </ul>
+  </div>
+</section>
+<?php endif; ?>
 
 <?php if ($status === 'abgebrochen'): ?><p class="hinweis hinweis-fehler mb-5" role="note">Abgebrochen. <?= e((string)$a['begruendung']) ?></p><?php endif; ?>
 

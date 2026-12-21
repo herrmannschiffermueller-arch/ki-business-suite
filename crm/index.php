@@ -6,16 +6,23 @@ $crm = new Crm(db(), $ich['org_id']);
 
 $ansicht = ($_GET['ansicht'] ?? 'board') === 'liste' ? 'liste' : 'board';
 $suche = trim((string)($_GET['suche'] ?? ''));
-$alle = $crm->liste($suche);
-$pipeline = $crm->pipeline();
+$jahr = Crm::jahrWert($_GET['jahr'] ?? '');
+$jahre = $crm->jahre();
+if ($jahr !== '' && $jahr !== 'ohne' && !in_array($jahr, $jahre, true)) {
+    $jahre[] = $jahr; // die Auswahl bleibt sichtbar, auch wenn es in dem Jahr keine Chance mehr gibt
+    rsort($jahre);
+}
+$alle = $crm->liste($suche, '', null, $jahr);
+$pipeline = $crm->pipeline($jahr);
 $offenSumme = array_sum(array_map(fn($k) => $pipeline[$k]['summe'], Crm::OFFEN));
 $gewichtet = array_sum(array_map(fn($k) => $pipeline[$k]['gewichtet'], Crm::OFFEN));
 
 $titel = 'CRM';
 $app = 'crm';
-$unterNav = [['Pipeline', 'crm/index.php', 'board'], ['Liste', 'crm/index.php?ansicht=liste', 'liste']];
+$mitJahr = $jahr === '' ? [] : ['jahr' => $jahr]; // die Auswahl bleibt beim Wechsel der Ansicht erhalten
+$unterNav = [['Pipeline', 'crm/index.php' . ($jahr === '' ? '' : '?jahr=' . $jahr), 'board'], ['Liste', 'crm/index.php?ansicht=liste' . ($jahr === '' ? '' : '&jahr=' . $jahr), 'liste']];
 $unter = $ansicht;
-$kopfAktionen = ($ansicht === 'liste' ? '<a class="btn btn-rand" href="' . e(url('crm/export.php', ['suche' => $suche])) . '">CSV-Export</a><a class="btn btn-rand" href="' . e(url('crm/export.php', ['format' => 'pdf', 'suche' => $suche])) . '">PDF-Export</a>' : '')
+$kopfAktionen = ($ansicht === 'liste' ? '<a class="btn btn-rand" href="' . e(url('crm/export.php', ['suche' => $suche] + $mitJahr)) . '">CSV-Export</a><a class="btn btn-rand" href="' . e(url('crm/export.php', ['format' => 'pdf', 'suche' => $suche] + $mitJahr)) . '">PDF-Export</a>' : '')
     . '<a class="btn btn-primaer" href="' . e(url('crm/bearbeiten.php')) . '">Neue Verkaufschance</a>';
 $zusatzSkripte = ['js/board.js'];
 require __DIR__ . '/../includes/kopf.php';
@@ -26,7 +33,9 @@ require __DIR__ . '/../includes/kopf.php';
   <div class="karte p-5"><p class="text-sm text-leise">Gewonnen</p><p class="mt-1 font-kopf text-2xl font-semibold text-plus"><?= geld($pipeline['gewonnen']['summe']) ?></p><p class="mt-1 text-xs text-leise"><?= $pipeline['gewonnen']['anzahl'] ?> gewonnen, <?= $pipeline['verloren']['anzahl'] ?> verloren</p></div>
 </div>
 
-<form method="get" class="mb-4 flex gap-2"><input type="hidden" name="ansicht" value="<?= e($ansicht) ?>"><input class="input max-w-sm" name="suche" value="<?= e($suche) ?>" placeholder="Titel oder Kontakt suchen"><button class="btn btn-rand">Suchen</button></form>
+<form method="get" class="mb-4 flex flex-wrap gap-2"><input type="hidden" name="ansicht" value="<?= e($ansicht) ?>"><input class="input max-w-sm" name="suche" value="<?= e($suche) ?>" placeholder="Titel oder Kontakt suchen">
+  <select class="select w-auto" name="jahr" aria-label="Jahr (Start des Projekts)"><?= optionen(['' => 'Alle Jahre'] + array_combine($jahre, $jahre) + ['ohne' => 'Ohne Startdatum'], $jahr) ?></select>
+  <button class="btn btn-rand">Anzeigen</button></form>
 
 <?php if ($ansicht === 'board'): ?>
   <p class="mb-3 text-xs text-leise">Karten zwischen den Spalten ziehen, um die Phase zu ändern.</p>
@@ -58,7 +67,7 @@ require __DIR__ . '/../includes/kopf.php';
   </div>
 <?php else: ?>
   <section class="karte">
-    <?php if ($alle === []): ?><div class="p-5"><div class="leer">Keine Verkaufschancen.</div></div><?php else: ?>
+    <?php if ($alle === []): ?><div class="p-5"><div class="leer">Keine Verkaufschancen<?= $jahr === '' ? '' : ($jahr === 'ohne' ? ' ohne Startdatum' : ' mit Start ' . e($jahr)) ?>.</div></div><?php else: ?>
     <div class="overflow-x-auto"><table class="tabelle">
       <thead><tr><th>Titel</th><th>Kontakt</th><th>Phase</th><th class="zahl">Wert</th><th>Start</th><th>Ende</th><th>Nächster Schritt</th><th>Verantwortlich</th></tr></thead>
       <tbody>

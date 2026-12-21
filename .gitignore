@@ -13,7 +13,15 @@ daten/kontaktfotos/
 assets/stimme/*
 !assets/stimme/LIZENZEN.txt
 daten/personal/
+daten/briefpapier/
 daten/agent-uploads/
 daten/agent-medien/
 daten/kuendigungen/
 daten/notiz-anhaenge/
+daten/archiv/
+fehler.log
+db-sql-exports/*
+!db-sql-exports/.htaccess
+daten/briefe/
+daten/brief-papier/
+daten/unterschriften/

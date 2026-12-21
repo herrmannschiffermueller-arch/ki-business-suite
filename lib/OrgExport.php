@@ -13,6 +13,10 @@ declare(strict_types=1);
  *   rechnungen-pdf/<nummer>.pdf     alle gestellten (offenen, bezahlten) Rechnungen, keine Entwürfe;
  *                                   stornierte als <nummer>_storniert.pdf
  *   dateien/logo.<png|jpg|webp>     Logo im hochgeladenen Format
+ *   dateien/briefpapier/<id>.jpg    Briefpapier der Rechnungsvorlage
+ *   dateien/brief-papier/<id>.jpg   Briefpapier der Geschäftsbriefe
+ *   dateien/briefe/<versand-id>.pdf Versendete Geschäftsbriefe (entschlüsselt)
+ *   dateien/unterschriften/<benutzername>-<id>.<png|jpg>  Unterschriftbilder (entschlüsselt)
  *   dateien/profilbilder/<benutzername>.<png|jpg|webp>  Profilbilder (entschlüsselt)
  *   dateien/personal/<id>_<titel>.<pdf|png|jpg|webp>   Personaldokumente der App „Personal“ (entschlüsselt)
  *   dateien/archiv/<archivnummer>_<dateiname>          Dateien des Archivs (entschlüsselt, ohne vernichtete)
@@ -52,12 +56,12 @@ final class OrgExport
         'kbs_kalender' => ['adresse' => '', 'zwischenspeicher' => null], // geheime Kalender-Adresse und Termine
         'kbs_agent_uploads' => ['name' => '', 'datei' => ''], // nur kurz vorgemerkte Anhänge
 
-        'kbs_agent_medien' => ['daten' => '', 'datei' => null], // Bilder und Videos bleiben höchstens einen Tag
+        'kbs_agent_medien' => ['daten' => '', 'datei' => null], // Bilder bleiben höchstens einen Tag
     ];
 
     /** Reihenfolge für den Import (Eltern vor Kindern); übrige Tabellen folgen alphabetisch. */
     private const REIHENFOLGE = ['kbs_organisationen', 'kbs_benutzer', 'kbs_mail_zugaenge', 'kbs_zaehler', 'kbs_kontakte', 'kbs_crm_chancen', 'kbs_crm_aktivitaeten', 'kbs_crm_historie', 'kbs_crm_phasen',
-        'kbs_ppm_bereiche', 'kbs_projekte', 'kbs_aufgaben', 'kbs_zeiten', 'kbs_ppm_meilensteine', 'kbs_ppm_risiken', 'kbs_ppm_ressourcen', 'kbs_agil_projekte', 'kbs_rechnungen', 'kbs_rechnung_positionen', 'kbs_rechnung_anhaenge', 'kbs_euer_konten', 'kbs_euer_kategorien',
+        'kbs_ppm_bereiche', 'kbs_projekte', 'kbs_aufgaben', 'kbs_zeiten', 'kbs_ppm_meilensteine', 'kbs_ppm_risiken', 'kbs_ppm_ressourcen', 'kbs_agil_projekte', 'kbs_rechnungen', 'kbs_rechnung_positionen', 'kbs_rechnung_anhaenge', 'kbs_rechnung_briefpapier', 'kbs_rechnung_vorlagen', 'kbs_briefe', 'kbs_brief_versand', 'kbs_brief_vorlagen', 'kbs_brief_papier', 'kbs_euer_konten', 'kbs_euer_kategorien',
         'kbs_euer_buchungen', 'kbs_dp_konten', 'kbs_dp_jahre', 'kbs_dp_buchungen', 'kbs_dp_zeilen', 'kbs_dp_anlagen', 'kbs_dp_anlagen_buchungen', 'kbs_dauerbuchungen', 'kbs_dauerbuchungen_laeufe', 'kbs_agent_nachrichten', 'kbs_agent_freigaben',
         'kbs_mkt_kampagnen', 'kbs_mkt_empfaenger', 'kbs_mkt_sperrliste', 'kbs_mitglieder', 'kbs_mitglieder_beitraege',
         'kbs_fahrt_einstellungen', 'kbs_fahrzeuge', 'kbs_fahrer', 'kbs_fahrten',
@@ -317,6 +321,26 @@ final class OrgExport
                 $fehlend[] = 'Logo der Organisation';
             }
         }
+        $papiere = $this->pdo->prepare('SELECT id FROM kbs_rechnung_briefpapier WHERE org_id = ? ORDER BY id');
+        $papiere->execute([$this->orgId]);
+        $briefpapier = new RechnungBriefpapier($this->pdo, $this->orgId);
+        foreach ($papiere->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            if (($pfad = $briefpapier->pfad((int)$id)) !== null) {
+                yield 'dateien/briefpapier/' . (int)$id . '.jpg' => (string)file_get_contents($pfad);
+            } else {
+                $fehlend[] = 'Briefpapier ' . (int)$id;
+            }
+        }
+        $papiere = $this->pdo->prepare('SELECT id FROM kbs_brief_papier WHERE org_id = ? ORDER BY id');
+        $papiere->execute([$this->orgId]);
+        $briefpapier = new BriefPapier($this->pdo, $this->orgId);
+        foreach ($papiere->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            if (($pfad = $briefpapier->pfad((int)$id)) !== null) {
+                yield 'dateien/brief-papier/' . (int)$id . '.jpg' => (string)file_get_contents($pfad);
+            } else {
+                $fehlend[] = 'Briefpapier der Briefe ' . (int)$id;
+            }
+        }
         $b = $this->pdo->prepare("SELECT id, benutzername FROM kbs_benutzer WHERE org_id = ? AND profilbild <> '' ORDER BY id");
         $b->execute([$this->orgId]);
         $endung = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'];
@@ -336,6 +360,28 @@ final class OrgExport
             }
             $vergeben[strtolower($name)] = true;
             yield 'dateien/profilbilder/' . $name => $bild[0];
+        }
+        $v = $this->pdo->prepare('SELECT id, datei FROM kbs_brief_versand WHERE org_id = ? ORDER BY id');
+        $v->execute([$this->orgId]);
+        foreach ($v->fetchAll() as $z) {
+            $pfad = Briefe::ordner($this->orgId) . '/' . basename((string)$z['datei']);
+            $pdf = is_file($pfad) ? Tresor::auf((string)file_get_contents($pfad)) : null;
+            if (!is_string($pdf) || $pdf === '') {
+                $fehlend[] = 'Versendeter Brief ' . (int)$z['id'];
+                continue;
+            }
+            yield 'dateien/briefe/' . (int)$z['id'] . '.pdf' => $pdf;
+        }
+        $u = $this->pdo->prepare('SELECT id, benutzername FROM kbs_benutzer WHERE org_id = ? AND unterschrift IS NOT NULL ORDER BY id');
+        $u->execute([$this->orgId]);
+        foreach ($u->fetchAll() as $z) {
+            $bild = Unterschrift::inhalt($this->pdo, $this->orgId, (int)$z['id']);
+            if ($bild === null) {
+                $fehlend[] = 'Unterschrift von ' . $z['benutzername'];
+                continue;
+            }
+            $ext = str_starts_with($bild, "\x89PNG") ? 'png' : 'jpg';
+            yield 'dateien/unterschriften/' . self::sicher($z['benutzername'] . '-' . (int)$z['id'] . '.' . $ext) => $bild;
         }
         $d = $this->pdo->prepare('SELECT id, titel FROM kbs_personal_dokumente WHERE org_id = ? ORDER BY id');
         $d->execute([$this->orgId]);
@@ -372,6 +418,23 @@ final class OrgExport
                 continue;
             }
             yield 'dateien/eingangsrechnungen/' . (int)$z['rechnung_id'] . '/' . self::sicher((int)$z['id'] . '_' . $d['name']) => $d['inhalt'];
+        }
+        $einkauf = ['ausschreibungen' => [new AusschreibungDateien($this->pdo, $this->orgId), 'kbs_einkauf_aus_dateien', 'ausschreibung_id', 'der Ausschreibung'],
+            'anfragen' => [new AnfrageDateien($this->pdo, $this->orgId), 'kbs_einkauf_anf_dateien', 'anfrage_id', 'der Anfrage'],
+            'bestellungen' => [new BestellungDateien($this->pdo, $this->orgId), 'kbs_einkauf_best_dateien', 'bestellung_id', 'der Bestellung'],
+            'vertraege' => [new VertragDateien($this->pdo, $this->orgId), 'kbs_einkauf_vertrag_dateien', 'vertrag_id', 'des Vertrags']];
+        foreach ($einkauf as $ordner => [$ablage, $tabelle, $spalte, $wozu]) {
+            $r = $this->pdo->prepare("SELECT id, $spalte AS bezug FROM $tabelle WHERE org_id = ? ORDER BY id");
+            $r->execute([$this->orgId]);
+            foreach ($r->fetchAll() as $z) {
+                try {
+                    $d = $ablage->lesen((int)$z['id']);
+                } catch (EingabeFehler) {
+                    $fehlend[] = 'Datei ' . (int)$z['id'] . " $wozu " . (int)$z['bezug'];
+                    continue;
+                }
+                yield "dateien/$ordner/" . (int)$z['bezug'] . '/' . self::sicher((int)$z['id'] . '_' . $d['name']) => $d['inhalt'];
+            }
         }
         $archiv = new Archiv($this->pdo, $this->orgId);
         $a = $this->pdo->prepare("SELECT * FROM kbs_archiv WHERE org_id = ? AND status = 'aktiv' ORDER BY id");
@@ -510,7 +573,7 @@ final class OrgExport
             . "                 gespeicherten Daten mit den aktuellen Angaben der Organisation erzeugt. Stornierte Rechnungen\r\n"
             . "                 erkennt man am Zusatz „_storniert“ im Dateinamen; im PDF selbst steht kein Stornovermerk.\r\n"
             . ($storniert === [] ? '' : '                 Storniert: ' . implode(', ', $storniert) . "\r\n")
-            . "dateien/         Hochgeladene und archivierte Dateien im Originalformat (Logo, Profilbilder, Personaldokumente,\r\n"
+            . "dateien/         Hochgeladene und archivierte Dateien im Originalformat (Logo, Briefpapier, Profilbilder, Personaldokumente,\r\n"
             . "                 Anhänge der Rechnungen, Archiv – darin auch die Anhänge der Wissensdatenbank).\r\n"
             . "wissen/          Artikel der Wissensdatenbank als Markdown, je Kategorie ein Ordner (Zusatz „_entwurf“ bzw.\r\n"
             . "                 „_vorgelegt“: noch nicht veröffentlichte Fassung).\r\n\r\n"

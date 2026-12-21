@@ -133,6 +133,7 @@ final class Ausschreibungen
         if (!in_array($a['status'], ['entwurf', 'abgebrochen'], true)) {
             throw new EingabeFehler('Nur Entwürfe und abgebrochene Ausschreibungen lassen sich löschen.');
         }
+        (new AusschreibungDateien($this->pdo, $this->orgId))->alleLoeschen($id);
         $this->pdo->prepare('DELETE FROM kbs_einkauf_ausschreibungen WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
     }
 

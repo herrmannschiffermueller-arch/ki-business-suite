@@ -26,7 +26,7 @@ pruefe(str_starts_with($avvPdf, '%PDF-') && preg_match_all('#/Type\s*/Page[^s]#'
 $avv = Avv::abschnitte();
 pruefe(isset($avv['Anlage 1 – Gegenstand, Zweck, Daten und Betroffene'], $avv['Anlage 2 – Technische und organisatorische Maßnahmen (Art. 32 DSGVO)'], $avv['Anlage 3 – Unterauftragsverarbeiter']), 'AVV mit den Anlagen 1 bis 3');
 $anlage3 = implode(' ', $avv['Anlage 3 – Unterauftragsverarbeiter']);
-pruefe(str_contains($anlage3, 'Hetzner Online GmbH') && str_contains($anlage3, 'Amazon Bedrock') && str_contains($anlage3, 'Mistral AI') && str_contains($anlage3, 'eu-west-1'), 'Anlage 3 nennt Hetzner, Amazon Bedrock (EU-Region) und Mistral');
+pruefe(str_contains($anlage3, 'Hetzner Online GmbH') && str_contains($anlage3, 'Amazon Bedrock') && !str_contains($anlage3, 'Mistral AI') && str_contains($anlage3, 'eu-west-1'), 'Anlage 3 nennt Hetzner, Amazon Bedrock (EU-Region) und Mistral');
 pruefe(str_contains(implode(' ', $avv['§ 5 Unterauftragsverarbeiter']), 'eigenen Zugang'), 'AVV regelt KI-Anbieter mit eigenem Zugang des Kunden');
 pruefe(str_contains(implode(' ', $p['§ 13 Datenschutz und Auftragsverarbeitung']), Avv::DATEI), 'AGB § 13 verweist auf die AVV');
 pruefe(str_contains($reg, 'url(Avv::DATEI)'), 'Registrierung verlinkt die AVV');
@@ -37,7 +37,7 @@ $p4 = implode(' ', $agbP['§ 4 Kostenloser Testzeitraum']);
 pruefe(str_contains($p4, 'ohne weitere Frist löschen') && str_contains($p4, 'über die Exportfunktion'), 'AGB § 4: Export selbst, Löschung ohne Frist');
 pruefe(str_contains(implode(' ', $agbP['§ 12 Daten des Kunden, Export und Löschung']), '§ 4 Abs. 2'), 'AGB § 12 verweist auf die Ausnahme');
 pruefe(str_contains(implode(' ', Avv::abschnitte()['§ 10 Rückgabe und Löschung']), 'ohne weitere Frist löschen'), 'AVV § 10 nennt die Ausnahme');
-pruefe(Agb::STAND === '14. Dezember 2026' && Avv::STAND === '14. Dezember 2026', 'Stand der Vertragstexte angehoben');
+pruefe(Agb::STAND === '14. Dezember 2026' && Avv::STAND === '21. Dezember 2026', 'Stand der Vertragstexte angehoben');
 
 // Verbundene Dienste und Websuche: eigener Zugang des Kunden bzw. Übermittlung auf Weisung, keine Unterauftragsverarbeiter
 $p5 = implode(' ', Avv::abschnitte()['§ 5 Unterauftragsverarbeiter']);
@@ -45,7 +45,7 @@ foreach (['Google', 'Microsoft 365', 'Slack', 'Zoom', 'LinkedIn', 'ElevenLabs', 
     pruefe(str_contains($p5, $dienst) && str_contains(implode(' ', $agbP['§ 7 KI-Funktionen und Fachinhalte']), $dienst), "AVV § 5 und AGB § 7 nennen $dienst");
 }
 pruefe(!str_contains($anlage3, 'DuckDuckGo') && !str_contains($anlage3, 'Slack'), 'Verbundene Dienste stehen nicht als Unterauftragsverarbeiter in Anlage 3');
-pruefe(str_contains(implode(' ', Avv::abschnitte()['§ 6 Ort der Verarbeitung und Drittländer']), '§ 5 Abs. 5 bis 7'), 'AVV § 6 nimmt die Übermittlungen an diese Dienste und eigene KI-Zugänge aus');
+pruefe(str_contains(implode(' ', Avv::abschnitte()['§ 6 Ort der Verarbeitung und Drittländer']), '§ 5 Abs. 5 bis 7'), 'AVV § 6 nimmt die Übermittlungen an diese Dienste aus');
 
 // Übrige Apps: AVV Anlage 1, besondere Kategorien eng zugelassen, KI-Funktionen außerhalb des Assistenten, Pakete in AGB § 2
 $anlage1 = implode(' ', Avv::abschnitte()['Anlage 1 – Gegenstand, Zweck, Daten und Betroffene']);

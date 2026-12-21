@@ -626,7 +626,7 @@ final class PlattformAbrechnung
         if ($alt !== null) {
             return $kontakte->speichern($altId, array_merge($alt, $daten));
         }
-        $id = $kontakte->speichern(null, $daten + ['kontakt_rolle' => 'kunde']);
+        $id = $kontakte->speichern(null, $daten);
         $this->pdo->prepare('UPDATE kbs_organisationen SET abrechnung_kontakt_id = ? WHERE id = ?')->execute([$id, (int)$org['id']]);
         return $id;
     }

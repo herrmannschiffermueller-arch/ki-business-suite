@@ -14,13 +14,32 @@ if ($a === null) {
 $org = $ich['org'];
 $hatPostfach = Kommunikation::konten($org, (int)$ich['benutzer_id'], db()) !== [];
 $kiDa = EinkaufAgent::verfuegbar($org);
+$dateien = new AnfrageDateien(db(), $orgId);
 
 if (istPost()) {
+    if ($_POST === [] && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+        flash(AnfrageDateien::zuGross(), 'fehler');
+        umleiten('anfragen/ansehen.php', ['id' => $id]);
+    }
     csrfPruefen();
     $aktion = (string)($_POST['aktion'] ?? '');
     $gid = (int)($_POST['angebot'] ?? 0);
     try {
         switch ($aktion) {
+            case 'dateien':
+                $neue = AnfrageDateien::uploadsLesen($_FILES['dateien'] ?? null);
+                if ($neue === []) {
+                    throw new EingabeFehler('Bitte eine Datei auswählen.');
+                }
+                foreach ($neue as [$inhalt, $name]) {
+                    $dateien->speichern($id, (int)$ich['benutzer_id'], $inhalt, $name);
+                }
+                flash('Dateien hinzugefügt.');
+                break;
+            case 'datei_weg':
+                $dateien->loeschen($id, (int)($_POST['datei'] ?? 0));
+                flash('Datei entfernt.');
+                break;
             case 'lieferant':
                 $anfragen->lieferantHinzufuegen($id, (int)($_POST['lieferant'] ?? 0));
                 flash('Lieferant hinzugefügt.');
@@ -73,6 +92,8 @@ if (istPost()) {
 }
 
 $angebote = $anfragen->angebote($id);
+$anhaenge = $dateien->liste($id);
+$offen = $a['status'] === 'offen';
 $vergleich = $anfragen->vergleich($id);
 $dabei = array_column($angebote, 'kontakt_id');
 $auswahl = [];
@@ -88,6 +109,30 @@ $app = 'anfragen';
 $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('anfragen/index.php')) . '">Zur Liste</a>';
 require __DIR__ . '/../includes/kopf.php';
 ?>
+<?php if ($offen || $anhaenge !== []): ?>
+<section class="karte mb-5 max-w-3xl">
+  <div class="karte-inhalt grid gap-3">
+    <h2 class="text-base font-semibold text-tinte">Dateien zum Bedarf</h2>
+    <?php if ($anhaenge !== []): ?>
+      <ul class="divide-y divide-linie text-sm">
+        <?php foreach ($anhaenge as $d): ?>
+          <li class="flex flex-wrap items-center justify-between gap-3 py-2">
+            <span class="min-w-0"><a class="break-all font-medium underline" href="<?= e(url('anfragen/datei.php', ['id' => $d['id']])) ?>"><?= e($d['name']) ?></a> <span class="text-leise">(<?= e(Archiv::groesseText($d['groesse'])) ?>)</span></span>
+            <?php if ($offen): ?><form method="post" data-bestaetigen="Datei entfernen?"><?= csrfFeld() ?><input type="hidden" name="aktion" value="datei_weg"><input type="hidden" name="datei" value="<?= $d['id'] ?>"><button class="btn btn-klein btn-rand">Entfernen</button></form><?php endif; ?>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+    <?php if ($offen): ?>
+      <form method="post" enctype="multipart/form-data" class="flex flex-wrap items-center gap-2">
+        <?= csrfFeld() ?><input type="hidden" name="aktion" value="dateien">
+        <input class="input min-w-0 flex-1" type="file" name="dateien[]" multiple required aria-label="Dateien zum Bedarf" accept="<?= e(AnfrageDateien::endungen()) ?>">
+        <button class="btn btn-rand">Hochladen</button>
+      </form>
+    <?php endif; ?>
+  </div>
+</section>
+<?php endif; ?>
 <section class="karte mb-5">
   <div class="karte-inhalt">
     <div class="flex flex-wrap items-start justify-between gap-3">

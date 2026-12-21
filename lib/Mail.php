@@ -3,12 +3,11 @@ declare(strict_types=1);
 
 /**
  * Versand der Mails, die die KI Business Suite selbst verschickt (Freigabe, Bestätigung), im eigenen Design
- * der Suite (MailVorlage, Logo per CID). Für den Versand selbst wird Mailversand (PHPMailer) der hsc-fbd-apps genutzt.
+ * der Suite (MailVorlage, Logo per CID). Den Versand selbst übernimmt lib/Mailversand.php mit PHPMailer (lib/PHPMailer/).
  *
  * Konfiguration (config.php):
  *   MAIL_MODUS     'datei' (lokal: Mail als HTML nach daten/test-mails/, nichts wird gesendet),
- *                  'mail' (PHP mail() des Webspace), 'smtp' oder 'auto' (siehe hsc-fbd-apps/lib/Mailversand.php)
- *   HSC_APPS_PFAD  Ordner der hsc-fbd-apps (Mailversand und PHPMailer)
+ *                  'mail' (PHP mail() des Webspace), 'smtp' oder 'auto' (siehe lib/Mailversand.php)
  *   SMTP_*         Absender und – nur für 'smtp'/'auto' – Zugang zum SMTP-Server
  */
 final class Mail
@@ -109,16 +108,9 @@ final class Mail
         return $liste;
     }
 
-    /** Bindet Mailversand (samt PHPMailer) aus den hsc-fbd-apps ein. */
+    /** Bindet Mailversand (samt PHPMailer) aus lib/ der Suite ein. */
     private static function versandLaden(): void
     {
-        if (class_exists('Mailversand', false)) {
-            return;
-        }
-        $datei = rtrim((string)self::konstante('HSC_APPS_PFAD', KBS_WURZEL . '/../hsc-fbd-apps'), '/\\') . '/lib/Mailversand.php';
-        if (!is_file($datei)) {
-            throw new RuntimeException('Mailversand nicht gefunden – HSC_APPS_PFAD prüfen: ' . $datei);
-        }
-        require_once $datei;
+        require_once __DIR__ . '/Mailversand.php';
     }
 }

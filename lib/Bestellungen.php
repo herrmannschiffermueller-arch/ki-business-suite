@@ -133,7 +133,7 @@ final class Bestellungen
 
     public function nachId(int $id): ?array
     {
-        $stmt = $this->pdo->prepare('SELECT b.*, k.firmenname, k.email FROM kbs_einkauf_bestellungen b JOIN kbs_kontakte k ON k.id = b.kontakt_id AND k.org_id = b.org_id WHERE b.id = ? AND b.org_id = ?');
+        $stmt = $this->pdo->prepare('SELECT b.*, k.firmenname, k.email, k.anrede, k.kontaktperson FROM kbs_einkauf_bestellungen b JOIN kbs_kontakte k ON k.id = b.kontakt_id AND k.org_id = b.org_id WHERE b.id = ? AND b.org_id = ?');
         $stmt->execute([$id, $this->orgId]);
         return $stmt->fetch() ?: null;
     }
@@ -259,6 +259,7 @@ final class Bestellungen
     public function loeschen(int $id): void
     {
         $this->hole($id, ['entwurf', 'storniert'], 'Nur Entwürfe und stornierte Bestellungen lassen sich löschen.');
+        (new BestellungDateien($this->pdo, $this->orgId))->alleLoeschen($id);
         $this->pdo->prepare('DELETE FROM kbs_einkauf_bestellungen WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
     }
 
@@ -277,7 +278,7 @@ final class Bestellungen
     /** Bestellmail ohne KI aus fester Vorlage. @return array{betreff:string, text:string} */
     public static function mailVorlage(array $b, array $positionen, string $absender): array
     {
-        $z = ['Sehr geehrte Damen und Herren,', '', 'hiermit bestellen wir verbindlich:', '', self::positionenText($positionen), ''];
+        $z = [Lieferanten::anrede($b), '', 'hiermit bestellen wir verbindlich:', '', self::positionenText($positionen), ''];
         $z[] = 'Nettosumme: ' . Geld::format(array_sum(array_column($positionen, 'wert'))) . ' €';
         if ($b['liefertermin']) {
             $z[] = 'Gewünschter Liefertermin: ' . date('d.m.Y', strtotime((string)$b['liefertermin']));
@@ -293,7 +294,7 @@ final class Bestellungen
     /** Erinnerung bei Lieferverzug ohne KI. @return array{betreff:string, text:string} */
     public static function verzugVorlage(array $b, int $tage, string $absender): array
     {
-        return ['betreff' => 'Lieferverzug: Bestellung ' . $b['nummer'], 'text' => "Sehr geehrte Damen und Herren,\n\nunsere Bestellung " . $b['nummer'] . ' sollte bis zum ' . date('d.m.Y', strtotime((string)$b['liefertermin']))
+        return ['betreff' => 'Lieferverzug: Bestellung ' . $b['nummer'], 'text' => Lieferanten::anrede($b) . "\n\nunsere Bestellung " . $b['nummer'] . ' sollte bis zum ' . date('d.m.Y', strtotime((string)$b['liefertermin']))
             . " geliefert werden. Die Ware ist bisher nicht (vollständig) bei uns eingegangen; der Termin ist seit {$tage} Tagen überschritten.\n\nBitte nennen Sie uns umgehend den verbindlichen Liefertermin.\n\nFreundliche Grüße\n{$absender}"];
     }
 
