@@ -106,7 +106,7 @@ require_once __DIR__ . '/seitenleiste.php';
 <div class="min-w-0 flex-1">
 <?php if (!$kopfOhneTitel): ?>
 <div id="seitenkopf" class="border-b border-linie bg-flaeche lg:sticky lg:top-14 lg:z-30">
-  <div class="mx-auto max-w-[1400px] px-4 pt-6 sm:px-6<?= $unterNav === [] ? ' pb-5' : ' pb-3' ?>">
+  <div class="w-full px-4 pt-6 sm:px-6<?= $unterNav === [] ? ' pb-5' : ' pb-3' ?>">
     <div class="flex flex-wrap items-end justify-between gap-3">
       <h1 id="seitentitel" class="text-2xl font-semibold sm:text-[1.75rem]"><?= e($titel) ?></h1>
       <?php if ($kopfAktionen !== ''): ?><div class="flex flex-wrap items-center gap-2"><?= $kopfAktionen ?></div><?php endif; ?>
@@ -122,7 +122,7 @@ require_once __DIR__ . '/seitenleiste.php';
 </div>
 <?php endif; ?>
 
-<main id="inhalt" class="mx-auto max-w-[1400px] px-4 py-6 sm:px-6">
+<main id="inhalt" class="w-full px-4 py-6 sm:px-6">
 <?php if (Apps::imTestmodus($org)): $kopfTestRest = Apps::testTageRest($org); ?>
   <?php if (Apps::testAbgelaufen($org)): ?>
     <div class="hinweis hinweis-fehler mb-5" role="alert">Der kostenlose Testzeitraum ist am <?= e(Apps::testBisText($org)) ?> abgelaufen. Die Apps sind gesperrt, eure Daten bleiben erhalten. <?= $kopfBenutzer['rolle'] === 'admin' ? 'Wählt jetzt die gewünschten Apps und die Zahlungsweise, dann sind sie sofort wieder freigeschaltet. <a href="' . e(url('einstellungen/kunde-werden.php')) . '" class="font-semibold underline underline-offset-2">Jetzt Kunde werden</a>' : 'Bitte wende dich an den Administrator eurer Organisation, um Kunde zu werden.' ?></div>

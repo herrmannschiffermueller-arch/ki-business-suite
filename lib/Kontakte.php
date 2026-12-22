@@ -214,6 +214,13 @@ final class Kontakte
         if (array_key_exists('kontaktperson', $d)) {
             $w['kontaktperson'] = mb_substr(trim((string)$d['kontaktperson']), 0, 100);
         }
+        // E-Rechnung: ebenfalls nur, wenn der Schlüssel da ist (ein Formular übergibt das Häkchen deshalb als 0 oder 1)
+        if (array_key_exists('erechnung', $d)) {
+            $w['erechnung'] = !empty($d['erechnung']) ? 1 : 0;
+        }
+        if (array_key_exists('leitweg_id', $d)) {
+            $w['leitweg_id'] = mb_substr(trim((string)$d['leitweg_id']), 0, 46);
+        }
         $w = Tresor::werteZu($this->orgId, 'kbs_kontakte', $w);
         $alt = $id === null ? null : ($this->nachId($id) ?? throw new EingabeFehler('Kontakt nicht gefunden.'));
         // Lieferantennummer „LI-0001-2026“: einmal beim ersten Mal als Lieferant, je Organisation und Jahr aufsteigend.

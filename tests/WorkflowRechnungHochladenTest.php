@@ -21,7 +21,7 @@ $platte = glob("$ordner/$org/*.bin") ?: [];
 pruefe(count($platte) === 1 && !str_contains((string)file_get_contents($platte[0]), 'GEHEIMER-RECHNUNGSINHALT'), 'Datei liegt verschlüsselt auf der Platte');
 pruefe(!str_contains((string)$pdo->query("SELECT HEX(name) FROM kbs_einkauf_er_dateien WHERE id = $f1")->fetchColumn(), strtoupper(bin2hex('Rechnung 77'))), 'Dateiname verschlüsselt in der Datenbank');
 erwarteFehler(fn() => $d->speichern($admin, '', 'leer.pdf'), 'leer', 'Leere Datei abgelehnt');
-erwarteFehler(fn() => $d->speichern($admin, 'nur Text', 'text.txt'), 'PDF oder als Bild', 'Anderes Format abgelehnt');
+erwarteFehler(fn() => $d->speichern($admin, 'nur Text', 'text.txt'), 'PDF, Bild oder E-Rechnung', 'Anderes Format abgelehnt');
 erwarteFehler(fn() => $d->speichern($admin, "%PDF-" . str_repeat('x', EingangsrechnungDateien::MAX_BYTES), 'gross.pdf'), 'zu groß', 'Mehr als 10 MB abgelehnt');
 pruefe((new EingangsrechnungDateien($pdo, $fremd))->info($f1) === null, 'Andere Organisation sieht die Datei nicht');
 erwarteFehler(fn() => (new EingangsrechnungDateien($pdo, $fremd))->lesen($f1), 'gibt es nicht', 'Fremde Organisation liest nicht');
@@ -128,6 +128,29 @@ pruefe(count(glob("$ordner/$org/*.bin") ?: []) === count($vorher) - 1 && $d->inf
 $f4 = $d->speichern($admin, $pdf . 'vier', 'vier.pdf');
 $r4 = $er->speichern(null, ['kontakt_id' => $muster] + $voll + ['rechnungsnummer' => 'R-99']);
 pruefe($d->zuordnen($f4, $r4) === true && $d->zuordnen($f4, $r4) === false, 'Freie Datei wird genau einmal zugeordnet');
+
+// „Mehrere Steuersätze? Hier erfassen“: Die Datei wird im Formular eingetragen, der Lauf bleibt offen. Er darf weder eine
+// zweite Rechnung anlegen noch beim Verwerfen die Datei löschen.
+$f5 = $d->speichern($admin, $pdf . 'fuenf', 'fuenf.pdf');
+$lauf5 = $wf->ausloesen($f5, $admin);
+$r5 = $er->speichern(null, ['kontakt_id' => $muster, 'rechnungsnummer' => 'M-1', 'netto_19' => '100,00', 'netto_7' => '50,00', 'netto' => '', 'brutto' => ''] + $voll);
+$d->zuordnen($f5, $r5);
+$anzahl = fn(): int => (int)$pdo->query("SELECT COUNT(*) FROM kbs_einkauf_eingangsrechnungen WHERE org_id = $org")->fetchColumn();
+$n = $anzahl();
+erwarteFehler(fn() => $wf->ausfuehren($lauf5, ['rechnungsnummer' => 'M-2', 'netto' => '150,00', 'brutto' => ''] + $voll, $admin), 'schon zu einer Rechnung', 'Nach dem Erfassen im Formular speichert der Lauf nicht noch einmal');
+pruefe($anzahl() === $n, '… und es entsteht keine zweite Rechnung');
+$wf->verwerfen($lauf5);
+pruefe($wf->lauf($lauf5)['status'] === 'verworfen' && $d->info($f5)['rechnung_id'] === $r5 && $d->lesen($f5)['inhalt'] === $pdf . 'fuenf' && $er->nachId($r5) !== null,
+    'Verwerfen danach: Datei und Rechnung bleiben');
+
+// Formular: Jede eingetragene Datei geht ins Archiv, derselbe Inhalt nur einmal
+$d->archivieren($f5, $r5, '2026-11-03');
+$e = $archiv->zuBezug('eingangsrechnung', $r5);
+pruefe(count($e) === 1 && $e[0]['dokumentart'] === 'buchungsbeleg' && $e[0]['quelle'] === 'eingangsrechnungen' && $e[0]['belegdatum'] === '2026-11-03', 'Normales PDF wird als Buchungsbeleg archiviert');
+$d->archivieren($f5, $r5, '2026-11-03');
+$f6 = $d->speichern($admin, $pdf . 'fuenf', 'kopie.pdf');
+$d->archivieren($f6, $r4, '2026-11-03');
+pruefe(count($archiv->zuBezug('eingangsrechnung', $r5)) === 1 && $archiv->zuBezug('eingangsrechnung', $r4) === [], 'Derselbe Inhalt wird nicht zweimal abgelegt');
 
 EingangsrechnungDateien::dateienDerOrganisationLoeschen($org);
 pruefe(!is_dir("$ordner/$org"), 'Dateien der Organisation lassen sich beim Löschen entfernen');

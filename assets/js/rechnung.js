@@ -27,6 +27,8 @@
     });
     let netto = 0, ust = 0;
     Object.entries(jeSatz).forEach(([satz, n]) => { netto += n; ust += Math.round(n * Number(satz) / 100); });
+    const ust0 = form.querySelector('[data-ust0]');
+    if (ust0) ust0.hidden = !tbody.querySelector('[data-satz] option[value="0"]:checked');
     form.querySelector('#s-netto').textContent = fmt(netto) + ' €';
     form.querySelector('#s-ust').textContent = fmt(ust) + ' €';
     form.querySelector('#s-brutto').textContent = fmt(netto + ust) + ' €';

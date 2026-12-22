@@ -249,7 +249,7 @@ function optionen(array $werte, string|int|null $gewaehlt): string
 }
 
 /**
- * Hauptmenü der Kopfzeile: Übersicht, Gruppen mit Pull-Down (Finanzen, Vertrieb, Arbeit, Vereinsverwaltung) und KI-Assistent.
+ * Hauptmenü der Kopfzeile: Übersicht, Kontakte, Gruppen mit Pull-Down (Finanzen, Vertrieb, Arbeit, Vereinsverwaltung) und KI-Assistent.
  * Jeder Eintrag: ['schluessel', 'Text', Pfad oder null, Einträge [[Text, Pfad, App, Seite], …]]. Nur Apps, die der Benutzer
  * nutzen darf (appAn); Gruppen ohne Einträge entfallen. Bilanz und GuV gibt es nur in der doppelten Buchführung;
  * die EÜR-Auswertung ist kein eigener Menüeintrag, sondern in der FIBU über „EÜR“ erreichbar. Mit gebuchtem Paket Vereinsverwaltung ersetzt dessen Pull-Down
@@ -298,7 +298,7 @@ function menueGruppen(array $org): array
         // Mit Paket Vereinsverwaltung: Pull-Down Vereinsverwaltung (FIBU mit Bilanz/GuV bei Doppik, Archiv und die
         // übrigen Vereins-Apps; Wissen und Controlling stehen in ihren eigenen Gruppen) – Finanzen, Vertrieb, Arbeit entfallen
         $vereinApps = [];
-        foreach (array_diff(Apps::PAKETE['verein'][2], ['archiv', 'wissen'], Apps::NUR_FREIGABE) as $a) {
+        foreach (array_diff(Apps::PAKETE['verein'][2], ['archiv', 'wissen', 'kontakte'], Apps::NUR_FREIGABE) as $a) {
             array_push($vereinApps, ...($a === 'fibu' ? [...$fibu, $app('archiv', 'Archiv')] : [$app($a, Apps::SCHALTBAR[$a][0])]));
         }
         $gruppen = [['start', 'Übersicht', 'index.php', []], ['verein', Apps::PAKETE['verein'][0], null, $vereinApps]];
@@ -308,10 +308,12 @@ function menueGruppen(array $org): array
             // Einkauf gehört zum Paket Finanzen und steht als Abschnitt (Überschrift ohne Link) im Pull-Down Finanzen
             ['finanzen', 'Finanzen', null, [...$fibu, $app('rechnungen', 'Rechnungen'), ['Einkauf', null, '', null], $app('lieferanten', 'Lieferanten'), $app('anfragen', 'Anfragen'), $app('ausschreibungen', 'Ausschreibungen'), $app('bestellungen', 'Bestellungen'), $app('eingangsrechnungen', 'Eingangsrechnungen'), $app('vertraege', 'Verträge'), $app('ausgaben', 'Ausgaben')]],
             // Gruppen nach Fachbereich: Finanzen, Vertrieb, Arbeit (agile Projekte liegen unter Projekte)
-            ['vertrieb', 'Vertrieb', null, [$app('crm', 'CRM'), $app('kontakte', 'Kontakte'), $app('marketing', 'Marketing')]],
+            ['vertrieb', 'Vertrieb', null, [$app('crm', 'CRM'), $app('marketing', 'Marketing')]],
             ['arbeit', 'Arbeit', null, [$app('projekte', 'Projekte'), $app('fahrtenbuch', 'Fahrtenbuch'), $app('personal', 'Personal')]],
         ];
     }
+    // Kontakte (Kunden, Lieferanten, Partner) gehört zu keinem Fachbereich und steht eigenständig direkt nach der Übersicht
+    array_splice($gruppen, 1, 0, [['kontakte', 'Kontakte', 'kontakte/index.php', []]]);
     // Wissen ist eine eigene Kategorie; Kategorien und Einstellungen
     // stehen als Unternavigation in der App, weil das Menü keine Rollen kennt
     $gruppen[] = ['wissen', 'Wissen', null, [$app('wissen', 'Wissensdatenbank'), ['Zu prüfen', 'wissen/pruefen.php', 'wissen', 'wissen/pruefen.php'], ...($verein ? [] : [$app('archiv', 'Archiv')])]];

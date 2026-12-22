@@ -22,6 +22,7 @@ if ($r && $r['art'] === 'gutschrift') {
 }
 $w = $r ?? ['kontakt_id' => (int)($_GET['kontakt'] ?? 0) ?: '', 'datum' => date('Y-m-d'), 'faellig_am' => date('Y-m-d', strtotime('+14 days')), 'leistungsdatum' => '',
     'betreff' => 'Rechnung', 'einleitung' => '', 'schluss' => ''];
+$w += ['referenz' => '', 'ust0_grund' => '', 'ust0_paragraf' => '', 'leistung_von' => null, 'leistung_bis' => null];
 $positionen = $r ? array_map(fn($p) => ['text' => $p['text'], 'menge' => rtrim(rtrim(number_format((float)$p['menge'], 2, ',', ''), '0'), ','), 'einheit' => $p['einheit'],
     'einzelpreis' => Geld::format(Geld::ausDb($p['einzelpreis'])), 'ust_satz' => (int)$p['ust_satz']], $r['positionen'])
     : [['text' => '', 'menge' => '1', 'einheit' => 'Stk.', 'einzelpreis' => '', 'ust_satz' => $ku ? 0 : 19]];
@@ -42,9 +43,60 @@ $anhaenge = new RechnungAnhaenge(db(), $ich['org_id']);
 $formular = (string)($_POST['formular'] ?? '');
 $formular = RechnungAnhaenge::gueltigerSchluessel($formular) ? $formular : RechnungAnhaenge::neuerSchluessel();
 
-if (istPost()) {
+// Vorlagen (nur neue Rechnung): alte Rechnung auslesen füllt die Maske, Briefpapier gilt für alle Rechnungen
+$istAdmin = $ich['benutzer']['rolle'] === 'admin';
+$kiDa = KontakteKi::moeglich(db(), $ich['org_id'])['ok'];
+$vorlageFehler = $vorlageHinweis = '';
+$vorlageAktion = istPost() ? (string)($_POST['vorlage_aktion'] ?? '') : '';
+if ($r === null && istPost() && $_POST === [] && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+    // Größer als post_max_size: PHP verwirft alles, auch das CSRF-Token
+    $vorlageFehler = 'Die Datei ist zu groß für den Server.';
+} elseif ($vorlageAktion !== '') {
     csrfPruefen();
-    foreach (['kontakt_id', 'datum', 'faellig_am', 'leistungsdatum', 'betreff', 'einleitung', 'schluss'] as $f) {
+    if ($r !== null || !appAn('rechnungen') || ($vorlageAktion === 'briefpapier' && !$istAdmin)) {
+        http_response_code(403);
+        exit('Dafür fehlt die Berechtigung.');
+    }
+    try {
+        if ($vorlageAktion === 'briefpapier') {
+            $papier = new RechnungBriefpapier(db(), $ich['org_id']);
+            $datei = $_FILES['briefpapier'] ?? null;
+            $vorhanden = ($datei['error'] ?? null) === UPLOAD_ERR_OK && is_uploaded_file($datei['tmp_name'])
+                ? $papier->vorhandene($datei['tmp_name']) : null;
+            $papierId = $vorhanden ?? $papier->speichern($datei) ?? throw new EingabeFehler('Bitte zuerst eine Datei wählen.');
+            $fussZurueck = RechnungKi::briefpapierSetzen(db(), $ich['org_id'], $papierId);
+            flash('Das Briefpapier ist gespeichert und gilt für alle Rechnungen.'
+                . ($fussZurueck ? ' Die Fußzeile ist wieder eingeschaltet; abschalten lässt sie sich in den Einstellungen.' : ''));
+            umleiten('rechnungen/bearbeiten.php', $_GET);
+        }
+        $datei = $_FILES['alt'] ?? null;
+        $code = $datei['error'] ?? UPLOAD_ERR_NO_FILE;
+        if ($code !== UPLOAD_ERR_OK || !is_uploaded_file($datei['tmp_name'])) {
+            throw new EingabeFehler(match ($code) {
+                UPLOAD_ERR_NO_FILE => 'Bitte zuerst eine Datei wählen.',
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Die Datei ist zu groß für den Server.',
+                default => 'Die Datei konnte nicht hochgeladen werden.',
+            });
+        }
+        @set_time_limit(180);
+        $alt = RechnungKi::auslesen(db(), $ich['org_id'], (string)file_get_contents($datei['tmp_name']), (string)$datei['name'], $ku);
+        foreach (['betreff', 'einleitung', 'schluss', 'leistungsdatum'] as $f) {
+            $w[$f] = $alt[$f] !== '' ? $alt[$f] : $w[$f];
+        }
+        $positionen = $alt['positionen'] ?: $positionen;
+        [$w['leistung_von'], $w['leistung_bis']] = Leistungszeitraum::lesen((string)$w['leistungsdatum']) ?? [null, null];
+        $kontaktId = RechnungKi::kontaktZu(db(), $ich['org_id'], $alt['empfaenger']);
+        $w['kontakt_id'] = $kontaktId ?? $w['kontakt_id'];
+        $vorlageHinweis = 'Die Felder sind aus der alten Rechnung gefüllt. Prüfe besonders Leistungszeitraum, Preise und Steuersätze.'
+            . ($kontaktId === null && $alt['empfaenger'] !== '' ? ' Zu „' . $alt['empfaenger'] . '“ gibt es keinen eindeutigen Kontakt, bitte den Empfänger wählen.' : '');
+    } catch (EingabeFehler $ex) {
+        $vorlageFehler = $ex->getMessage();
+    }
+}
+
+if (istPost() && $vorlageAktion === '' && $_POST !== []) {
+    csrfPruefen();
+    foreach (['kontakt_id', 'datum', 'faellig_am', 'leistungsdatum', 'leistung_von', 'leistung_bis', 'referenz', 'ust0_grund', 'ust0_paragraf', 'betreff', 'einleitung', 'schluss'] as $f) {
         $w[$f] = trim((string)($_POST[$f] ?? ''));
     }
     $positionen = array_values(array_map(fn($p) => array_map(fn($v) => trim((string)$v), (array)$p), (array)($_POST['pos'] ?? [])));
@@ -76,9 +128,15 @@ if (istPost()) {
 
 $titel = $r ? 'Rechnungsentwurf bearbeiten' : 'Neue Rechnung';
 $app = 'rechnungen';
-$zusatzSkripte = ['js/rechnung.js', 'js/rechnung-anhang.js'];
+$zusatzSkripte = ['js/rechnung.js', 'js/rechnung-anhang.js', 'js/rechnung-ki.js'];
 require __DIR__ . '/../includes/kopf.php';
 $saetze = $ku ? ['0' => '0 %'] : ['19' => '19 %', '7' => '7 %', '0' => '0 %'];
+// Leistungszeitraum: Datumsfelder; ein alter, nicht lesbarer Text bleibt erhalten, bis Datumswerte gewählt sind
+if (empty($w['leistung_von'])) {
+    [$w['leistung_von'], $w['leistung_bis']] = Leistungszeitraum::lesen((string)$w['leistungsdatum']) ?? [null, $w['leistung_bis']];
+}
+$leistungText = empty($w['leistung_von']) && Leistungszeitraum::lesen((string)$w['leistungsdatum']) === null ? trim((string)$w['leistungsdatum']) : '';
+$mitNull = !$ku && in_array('0', array_map(static fn($p) => (string)($p['ust_satz'] ?? ''), $positionen), true);
 ?>
 <?php if ($fehler !== ''): ?><div class="hinweis hinweis-fehler mb-5" role="alert"><?= e($fehler) ?></div><?php endif; ?>
 <?php if ($mail !== null): ?>
@@ -88,7 +146,8 @@ $saetze = $ku ? ['0' => '0 %'] : ['19' => '19 %', '7' => '7 %', '0' => '0 %'];
     Ohne „Speichern“ entsteht keine Rechnung.
   </div>
 <?php endif; ?>
-<form method="post" class="karte" id="rechnung-form" data-kleinunternehmer="<?= $ku ? '1' : '0' ?>">
+<?php if ($r === null) require __DIR__ . '/_vorlage.php'; ?>
+<form method="post" class="karte" id="rechnung-form"<?= $vorlageHinweis !== '' || $fehler !== '' ? ' data-ungespeichert' : '' ?> data-kleinunternehmer="<?= $ku ? '1' : '0' ?>">
   <?= csrfFeld() ?>
   <div class="karte-inhalt grid gap-4 md:grid-cols-4">
     <div class="md:col-span-2">
@@ -99,8 +158,40 @@ $saetze = $ku ? ['0' => '0 %'] : ['19' => '19 %', '7' => '7 %', '0' => '0 %'];
     <div><label class="label" for="datum">Rechnungsdatum</label><input class="input" type="date" id="datum" name="datum" value="<?= e($w['datum']) ?>" required></div>
     <div><label class="label" for="faellig">Fällig am</label><input class="input" type="date" id="faellig" name="faellig_am" value="<?= e($w['faellig_am']) ?>"></div>
     <div class="md:col-span-2"><label class="label" for="betreff">Betreff</label><input class="input" id="betreff" name="betreff" value="<?= e($w['betreff']) ?>" maxlength="190"></div>
-    <div class="md:col-span-2"><label class="label" for="leistung">Leistungszeitraum</label><input class="input" id="leistung" name="leistungsdatum" value="<?= e($w['leistungsdatum']) ?>" maxlength="60" placeholder="z. B. Oktober 2026 (leer = Rechnungsdatum)"></div>
-    <div class="md:col-span-4"><label class="label" for="einleitung">Einleitung</label><textarea class="textarea min-h-16" id="einleitung" name="einleitung" maxlength="3000" placeholder="vielen Dank für Ihren Auftrag. Wir berechnen Ihnen folgende Leistungen:"><?= e((string)$w['einleitung']) ?></textarea></div>
+    <div><label class="label" for="leistung-von">Leistung von</label><input class="input" type="date" id="leistung-von" name="leistung_von" value="<?= e((string)$w['leistung_von']) ?>"></div>
+    <div><label class="label" for="leistung-bis">bis (bei Zeitraum)</label><input class="input" type="date" id="leistung-bis" name="leistung_bis" value="<?= e((string)$w['leistung_bis']) ?>"></div>
+    <div class="md:col-span-4 -mt-2">
+      <input type="hidden" name="leistungsdatum" value="<?= e($leistungText) ?>">
+      <p class="hilfe mt-0"><?= $leistungText !== '' ? 'Bisherige Angabe: „' . e($leistungText) . '“ – bitte als Datum wählen.' : 'Ohne Angabe gilt das Rechnungsdatum als Leistungsdatum.' ?></p>
+    </div>
+    <div class="md:col-span-2"><label class="label" for="referenz">Bestellnummer / Referenz</label><input class="input" id="referenz" name="referenz" value="<?= e((string)$w['referenz']) ?>" maxlength="100" placeholder="freiwillig, steht auf der Rechnung"></div>
+    <div class="md:col-span-4">
+      <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+        <label class="label mb-0" for="einleitung">Einleitung</label>
+        <?php if ($kiDa): ?><button type="button" class="btn btn-rand btn-klein" id="ki-oeffnen" aria-expanded="false" aria-controls="ki-einleitung">Mit KI formulieren</button><?php endif; ?>
+      </div>
+      <textarea class="textarea min-h-16" id="einleitung" name="einleitung" maxlength="3000" placeholder="vielen Dank für Ihren Auftrag. Wir berechnen Ihnen folgende Leistungen:"><?= e((string)$w['einleitung']) ?></textarea>
+      <?php if ($kiDa): ?>
+        <div id="ki-einleitung" class="mt-3 space-y-3 rounded-lg bg-papier p-4" data-api="<?= e(url('rechnungen/ki-einleitung.php')) ?>" hidden>
+          <div>
+            <label class="label" for="ki-stichworte">Stichworte für die KI</label>
+            <div class="flex flex-wrap gap-2">
+              <input class="input min-w-56 flex-1" id="ki-stichworte" maxlength="1000" placeholder="z. B. Workshop im November, gute Zusammenarbeit">
+              <button type="button" class="btn btn-rand" data-ki-erzeugen>Vorschlag erstellen</button>
+            </div>
+            <p class="hilfe">An die KI gehen Stichworte, Betreff, Leistungszeitraum, Positionsbezeichnungen und der bisherige Text, keine Preise und keine Anschrift.</p>
+          </div>
+          <p class="text-sm" data-ki-meldung role="status" aria-live="polite" hidden></p>
+          <div data-ki-ergebnis hidden>
+            <p class="max-w-[68ch] whitespace-pre-line text-pretty text-text" data-ki-text></p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button type="button" class="btn btn-primaer btn-klein" data-ki-uebernehmen>Übernehmen</button>
+              <button type="button" class="btn btn-geist btn-klein" data-ki-verwerfen>Verwerfen</button>
+            </div>
+          </div>
+        </div>
+      <?php endif; ?>
+    </div>
   </div>
   <div class="overflow-x-auto border-y border-linie">
     <table class="tabelle min-w-[820px]">
@@ -119,8 +210,15 @@ $saetze = $ku ? ['0' => '0 %'] : ['19' => '19 %', '7' => '7 %', '0' => '0 %'];
         <?php endforeach; ?>
       </tbody>
     </table>
-    <datalist id="einheiten"><option value="Stk."><option value="Std."><option value="Tag"><option value="pauschal"><option value="Monat"><option value="km"></datalist>
+    <datalist id="einheiten"><option value="Stk."><option value="Std."><option value="Tag"><option value="pauschal"><option value="Monat"><option value="km"><option value="Stück"><option value="kg"></datalist>
   </div>
+  <?php if (!$ku): ?>
+    <div class="grid gap-4 border-b border-linie p-5 md:grid-cols-4" data-ust0 <?= $mitNull ? '' : 'hidden' ?>>
+      <div class="md:col-span-2"><label class="label" for="ust0-grund">Grund für 0 % Umsatzsteuer</label><select class="select" id="ust0-grund" name="ust0_grund"><?= optionen(Rechnungen::UST0_GRUENDE, (string)$w['ust0_grund']) ?></select>
+        <p class="hilfe">Steht auf der Rechnung und ist für die E-Rechnung Pflicht.</p></div>
+      <div><label class="label" for="ust0-paragraf">Nummer zu § 4 UStG</label><input class="input" id="ust0-paragraf" name="ust0_paragraf" value="<?= e((string)$w['ust0_paragraf']) ?>" maxlength="40" placeholder="z. B. 21"></div>
+    </div>
+  <?php endif; ?>
   <div class="grid gap-6 p-5 md:grid-cols-[1fr_320px]">
     <div class="space-y-4">
       <button type="button" class="btn btn-rand btn-klein" id="pos-dazu">Position hinzufügen</button>

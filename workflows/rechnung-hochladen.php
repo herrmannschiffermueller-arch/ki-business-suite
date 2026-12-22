@@ -37,8 +37,9 @@ if (istPost()) {
                 $wf->auslesen($id, (int)$lauf['bezug_id']);
                 umleiten('workflows/rechnung-hochladen.php', ['id' => $id]);
             case 'verwerfen':
+                $bleibt = ($lauf['datei']['rechnung_id'] ?? null) !== null;
                 $wf->verwerfen($id);
-                flash('Workflow verworfen. Die hochgeladene Datei wurde gelöscht.');
+                flash('Workflow verworfen. ' . ($bleibt ? 'Die Datei bleibt an der Eingangsrechnung.' : 'Die hochgeladene Datei wurde gelöscht.'));
                 umleiten('workflows/rechnung-hochladen.php', ['id' => $id]);
         }
     } catch (EingabeFehler $ex) {
@@ -48,6 +49,9 @@ if (istPost()) {
 }
 
 $offen = in_array($lauf['status'], ['zu_pruefen', 'fehler'], true) && $lauf['schritte']['eintragen']['status'] !== 'erledigt';
+// Die Datei wurde inzwischen im Formular eingetragen: Der Lauf darf nichts mehr eintragen, nur noch verworfen werden
+$belegt = $offen ? (int)($lauf['datei']['rechnung_id'] ?? 0) : 0;
+$eintragbar = $offen && $belegt === 0;
 // Vorbelegung: zuletzt abgeschickte Eingaben, sonst die Werte der KI
 $w = $eingabe ?? ($lauf['eingegeben'] !== [] ? $lauf['eingegeben'] : $lauf['werte']) + array_fill_keys(WorkflowRechnungHochladen::FELDER, '');
 $lief = $wf->lieferanten((string)($lauf['werte']['lieferant'] ?? ''));
@@ -83,7 +87,9 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
     '<div><label class="label" for="wf-' . $name . '">' . e($label) . '</label><input class="input" id="wf-' . $name . '" name="' . $name . '" type="' . $typ . '" value="' . e((string)($w[$name] ?? '')) . '" ' . $extra . '></div>';
 ?>
 <?php if ($fehler !== ''): ?><div class="hinweis hinweis-fehler mb-5" role="alert"><?= e($fehler) ?></div><?php endif; ?>
-<?php if ($lauf['status'] === 'zu_pruefen'): ?>
+<?php if ($belegt > 0): ?>
+  <div class="hinweis hinweis-info mb-5">Zu dieser Datei gibt es schon eine <a href="<?= e(url('eingangsrechnungen/ansehen.php', ['id' => $belegt])) ?>">Eingangsrechnung</a>. Der Workflow trägt nichts mehr ein – du kannst ihn verwerfen; Rechnung und Datei bleiben.</div>
+<?php elseif ($lauf['status'] === 'zu_pruefen'): ?>
   <div class="hinweis hinweis-info mb-5"><?= $ausgelesen ? 'Bitte prüfe die Werte, die die KI aus der Rechnung gelesen hat.' : 'Die KI konnte nichts auslesen – bitte trage die Werte aus der Rechnung selbst ein.' ?> Eingetragen wird erst, wenn du unten „Workflow ausführen“ klickst.</div>
 <?php elseif ($lauf['status'] === 'fehler'): ?>
   <div class="hinweis hinweis-fehler mb-5">Ein Schritt ist fehlgeschlagen. Behebe die Ursache und klicke „Erneut versuchen“ – bereits erledigte Schritte werden nicht wiederholt.</div>
@@ -105,11 +111,11 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
               <p class="mt-1 text-sm <?= $s['status'] === 'fehler' ? 'text-minus' : 'text-leise' ?>"><?= e($s['meldung']) ?><?= $verweis($s) !== '' ? ' · ' . $verweis($s) : '' ?></p>
             <?php endif; ?>
 
-            <?php if ($schritt === 'auslesen' && $offen && !$ausgelesen): ?>
+            <?php if ($schritt === 'auslesen' && $eintragbar && !$ausgelesen): ?>
               <p class="mt-2"><button form="wf-neu-auslesen" class="btn btn-rand btn-klein">Noch einmal auslesen</button></p>
             <?php endif; ?>
 
-            <?php if ($schritt === 'lieferant' && $offen): ?>
+            <?php if ($schritt === 'lieferant' && $eintragbar): ?>
               <div class="mt-3 max-w-md">
                 <label class="label" for="wf-kontakt">Lieferant *</label>
                 <select class="select" id="wf-kontakt" name="kontakt_id" required><option value="">– wählen –</option><?= optionen($lief['auswahl'], $gewaehlt) ?></select>
@@ -118,7 +124,8 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
               </div>
             <?php endif; ?>
 
-            <?php if ($schritt === 'eintragen' && $offen): ?>
+            <?php if ($schritt === 'eintragen' && $eintragbar): ?>
+              <?php if ($lauf['datei'] !== null): ?><p class="mt-1 text-sm"><a class="inline-block py-2 underline underline-offset-2" href="<?= e(url('eingangsrechnungen/bearbeiten.php', ['datei' => $lauf['datei']['id']])) ?>">Mehrere Steuersätze? Hier erfassen</a></p><?php endif; ?>
               <div class="mt-3 grid gap-4 rounded-lg border border-linie bg-papier p-4 sm:grid-cols-6">
                 <div class="sm:col-span-3"><?= $feld('rechnungsnummer', 'Rechnungsnummer *', 'required maxlength="60"') ?></div>
                 <div class="sm:col-span-3"><?= $feld('datum', 'Rechnungsdatum *', 'required', 'date') ?></div>
@@ -132,7 +139,7 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
               <p class="hilfe mt-2">Die Rechnung entsteht mit Status „Erfasst“. Dublette, Abweichung vom Angebot und Skonto prüft die Eingangsrechnung danach wie gewohnt.</p>
             <?php endif; ?>
 
-            <?php if ($schritt === 'archiv' && $geplant): ?>
+            <?php if ($schritt === 'archiv' && $geplant && $belegt === 0): ?>
               <p class="mt-1 text-sm text-leise"><?= appAn('archiv') ? 'Die Datei wird beim Eintragen revisionssicher im Archiv abgelegt (Dokumentart Buchungsbeleg mit gesetzlicher Aufbewahrungsfrist).' : 'Wird übersprungen: Die App „Archiv“ ist für eure Organisation nicht freigeschaltet.' ?></p>
             <?php endif; ?>
           </div>
@@ -141,8 +148,10 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
     </ol>
     <?php if ($offen): ?>
       <div class="flex flex-wrap items-center justify-between gap-3 border-t border-linie px-5 py-4">
-        <button form="wf-verwerfen" class="btn btn-geist" data-bestaetigen="Workflow verwerfen? Die hochgeladene Datei wird gelöscht.">Verwerfen</button>
+        <button form="wf-verwerfen" class="btn btn-geist" data-bestaetigen="Workflow verwerfen? <?= $belegt > 0 ? 'Rechnung und Datei bleiben.' : 'Die hochgeladene Datei wird gelöscht.' ?>">Verwerfen</button>
+        <?php if ($eintragbar): ?>
         <button class="btn btn-primaer" data-bestaetigen="Workflow jetzt ausführen? Die Eingangsrechnung wird eingetragen und die Datei zugeordnet<?= appAn('archiv') ? ' und im Archiv abgelegt' : '' ?>."><?= $lauf['status'] === 'fehler' ? 'Erneut versuchen' : 'Workflow ausführen' ?></button>
+        <?php endif; ?>
       </div>
     <?php endif; ?>
     </form>

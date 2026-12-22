@@ -473,7 +473,7 @@ final class OrgExport
     private function rechnungPdfs(array &$storniert): Generator
     {
         $rechnungen = new Rechnungen($this->pdo, $this->orgId);
-        $stmt = $this->pdo->prepare("SELECT id, nummer, status FROM kbs_rechnungen WHERE org_id = ? AND status <> 'entwurf' ORDER BY id");
+        $stmt = $this->pdo->prepare("SELECT id, nummer, status, art, e_xml FROM kbs_rechnungen WHERE org_id = ? AND status <> 'entwurf' ORDER BY id");
         $stmt->execute([$this->orgId]);
         $vergeben = [];
         foreach ($stmt->fetchAll() as $r) {
@@ -486,7 +486,8 @@ final class OrgExport
             $name = trim(self::sicher($nummer), '.');
             $name = $name !== '' ? $name : 'rechnung-' . (int)$r['id'];
             // Das PDF selbst trägt keinen Stornovermerk, deshalb steht er im Dateinamen (immer am Ende).
-            $zusatz = $r['status'] === 'storniert' ? '_storniert' : '';
+            // Eine Stornorechnung hat den Status „storniert“, ist selbst aber nicht aufgehoben
+            $zusatz = $r['status'] === 'storniert' && $r['art'] !== 'storno' ? '_storniert' : '';
             while (isset($vergeben[strtolower($name . $zusatz)])) { // ohne Groß-/Kleinschreibung: auch unter Windows entpackbar
                 $name .= '-' . (int)$r['id'];
             }
@@ -495,6 +496,10 @@ final class OrgExport
                 $storniert[] = $nummer;
             }
             yield "rechnungen-pdf/$name$zusatz.pdf" => $pdf;
+            // Die XRechnung so, wie sie beim Stellen entstanden ist
+            if ((string)($r['e_xml'] ?? '') !== '') {
+                yield "rechnungen-xml/$name$zusatz.xml" => (string)$r['e_xml'];
+            }
         }
     }
 
@@ -573,6 +578,7 @@ final class OrgExport
             . "                 gespeicherten Daten mit den aktuellen Angaben der Organisation erzeugt. Stornierte Rechnungen\r\n"
             . "                 erkennt man am Zusatz „_storniert“ im Dateinamen; im PDF selbst steht kein Stornovermerk.\r\n"
             . ($storniert === [] ? '' : '                 Storniert: ' . implode(', ', $storniert) . "\r\n")
+            . "rechnungen-xml/  Die E-Rechnungen (XRechnung, XML), unverändert wie beim Erzeugen gespeichert.\r\n"
             . "dateien/         Hochgeladene und archivierte Dateien im Originalformat (Logo, Briefpapier, Profilbilder, Personaldokumente,\r\n"
             . "                 Anhänge der Rechnungen, Archiv – darin auch die Anhänge der Wissensdatenbank).\r\n"
             . "wissen/          Artikel der Wissensdatenbank als Markdown, je Kategorie ein Ordner (Zusatz „_entwurf“ bzw.\r\n"
@@ -586,7 +592,7 @@ final class OrgExport
                     . "heruntergeladen hat.\r\n\r\n",
             }
             . "Tabellen\r\n--------\r\n" . implode("\r\n", $z) . "\r\n\r\n"
-            . "Rechnungen als PDF\r\n------------------\r\n" . $liste($u['rechnungen']) . "\r\n\r\n"
+            . "Rechnungen (PDF und XML)\r\n------------------------\r\n" . $liste($u['rechnungen']) . "\r\n\r\n"
             . "Dateien\r\n-------\r\n" . $liste($u['dateien']) . "\r\n";
     }
 }

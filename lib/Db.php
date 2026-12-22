@@ -59,7 +59,7 @@ final class Db
     }
 
     /** Stand des Schemas; ändert er sich, rüstet die erste Anfrage die Datenbank nach (siehe aktualisieren()). */
-    public const SCHEMA_STAND = '2026-12-21-tabellen';
+    public const SCHEMA_STAND = '2026-12-22-e-rechnung';
 
     public static function get(): PDO
     {
@@ -168,6 +168,8 @@ final class Db
         $anfragenNeu = $tabelleDa('kbs_organisationen') && !$tabelleDa('kbs_einkauf_anfragen');
         $vertraegeNeu = $tabelleDa('kbs_organisationen') && !$tabelleDa('kbs_einkauf_vertraege');
         $eingangNeu = $tabelleDa('kbs_organisationen') && !$tabelleDa('kbs_einkauf_eingangsrechnungen');
+        $erechnungNeu = $tabelleDa('kbs_kontakte') && (int)$pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME = 'kbs_kontakte' AND COLUMN_NAME = 'erechnung'")->fetchColumn() === 0;
         $bestellNeu = $tabelleDa('kbs_organisationen') && !$tabelleDa('kbs_einkauf_bestellungen');
         $ausschreibNeu = $tabelleDa('kbs_organisationen') && !$tabelleDa('kbs_einkauf_ausschreibungen');
         $controllingNeu = $tabelleDa('kbs_organisationen') && !$tabelleDa('kbs_ctl_budgets');
@@ -216,7 +218,9 @@ final class Db
             // Eingangsrechnung gehört zu einer Bestellung (3-Wege-Abgleich); ohne Fremdschlüssel, die Tabelle gab es vor dem Bestellwesen
             'kbs_einkauf_eingangsrechnungen' => ['bestellung_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER angebot_id',
                 // Zahlungsbuchung der doppelten Buchführung (EÜR: euer_buchung_id)
-                'dp_buchung_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER euer_buchung_id'],
+                'dp_buchung_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER euer_buchung_id',
+                // Mehrere Steuersätze je Rechnung (JSON); NULL = ein Satz (ust_satz)
+                'steuer' => 'TEXT NULL AFTER brutto_cent'],
             'kbs_organisationen' => [
                 'freigabe_status' => "ENUM('wartend','freigegeben','gesperrt','beendet') NOT NULL DEFAULT 'freigegeben' AFTER agent_modell",
                 'freigabe_schluessel' => 'CHAR(64) NULL DEFAULT NULL AFTER freigabe_status',
@@ -261,6 +265,8 @@ final class Db
                 'foto' => 'VARCHAR(40) NULL DEFAULT NULL AFTER notiz',
                 'kontaktperson' => 'TEXT NULL AFTER ust_id',
                 'partner' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER lieferant',
+                'erechnung' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER notiz',
+                'leitweg_id' => 'TEXT NULL AFTER erechnung',
             ],
             'kbs_crm_chancen' => [
                 'unterlagen_erstellt' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER verantwortlich_id',
@@ -281,6 +287,15 @@ final class Db
                 'art' => "ENUM('rechnung','gutschrift') NOT NULL DEFAULT 'rechnung' AFTER status",
                 'bezug_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER art',
                 'verrechnet' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER bezug_id',
+                // E-Rechnung
+                'e_stand' => 'MEDIUMTEXT NULL AFTER vorlage',
+                'e_xml' => 'MEDIUMTEXT NULL AFTER e_stand',
+                'e_geladen_am' => 'DATETIME NULL DEFAULT NULL AFTER e_xml',
+                'leistung_von' => 'DATE NULL DEFAULT NULL AFTER e_geladen_am',
+                'leistung_bis' => 'DATE NULL DEFAULT NULL AFTER leistung_von',
+                'referenz' => 'TEXT NULL AFTER leistung_bis',
+                'ust0_grund' => "VARCHAR(20) NOT NULL DEFAULT '' AFTER referenz",
+                'ust0_paragraf' => "VARCHAR(40) NOT NULL DEFAULT '' AFTER ust0_grund",
             ],
             // Eigene Workflows: Schnappschuss der Definition am Lauf (verschlüsselt, daher TEXT)
             'kbs_workflow_laeufe' => [
@@ -357,6 +372,16 @@ final class Db
                     $pdo->exec("ALTER TABLE `$tabelle` ADD COLUMN `$spalte` $definition");
                 }
             }
+        }
+        // Einmalig beim Umstieg: Kunden der Plattform erhalten E-Rechnungen (je Kunde abschaltbar).
+        if ($erechnungNeu) {
+            $pdo->exec('UPDATE kbs_kontakte k JOIN kbs_organisationen o ON o.abrechnung_kontakt_id = k.id SET k.erechnung = 1');
+        }
+        // Stornorechnung als eigene Belegart
+        $artEnum = $pdo->query("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME = 'kbs_rechnungen' AND COLUMN_NAME = 'art'")->fetchColumn();
+        if ($artEnum !== false && !str_contains((string)$artEnum, 'storno')) {
+            $pdo->exec("ALTER TABLE kbs_rechnungen MODIFY art ENUM('rechnung','gutschrift','storno') NOT NULL DEFAULT 'rechnung'");
         }
         self::lieferantennummernNachvergeben($pdo);
         // „Kunde“ und „Partner“ sind Schalter statt Rollen: bisherige Rollen wandern in den Schalter.

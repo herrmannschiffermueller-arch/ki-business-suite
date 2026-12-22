@@ -1,6 +1,6 @@
 # Upload-Liste für Hetzner – KI Business Suite
 
-Alle Pfade relativ zu `Kunden/ki-business-suite`. Stand: 2026-12-17.
+Alle Pfade relativ zu `Kunden/ki-business-suite`. Stand: 2026-12-22.
 Hochgeladen wird jeweils die Arbeitskopie. Dateien, die in mehreren Abschnitten stehen, nur einmal hochladen.
 
 ## 1. Dauerbuchungen (FIBU)
@@ -109,6 +109,83 @@ Nach dem Hochladen auf dem Server:
 - [ ] Rechtlich zu prüfen (nicht eigenmächtig geändert): AVV/Datenschutz, weil bei eingeschalteter KI-Antwort Fragen und Textstellen an den KI-Anbieter der Organisation gehen (`lib/Avv.php`, Anlage 1).
 
 Nicht im Browser bzw. mit echtem Zugang getestet: KI-Antwort mit echtem Modell, Plattform-Admin-Karte, Archiv-Knopf mit vielen Einträgen.
+
+## E-Rechnung (XRechnung): Versand und Empfang
+
+**Reihenfolge (wie in der README, für beide Teile zusammen):**
+1. Die `kbs_`-Tabellen der Server-Datenbank sichern.
+2. `schema.sql` und alle übrigen Dateien beider Teile hochladen.
+3. `lib/Db.php` **zuletzt** hochladen (Schema-Stand `2026-12-22-e-rechnung`).
+4. Eine beliebige Seite der Suite aufrufen: Die neuen Spalten werden von selbst angelegt.
+
+Nur als Ersatzweg: `KBS_KONFIG=server php bin/db-aufbauen.php --ohne-datenbank`.
+
+**Kontakte im Menü (eigene Änderung vom selben Tag):** Falls noch nicht auf dem Server, auch `includes/seitenleiste.php`, `includes/funktionen.php` und `lib/WorkflowDefinitionen.php` mitnehmen.
+
+**Zwei ältere Fehler, behoben (Doppelbuchung beim Bezahlen, „kbs1:“ in Eingaben):** `lib/Eingangsrechnungen.php`, `lib/Tresor.php`, `lib/Datensicherung.php`, `lib/TresorStatement.php`. Reihenfolge einhalten: `lib/TresorStatement.php` erst **nach** `lib/Tresor.php` hochladen, sonst schlägt jede Datenbankabfrage mit Parametern fehl.
+
+### Versand
+
+**Voraussetzung:** Diese Liste nennt nur die Dateien der E-Rechnung. Sie bauen auf früheren Änderungen auf (u. a. Rechnungsvorlage mit Briefpapier, Rechnungsanhänge, Rechnung mit KI), die nicht in dieser Liste stehen. Sind noch nicht alle davon auf dem Server, den **gesamten Stand gemeinsam** hochladen (siehe README „Auf den Server bringen“), `lib/Db.php` zuletzt – sonst drohen Fehler wie „Class not found“ in Rechnungen und Plattform-Abrechnung.
+
+**Vor dem Hochladen:** In jeder Organisation, die E-Rechnungen verschickt – zuerst in der Betreiber-Organisation –, **Telefon** und **IBAN** unter Einstellungen → Organisation eintragen. Sonst wartet die Plattform-Abrechnung bei **allen** Kunden (auch die bestehenden erhalten durch das Hochladen E-Rechnungen), mit je einer Mail an den Betreiber.
+
+Neu:
+- [ ] `lib/ERechnung.php`
+- [ ] `lib/ERechnungDaten.php`
+- [ ] `lib/ERechnungFehlt.php`
+- [ ] `lib/ERechnungXml.php`
+- [ ] `lib/Leistungszeitraum.php`
+- [ ] `rechnungen/xml.php`
+
+Geändert:
+- [ ] `assets/css/app.css`
+- [ ] `assets/js/rechnung.js`
+- [ ] `assets/js/rechnung-ki.js`
+- [ ] `kontakte/bearbeiten.php`
+- [ ] `lib/Archiv.php`
+- [ ] `lib/Kontakte.php`
+- [ ] `lib/Laender.php`
+- [ ] `lib/OrgExport.php`
+- [ ] `lib/PlattformAbrechnung.php`
+- [ ] `lib/Rechnungen.php`
+- [ ] `lib/Tresor.php`
+- [ ] `lib/WorkflowEngine.php`
+- [ ] `lib/Workflows.php`
+- [ ] `rechnungen/ansehen.php`
+- [ ] `rechnungen/bearbeiten.php`
+- [ ] `schema.sql`
+- [ ] `lib/Db.php` (**zuletzt** hochladen, siehe Reihenfolge oben)
+
+### Empfang
+
+Neu:
+- [ ] `eingangsrechnungen/aus-mail.php`
+- [ ] `lib/ERechnungAbgelehnt.php`
+- [ ] `lib/ERechnungLeser.php`
+- [ ] `lib/ERechnungUebernahme.php`
+
+Geändert:
+- [ ] `assets/css/app.css`
+- [ ] `bin/db-aufbauen.php` (nur Kopfkommentar geändert)
+- [ ] `eingangsrechnungen/ansehen.php`
+- [ ] `eingangsrechnungen/bearbeiten.php`
+- [ ] `eingangsrechnungen/hochladen.php`
+- [ ] `kommunikation/ansehen.php`
+- [ ] `workflows/rechnung-hochladen.php`
+- [ ] `lib/Archiv.php`
+- [ ] `lib/EingangsrechnungDateien.php`
+- [ ] `lib/Eingangsrechnungen.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `lib/WissenText.php`
+- [ ] `lib/WorkflowRechnungHochladen.php`
+- [ ] `schema.sql`
+- [ ] `README.md`
+- [ ] `lib/Db.php` (**zuletzt** hochladen, siehe Reihenfolge oben)
+
+Danach:
+- [ ] Eine E-Rechnung unter Eingangsrechnungen → „Rechnung hochladen“ wählen und das ausgefüllte Formular prüfen.
+- [ ] Eine beliebige Seite aufrufen, dann eine Rechnung mit Kontakt „Erhält E-Rechnungen“ stellen und die XML-Datei herunterladen.
 
 ## Danach auf dem Server
 

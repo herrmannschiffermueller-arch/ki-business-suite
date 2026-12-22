@@ -1,6 +1,7 @@
 <?php
 // Legt die Datenbank (nur lokal) und alle kbs_-Tabellen an. Wiederholbar.
-// Aufruf: php bin/db-aufbauen.php [--ohne-datenbank]   (auf dem Server mit --ohne-datenbank, dort gibt es meine_datenbank schon)
+// Aufruf: php bin/db-aufbauen.php (lokal); auf dem Server KBS_KONFIG=server php bin/db-aufbauen.php --ohne-datenbank
+// (dort gibt es meine_datenbank schon). Nach einem Upload nicht nötig: Db::aktualisieren() rüstet bei neuem SCHEMA_STAND selbst nach.
 declare(strict_types=1);
 require __DIR__ . '/../includes/bootstrap.php';
 

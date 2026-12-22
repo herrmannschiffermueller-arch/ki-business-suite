@@ -59,4 +59,30 @@ final class Laender
         }
         return $html . '<optgroup label="Weitere Länder">' . implode('', array_map($option, self::WEITERE)) . '</optgroup></select>';
     }
+
+    /**
+     * ISO-Code zum gespeicherten Wert („Deutschland – Bayern“ → DE); leer → DE, unbekannt → null. Importierte Kontakte
+     * tragen oft schon das Kürzel („DE“) oder eine andere Schreibweise.
+     */
+    public static function iso(string $wert): ?string
+    {
+        $land = trim(self::land($wert));
+        if ($land === '') {
+            return 'DE';
+        }
+        $gross = mb_strtoupper($land);
+        foreach (self::ISO as $name => $code) {
+            if ($gross === mb_strtoupper($name) || $gross === $code) {
+                return $code;
+            }
+        }
+        return match ($gross) {
+            'D', 'GERMANY' => 'DE',
+            default => null,
+        };
+    }
+
+    private const ISO = ['Deutschland' => 'DE', 'Schweiz' => 'CH', 'Österreich' => 'AT', 'Belgien' => 'BE', 'China' => 'CN', 'Dänemark' => 'DK',
+        'Frankreich' => 'FR', 'Großbritannien' => 'GB', 'Irland' => 'IE', 'Italien' => 'IT', 'Liechtenstein' => 'LI', 'Luxemburg' => 'LU',
+        'Niederlande' => 'NL', 'Polen' => 'PL', 'Schweden' => 'SE', 'Spanien' => 'ES', 'Tschechien' => 'CZ', 'USA' => 'US'];
 }

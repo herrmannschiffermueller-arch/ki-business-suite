@@ -20,12 +20,22 @@ pruefe($fremd === [], 'Kopfzeile setzt nur eigene Variablen (Präfix „kopf“)
 
 // Hauptmenü: mit Paket Vereinsverwaltung nur Übersicht, Vereinsverwaltung und KI-Assistent
 $kopfVerein = menueGruppen(['paket' => 'verein', 'fibu_modus' => 'doppik']);
-pruefe(array_column($kopfVerein, 0) === ['start', 'verein', 'wissen', 'controlling', 'werkzeuge', 'workflows', 'kommunikation', 'webagent']
-    && array_column($kopfVerein[1][3], 0) === ['Mitglieder', 'FIBU', 'Bilanz', 'GuV', 'Archiv', 'Kontakte', 'Projekte', 'Rechnungen', 'Personal'],
+pruefe(array_column($kopfVerein, 0) === ['start', 'kontakte', 'verein', 'wissen', 'controlling', 'werkzeuge', 'workflows', 'kommunikation', 'webagent']
+    && array_column($kopfVerein[2][3], 0) === ['Mitglieder', 'FIBU', 'Bilanz', 'GuV', 'Archiv', 'Projekte', 'Rechnungen', 'Personal'],
     'Menü mit Paket Vereinsverwaltung: ohne Finanzen, Vertrieb und Arbeit, mit Workflows, FIBU mit Bilanz und GuV im Pull-Down');
 $kopfPakete = array_column(menueGruppen(['paket' => 'komplett', 'fibu_modus' => 'euer']), 3, 0);
-pruefe(array_column($kopfPakete['vertrieb'], 0) === ['CRM', 'Kontakte', 'Marketing'] && array_column($kopfPakete['arbeit'], 0) === ['Projekte', 'Fahrtenbuch', 'Personal']
+pruefe(array_column($kopfPakete['vertrieb'], 0) === ['CRM', 'Marketing'] && array_column($kopfPakete['arbeit'], 0) === ['Projekte', 'Fahrtenbuch', 'Personal']
     && array_column($kopfPakete['finanzen'], 0) === ['FIBU', 'Rechnungen', 'Einkauf', 'Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Verträge', 'Ausgaben']
     && $kopfPakete['finanzen'][2][1] === null, 'Pull-Downs wie die Pakete: Finanzen mit Abschnitt Einkauf, Vertrieb mit Marketing, Arbeit');
-pruefe(array_column(menueGruppen(['paket' => null, 'fibu_modus' => 'euer']), 0) === ['start', 'finanzen', 'vertrieb', 'arbeit', 'wissen', 'controlling', 'werkzeuge', 'workflows', 'kommunikation', 'webagent'],
+pruefe(array_column(menueGruppen(['paket' => null, 'fibu_modus' => 'euer']), 0) === ['start', 'kontakte', 'finanzen', 'vertrieb', 'arbeit', 'wissen', 'controlling', 'werkzeuge', 'workflows', 'kommunikation', 'webagent'],
     'Menü ohne Paket: Finanzen (mit Abschnitt Einkauf), Vertrieb, Arbeit, Workflows, KI-Assistent');
+
+// Kontakte steht eigenständig auf der obersten Ebene, in der Seitenleiste direkt unter der Übersicht
+require_once KBS_WURZEL . '/includes/seitenleiste.php';
+pruefe((WorkflowDefinitionen::bereichGruppen(['paket' => 'komplett', 'fibu_modus' => 'euer'])['Kontakte'] ?? []) === ['kontakte' => 'Kontakte'],
+    'Workflows: „Kontakte“ bleibt als Bereich wählbar');
+$kopfLeiste = seitenleisteHtml([['start', 'Übersicht', 'index.php', []], ['kontakte', 'Kontakte', 'kontakte/index.php', []],
+    ['vertrieb', 'Vertrieb', null, [['CRM', 'crm/index.php', 'crm', null]]]], 'kontakte');
+$kopfOben = strstr($kopfLeiste, '<details', true);
+pruefe(str_contains($kopfOben, 'kontakte/index.php') && strpos($kopfOben, 'kontakte/index.php') > strpos($kopfOben, '>Übersicht<')
+    && preg_match('/kontakte\/index\.php"[^>]*aria-current="page"/', $kopfOben) === 1, 'Seitenleiste: Kontakte oben, außerhalb der Kategorien, aktiv markiert');

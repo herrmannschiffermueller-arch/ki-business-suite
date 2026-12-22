@@ -14,6 +14,9 @@ declare(strict_types=1);
  *
  * Format eines verschlüsselten Werts: „kbs1:<org_id>:<base64(iv · tag · geheimtext)>“. Leere Texte bleiben leer.
  * Gelesen wird automatisch: TresorStatement entschlüsselt beim Abholen jeder Zeile alle Werte mit diesem Präfix.
+ * Als Geheimtext gilt nur, was diese Form hat (Präfix, Nummer der Organisation, mindestens 40 Zeichen); „kbs1:x“ ist Text.
+ * Eingaben, die die Form haben, aber nicht echt sind, werden beim Schreiben entschärft („kbs1;…“), sonst ließe sich die
+ * ganze Liste nicht mehr lesen (zu() und TresorStatement::execute()).
  * Geschrieben wird mit Tresor::werteZu() bzw. Tresor::zu(). Suchen, Sortieren und Summieren über verschlüsselte
  * Spalten geschieht deshalb in PHP, nicht in SQL.
  */
@@ -21,6 +24,7 @@ final class Tresor
 {
     public const PRAEFIX = 'kbs1:';
     private const KEK_PRAEFIX = 'kek1:';
+    private const FORM = '/^kbs1:\d+:.{40}/s';
 
     /** Verschlüsselte Spalten je Tabelle (für Schreiben, Migration und Dokumentation). */
     public const SPALTEN = [
@@ -28,7 +32,7 @@ final class Tresor
             'steuernummer', 'handelsregister', 'geschaeftsfuehrung', 'bank', 'iban', 'bic'],
         'kbs_benutzer' => ['name', 'email', 'mail_adresse', 'funktion', 'telefon', 'termin_url'],
         'kbs_kontakte' => ['anrede', 'vorname', 'nachname', 'firmenname', 'position', 'email', 'rechnungsmail', 'telefon', 'mobil', 'fax', 'strasse', 'plz', 'ort', 'land',
-            'website', 'ust_id', 'notiz', 'kontaktperson'],
+            'website', 'ust_id', 'notiz', 'kontaktperson', 'leitweg_id'],
         'kbs_crm_chancen' => ['titel', 'wert', 'naechster_schritt', 'notiz'],
         'kbs_dauerbuchungen' => ['bezeichnung', 'buchungstext', 'brutto', 'letzter_fehler'],
         'kbs_dp_anlagen' => ['bezeichnung', 'betrag'],
@@ -48,7 +52,7 @@ final class Tresor
         'kbs_aufgaben' => ['titel', 'beschreibung'],
         'kbs_zeiten' => ['stunden', 'text'],
         'kbs_agil_projekte' => ['name', 'daten'],
-        'kbs_rechnungen' => ['empfaenger', 'leistungsdatum', 'betreff', 'einleitung', 'schluss', 'netto', 'ust', 'brutto', 'versendet_an', 'vorlage'],
+        'kbs_rechnungen' => ['empfaenger', 'leistungsdatum', 'betreff', 'einleitung', 'schluss', 'netto', 'ust', 'brutto', 'versendet_an', 'vorlage', 'e_stand', 'e_xml', 'referenz'],
         'kbs_rechnung_vorlagen' => ['vorlage'],
         'kbs_rechnung_positionen' => ['text', 'menge', 'einheit', 'einzelpreis'],
         'kbs_rechnung_anhaenge' => ['name'],
@@ -174,32 +178,57 @@ final class Tresor
 
     public static function istVerschluesselt(mixed $wert): bool
     {
-        return is_string($wert) && str_starts_with($wert, self::PRAEFIX);
+        return is_string($wert) && str_starts_with($wert, self::PRAEFIX) && preg_match(self::FORM, $wert) === 1;
     }
 
-    /** Verschlüsselt einen Wert für die Organisation. null und '' bleiben, bereits Verschlüsseltes bleibt. */
+    /** Lässt sich der Wert wirklich entschlüsseln, auf Wunsch nur mit dem Schlüssel dieser Organisation? */
+    private static function echt(string $wert, ?int $orgId = null): bool
+    {
+        if ($orgId !== null && !str_starts_with($wert, self::PRAEFIX . $orgId . ':')) {
+            return false;
+        }
+        try {
+            self::auf($wert);
+            return true;
+        } catch (PDOException $e) {
+            throw $e; // eine gestörte Datenbank macht echten Geheimtext nicht unecht
+        } catch (RuntimeException) {
+            return false;
+        }
+    }
+
+    /** Macht aus nachgebildetem Geheimtext gewöhnlichen Text; alles andere bleibt, wie es ist. */
+    public static function entschaerfen(mixed $wert): mixed
+    {
+        return self::istVerschluesselt($wert) && !self::echt($wert) ? 'kbs1;' . substr($wert, strlen(self::PRAEFIX)) : $wert;
+    }
+
+    /** Verschlüsselt einen Wert für die Organisation. null und '' bleiben, ihr eigener echter Geheimtext auch. */
     public static function zu(int $orgId, mixed $wert): ?string
     {
         if ($wert === null) {
             return null;
         }
         $text = (string)$wert;
-        if ($text === '' || self::istVerschluesselt($text)) {
+        if ($text === '') {
             return $text;
+        }
+        if (self::istVerschluesselt($text)) {
+            if (self::echt($text, $orgId)) {
+                return $text;
+            }
+            $text = 'kbs1;' . substr($text, strlen(self::PRAEFIX));
         }
         return self::PRAEFIX . $orgId . ':' . self::aesZu($text, self::schluesselFuer($orgId), "kbs-org:$orgId");
     }
 
-    /** Entschlüsselt einen Wert; alles ohne Präfix kommt unverändert zurück. */
+    /** Entschlüsselt einen Wert; was kein Geheimtext ist, kommt unverändert zurück. */
     public static function auf(mixed $wert): mixed
     {
         if (!self::istVerschluesselt($wert)) {
             return $wert;
         }
         $teile = explode(':', $wert, 3);
-        if (count($teile) !== 3 || !ctype_digit($teile[1])) {
-            throw new RuntimeException('Ein verschlüsselter Wert hat ein unbekanntes Format.');
-        }
         $orgId = (int)$teile[1];
         return self::aesAuf($teile[2], self::schluesselFuer($orgId), "kbs-org:$orgId");
     }

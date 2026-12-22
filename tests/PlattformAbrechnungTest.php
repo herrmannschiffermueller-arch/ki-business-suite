@@ -36,7 +36,7 @@ $zeile = function (int $org, string $schluessel) use ($pdo): ?array {
 };
 
 // Betreiber-Organisation mit Anschrift, Steuernummer, EÜR und Komplettes Paket
-[$betreiber] = testOrg($pdo, 'pa-betr', 'euer', ['steuernummer' => '203/999/11111', 'iban' => 'DE89370400440532013000']);
+[$betreiber] = testOrg($pdo, 'pa-betr', 'euer', ['steuernummer' => '203/999/11111', 'iban' => 'DE89370400440532013000', 'telefon' => '09861 99999']);
 $pdo->prepare('UPDATE kbs_organisationen SET kennung = ? WHERE id = ?')->execute([KBS_EIGENE_ORG, $betreiber]);
 Apps::paketeSpeichern($pdo, $betreiber, ['komplett']);
 $rechnungen = new Rechnungen($pdo, $betreiber);
@@ -80,8 +80,8 @@ $adminJahr = KundeWerden::admin($pdo, $jaehrlich);
 $mails = $an($adminJahr['email']);
 pruefe(count($mails) === 1 && $mails[0][1]['von'] === Mail::noreply() && $mails[0][1]['cc'] === [Freigabe::empfaenger()],
     'Eine Mail an den Admin, von noreply, Kopie an den Betreiber');
-pruefe(count($mails[0][2] ?? []) === 1 && str_starts_with((string)$mails[0][2][0]['inhalt'], '%PDF') && $mails[0][2][0]['name'] === $r['nummer'] . '.pdf',
-    'Rechnungs-PDF im Anhang');
+pruefe(count($mails[0][2] ?? []) === 2 && str_starts_with((string)$mails[0][2][0]['inhalt'], '%PDF') && $mails[0][2][0]['name'] === $r['nummer'] . '.pdf'
+    && $mails[0][2][1]['name'] === $r['nummer'] . '.xml', 'Rechnungs-PDF und XRechnung im Anhang');
 pruefe($r['versendet_am'] !== null && $r['versendet_an'] === $adminJahr['email'] && $j['versendet_am'] !== null, 'Versand an der Rechnung vermerkt');
 $kontakt = (new Kontakte($pdo, $betreiber))->nachId((int)$r['kontakt_id']);
 $kundenOrg = $orgs->nachId($jaehrlich);

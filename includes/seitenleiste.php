@@ -146,7 +146,7 @@ function seitenleisteHtml(array $menue, string $app, array $zaehler = [], ?array
             . '</summary><div class="ml-2 border-l border-linie pb-1 pl-2">' . $inhalt . '</div></details>';
     };
 
-    // Übersicht, Kommunikation und KI-Assistent stehen oben, danach die Kategorien (die Überschrift „Einkauf“ aus dem Pull-Down Finanzen
+    // Übersicht, Kontakte, Kommunikation und KI-Assistent stehen oben, danach die Kategorien (die Überschrift „Einkauf“ aus dem Pull-Down Finanzen
     // ist eine eigene), die Workflows unter „Automatisierung“ und die Einstellungen
     $einzeln = [];
     $kategorien = [];
@@ -176,7 +176,7 @@ function seitenleisteHtml(array $menue, string $app, array $zaehler = [], ?array
         $kategorien['Automatisierung'][] = $einzeln['workflows'];
     }
     $oben = '';
-    foreach (['start', 'kommunikation', 'webagent'] as $schluessel) {
+    foreach (['start', 'kontakte', 'kommunikation', 'webagent'] as $schluessel) {
         if ($schluessel === 'kommunikation') {
             $oben .= $kommunikation === [] ? '' : $kategorie('Kommunikation', $kommunikation, $schluessel);
             continue;

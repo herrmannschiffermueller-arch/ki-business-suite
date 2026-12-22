@@ -76,12 +76,6 @@
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
   body { @apply bg-papier font-text text-text antialiased; font-feature-settings: "tnum" 0; }
-  /* Leichtes, grobes Gittermuster auf dem Seitenhintergrund, in der Textfarbe des Themas; im Druck setzt „background“ es zurück. */
-  body {
-    --gitter-linie: color-mix(in srgb, var(--kbs-tinte) 3%, transparent);
-    background-image: linear-gradient(to right, var(--gitter-linie) 1px, transparent 1px), linear-gradient(to bottom, var(--gitter-linie) 1px, transparent 1px);
-    background-size: 48px 48px;
-  }
   h1, h2, h3 { @apply font-kopf text-tinte; letter-spacing: -0.01em; }
   .zahl, td.zahl, th.zahl { font-variant-numeric: tabular-nums; @apply text-right whitespace-nowrap; }
   a { @apply underline-offset-2; }
@@ -432,22 +426,21 @@ input[type="checkbox"]:disabled { opacity: .5; cursor: not-allowed; }
 .zeichenzaehler { margin-top: .25rem; text-align: right; font-size: .75rem; line-height: 1rem; font-variant-numeric: tabular-nums; color: var(--kbs-leise); }
 .zeichenzaehler-voll { color: var(--kbs-akzent-lesbar); font-weight: 600; }
 
-/* Hintergrundbild auf allen Seiten: feststehend und unscharf; der Überstand verhindert helle Ränder durch die Unschärfe. */
-body::before { content: ""; position: fixed; inset: -24px; z-index: -1; pointer-events: none; background: url("../img/bg-register.webp") center / cover no-repeat; filter: blur(12px); }
-/* Was nicht auf Karten steht, bekommt eine helle Fläche, damit es lesbar bleibt. Die Übersicht besteht aus Karten und bleibt ohne. */
-#inhalt:not(:has([data-woche])), body > main:not(.min-h-screen), main > .max-w-sm, .min-h-screen > * > .max-w-sm { background-color: color-mix(in srgb, var(--color-flaeche) 85%, transparent); border-radius: 1rem; }
-#inhalt:not(:has([data-woche])), body > main:not(.min-h-screen) { width: calc(100% - 1.5rem); margin-block: .75rem; }
-main > .max-w-sm, .min-h-screen > * > .max-w-sm { padding: 1.5rem; }
-#inhalt + footer { width: calc(100% - 1.5rem); margin: 0 auto .75rem; padding-block: .75rem; border-radius: .75rem; background-color: color-mix(in srgb, var(--color-flaeche) 85%, transparent); }
-.lg\:flex > div > .border-b { background-color: color-mix(in srgb, var(--color-flaeche) 85%, transparent); }
-/* Feste Titelzeile (ab Desktop-Breite sticky unter der Kopfzeile): bisherige Farbe (85 % Fläche über dem Hintergrundbild), aber
-   deckend – das Mittel des Hintergrundbilds ist fest eingerechnet, damit der scrollende Inhalt die Farbe nicht verändert. */
-.lg\:flex > div > #seitenkopf.border-b { background-color: color-mix(in srgb, var(--color-flaeche) 85%, rgb(62 95 116)); }
-#inhalt [class*="bg-akzent-hauch/60"] { background-color: color-mix(in srgb, var(--kbs-akzent) 8%, #fff); }
-@media print { body::before { display: none; } #inhalt, body > main { background: none; } }
-/* Anmeldung und Registrierung: statt des Bildes ein dezentes Sechseck-Netz in der Logoform, zur Mitte hin ausgeblendet. */
-.waben, body.waben-seite::before { --waben-grau: color-mix(in srgb, var(--kbs-papier) 80%, #8b919c);
+/* Ohne Seitenhintergrund, Inhalt über die ganze Breite: Formulare und Karten nutzen den vollen Platz (Chat ausgenommen). */
+#inhalt :is(div, form, section, fieldset):not(.wa):is(.max-w-lg, .max-w-xl, .max-w-2xl, .max-w-3xl, .max-w-4xl, .max-w-5xl, .max-w-6xl),
+body > main.mx-auto, body > main > .mx-auto.max-w-4xl { max-width: none; }
+/* Kleine Dialoge (Passwort) behalten ihre Karte. */
+main > .max-w-sm, .min-h-screen > * > .max-w-sm { padding: 1.5rem; background-color: var(--color-flaeche); border-radius: 1rem; }
+@media print { #inhalt, body > main { background: none; } }
+.waben { --waben-grau: color-mix(in srgb, var(--kbs-papier) 80%, #8b919c);
   background: radial-gradient(farthest-side, var(--waben-grau) 55%, transparent), url("../img/waben.svg") var(--waben-grau); }
-body.waben-seite::before { inset: 0; filter: none; }
-body:has(.waben)::before { display: none; }
-.min-h-screen > .waben > .max-w-sm { background-color: var(--color-flaeche); border: 1px solid var(--kbs-linie); }
+/* Anmeldung: die Maske füllt die ganze rechte Fläche, ohne Kasten auf grauem Grund. */
+/* Registrierung: Lichter in Blau und Braun wie auf der Website. */
+body.waben-seite::before { content: ""; position: fixed; inset: -96px; z-index: -1; pointer-events: none; background: #070b24 url("../img/anmelde-licht.webp") center / 100% 100% no-repeat; filter: blur(48px) saturate(1.3) brightness(0.42); }
+@media print { body.waben-seite::before { display: none; } }
+.min-h-screen > .waben { background: var(--color-flaeche); }
+/* Anmelden-Knopf: Blau, beim Überfahren Verlauf von Blau nach Braun wie die Lichter der Anmeldeseite. */
+.btn-anmelden { background-image: linear-gradient(100deg, var(--color-primaer) 0 50%, #43304a 72%, #7a4a2b); background-size: 200% 100%; background-position: 0 0; transition: background-position .45s cubic-bezier(0.16, 1, 0.3, 1); }
+.btn-anmelden:hover { background-position: 100% 0; }
+@media (prefers-reduced-motion: reduce) { .btn-anmelden { transition: none; } }
+.anmelde-licht { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: fill; filter: blur(48px) saturate(1.3) brightness(0.42); transform: scale(1.2); opacity: 0.85; }

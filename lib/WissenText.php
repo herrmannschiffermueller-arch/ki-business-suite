@@ -25,6 +25,8 @@ final class WissenText
                 str_contains($mime, 'wordprocessingml') || $endung === 'docx' => self::docx($inhalt),
                 str_contains($mime, 'opendocument.text') || $endung === 'odt' => self::odt($inhalt),
                 str_contains($mime, 'spreadsheetml') || $endung === 'xlsx' => self::xlsx($inhalt),
+                // XML ohne Deklaration galt vor der Erkennung als application/xml als Text und bleibt durchsuchbar
+                $mime === 'application/xml' && !preg_match('/^(\xEF\xBB\xBF)?\s*<\?xml/', substr($inhalt, 0, 1024)),
                 in_array($mime, ['text/plain', 'text/csv', 'text/markdown'], true) || in_array($endung, ['txt', 'csv', 'md'], true) => self::klartext($inhalt),
                 default => null,
             };

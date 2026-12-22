@@ -163,6 +163,8 @@ CREATE TABLE IF NOT EXISTS kbs_kontakte (
   partner TINYINT(1) NOT NULL DEFAULT 0,
   lieferantennummer VARCHAR(20) NULL DEFAULT NULL,
   `notiz` TEXT NULL,
+  erechnung TINYINT(1) NOT NULL DEFAULT 0,        -- erhält E-Rechnungen (Firma oder Person ohne Firma)
+  `leitweg_id` TEXT NULL,                     -- Behörden: Leitweg-ID, schaltet die E-Rechnung ein
   foto VARCHAR(40) NULL DEFAULT NULL,         -- Dateiname des Fotos/Logos unter daten/kontaktfotos (verschlüsselt abgelegt)
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   geaendert_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -407,7 +409,7 @@ CREATE TABLE IF NOT EXISTS kbs_rechnungen (
   `leistungsdatum` TEXT NOT NULL,
   faellig_am DATE NOT NULL,
   status ENUM('entwurf','offen','bezahlt','storniert') NOT NULL DEFAULT 'entwurf',
-  art ENUM('rechnung','gutschrift') NOT NULL DEFAULT 'rechnung',  -- Gutschrift = Rechnungskorrektur zur Rechnung bezug_id
+  art ENUM('rechnung','gutschrift','storno') NOT NULL DEFAULT 'rechnung',  -- Gutschrift = Rechnungskorrektur zur Rechnung bezug_id
   bezug_id INT UNSIGNED NULL DEFAULT NULL,
   verrechnet TINYINT(1) NOT NULL DEFAULT 0,  -- Gutschrift mit der offenen Ursprungsrechnung verrechnet statt ausgezahlt
   `betreff` TEXT NOT NULL,
@@ -421,6 +423,14 @@ CREATE TABLE IF NOT EXISTS kbs_rechnungen (
   versendet_am DATETIME NULL DEFAULT NULL,
   `versendet_an` TEXT NULL,
   `vorlage` MEDIUMTEXT NULL,  -- beim Stellen festgehaltene Rechnungsvorlage (JSON, verschlüsselt)
+  `e_stand` MEDIUMTEXT NULL,  -- beim Stellen festgehaltene Absender- und Empfängerdaten (JSON, verschlüsselt)
+  `e_xml` MEDIUMTEXT NULL,    -- E-Rechnung (XRechnung), einmal erzeugt und dann unverändert (verschlüsselt)
+  e_geladen_am DATETIME NULL DEFAULT NULL,
+  leistung_von DATE NULL DEFAULT NULL,
+  leistung_bis DATE NULL DEFAULT NULL,
+  `referenz` TEXT NULL,       -- Bestellnummer / Referenz des Kunden
+  ust0_grund VARCHAR(20) NOT NULL DEFAULT '',
+  ust0_paragraf VARCHAR(40) NOT NULL DEFAULT '',
   chance_id INT UNSIGNED NULL DEFAULT NULL,
   projekt_id INT UNSIGNED NULL DEFAULT NULL,
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -1192,6 +1202,7 @@ CREATE TABLE IF NOT EXISTS kbs_einkauf_eingangsrechnungen (
   netto_cent BIGINT UNSIGNED NOT NULL,
   ust_satz TINYINT UNSIGNED NOT NULL DEFAULT 19,
   brutto_cent BIGINT UNSIGNED NOT NULL,
+  steuer TEXT NULL,
   skonto_prozent DECIMAL(4,1) NOT NULL DEFAULT 0,
   skonto_tage SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   status ENUM('erfasst','geprueft','freigegeben','bezahlt') NOT NULL DEFAULT 'erfasst',

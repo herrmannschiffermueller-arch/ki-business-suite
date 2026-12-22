@@ -11,6 +11,8 @@ if ($r === null) {
     exit('Rechnung nicht gefunden.');
 }
 
+$eRechnung = new ERechnung(db(), $orgId);
+
 if (istPost()) {
     csrfPruefen();
     try {
@@ -30,11 +32,20 @@ if (istPost()) {
             case 'mail':
                 ini_set('memory_limit', '256M'); // PDF und Anhänge liegen beim Versand im Speicher
                 $rech->perMailSenden($id, (string)($_POST['an'] ?? ''), (string)($_POST['betreff'] ?? ''), (string)($_POST['text'] ?? ''), $ich['benutzer_id'], (string)$ich['benutzer']['name'],
-                    (array)($_POST['anhang'] ?? [])); // ohne Häkchen: nur das PDF
+                    (array)($_POST['anhang'] ?? []), !empty($_POST['erechnung'])); // ohne Häkchen: nur das PDF
                 flash('Rechnung per E-Mail an ' . trim((string)$_POST['an']) . ' gesendet.');
                 break;
+            case 'bestaetigen':
+                $eRechnung->bestaetigen($id, (string)($_POST['ust0_grund'] ?? ''), (string)($_POST['ust0_paragraf'] ?? ''),
+                    (string)($_POST['leistung_von'] ?? ''), (string)($_POST['leistung_bis'] ?? ''));
+                flash('Die E-Rechnung ist erzeugt.');
+                break;
             case 'stornieren':
-                $rech->stornieren($id);
+                $storno = $rech->stornieren($id);
+                if ($storno !== null) {
+                    flash('Storniert. Die E-Rechnung war schon herausgegeben, deshalb gibt es diese Stornorechnung – bitte an den Kunden senden.');
+                    umleiten('rechnungen/ansehen.php', ['id' => $storno]);
+                }
                 flash('Rechnung storniert.');
                 break;
             case 'loeschen':
@@ -52,13 +63,16 @@ if (istPost()) {
 
 // Gutschrift: Beträge positiv mit Gutschrift-Überschrift, Bezug auf die Ursprungsrechnung
 $gutschrift = $r['art'] === 'gutschrift';
-$vz = $gutschrift ? -1 : 1;
+$storno = $r['art'] === 'storno';
+$korrektur = $gutschrift || $storno;
+$vz = $rech->vorzeichen($r);
 $bezug = $rech->bezug($r);
-$summen = $gutschrift ? Rechnungen::betraege($rech->summenJeSatz($r)) : $rech->summenJeSatz($r);
+$summen = $vz < 0 ? Rechnungen::betraege($rech->summenJeSatz($r)) : $rech->summenJeSatz($r);
 $verrechnet = $gutschrift ? 0 : $rech->verrechnet($id);
 $anhangListe = (new RechnungAnhaenge(db(), $orgId))->liste($id);
 $zusatzSkripte = ['js/rechnung-anhang.js'];
-$wort = $gutschrift ? 'Gutschrift' : 'Rechnung';
+$wort = $storno ? 'Stornorechnung' : ($gutschrift ? 'Gutschrift' : 'Rechnung');
+$sendbar = in_array($r['status'], ['offen', 'bezahlt'], true) || $storno;
 $titel = $r['nummer'] ? $wort . ' ' . $r['nummer'] : $wort . 'sentwurf';
 $app = 'rechnungen';
 $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('rechnungen/pdf.php', ['id' => $id])) . '" target="_blank" rel="noopener">PDF ansehen</a>'
@@ -66,6 +80,21 @@ $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('rechnungen/pdf.php', [
 // Gestellte Rechnungen liegen als PDF im Archiv (App „Archiv“)
 if (appAn('archiv') && (new Archiv(db(), $orgId))->zuBezug('rechnung', $id) !== []) {
     $kopfAktionen .= '<a class="btn btn-rand" href="' . e(url('archiv/index.php', ['bezug' => 'rechnung-' . $id])) . '">Im Archiv</a>';
+}
+// E-Rechnung: vorhanden bzw. erzeugbar, oder bei alten Rechnungen erst nach Bestätigung der übernommenen Daten
+$xmlDa = (string)($r['e_xml'] ?? '') !== '';
+$gestellt = $r['status'] !== 'entwurf';
+$vorschau = $gestellt && !$xmlDa ? $eRechnung->vorschau($id) : null;
+$xmlMoeglich = $xmlDa || ($gestellt && in_array($r['status'], ['offen', 'bezahlt'], true) && ((string)($r['e_stand'] ?? '') !== '' || $vorschau !== null));
+$offen = $xmlMoeglich && !$xmlDa ? ($vorschau ?? $eRechnung->offen($r)) : ['brauchtGrund' => false, 'brauchtZeitraum' => false];
+$bestaetigenNoetig = in_array($r['status'], ['offen', 'bezahlt'], true) && ($vorschau !== null || $offen['brauchtGrund'] || $offen['brauchtZeitraum']);
+$erhaelt = $eRechnung->erhaelt($r);
+// Hinweis zur Pflicht ab 2027: inländische Firma ohne Häkchen
+$rKontakt = !empty($r['kontakt_id']) ? (new Kontakte(db(), $orgId))->nachId((int)$r['kontakt_id']) : null;
+$pflichtHinweis = !$erhaelt && $rKontakt !== null && ($rKontakt['typ'] === 'firma' || !empty($rKontakt['firma_id']))
+    && Laender::iso((string)($rKontakt['typ'] === 'firma' ? $rKontakt['land'] : ((new Kontakte(db(), $orgId))->nachId((int)$rKontakt['firma_id'])['land'] ?? ''))) === 'DE';
+if ($xmlMoeglich && !$bestaetigenNoetig) {
+    $kopfAktionen .= '<a class="btn btn-rand" href="' . e(url('rechnungen/xml.php', ['id' => $id])) . '">XRechnung herunterladen</a>';
 }
 require __DIR__ . '/../includes/kopf.php';
 $ueber = !$gutschrift && $r['status'] === 'offen' && $r['faellig_am'] < date('Y-m-d');
@@ -83,7 +112,7 @@ $euerKonten = appAn('fibu') && $ich['org']['fibu_modus'] === 'euer' ? (new Euer(
         <dt class="text-leise">Nummer</dt><dd class="text-right font-medium text-tinte"><?= e($r['nummer'] ?? '– (Entwurf)') ?></dd>
         <dt class="text-leise">Datum</dt><dd class="text-right"><?= datumDe($r['datum']) ?></dd>
         <dt class="text-leise">Leistung</dt><dd class="text-right"><?= e($r['leistungsdatum'] ?: datumDe($r['datum'])) ?></dd>
-        <?php if ($gutschrift): ?>
+        <?php if ($korrektur): ?>
           <dt class="text-leise">Zur Rechnung</dt><dd class="text-right"><?php if ($bezug !== null): ?><a href="<?= e(url('rechnungen/ansehen.php', ['id' => $bezug['id']])) ?>"><?= e($bezug['nummer']) ?></a> vom <?= datumDe($bezug['datum']) ?><?php endif; ?></dd>
         <?php else: ?>
           <dt class="text-leise">Fällig</dt><dd class="text-right <?= $ueber ? 'font-medium text-minus' : '' ?>"><?= datumDe($r['faellig_am']) ?></dd>
@@ -110,7 +139,7 @@ $euerKonten = appAn('fibu') && $ich['org']['fibu_modus'] === 'euer' ? (new Euer(
       <?php foreach ($summen['je_satz'] as $satz => $s): if ($satz > 0): ?>
         <div class="flex justify-between text-leise"><dt><?= $satz ?> % USt</dt><dd class="zahl"><?= geld($s['ust']) ?></dd></div>
       <?php endif; endforeach; ?>
-      <div class="flex justify-between border-t border-linie pt-2 text-base font-semibold text-tinte"><dt><?= $gutschrift ? 'Gutschriftsbetrag' : 'Rechnungsbetrag' ?></dt><dd class="zahl"><?= geld($summen['brutto']) ?></dd></div>
+      <div class="flex justify-between border-t border-linie pt-2 text-base font-semibold text-tinte"><dt><?= $storno ? 'Stornobetrag' : ($gutschrift ? 'Gutschriftsbetrag' : 'Rechnungsbetrag') ?></dt><dd class="zahl"><?= geld($summen['brutto']) ?></dd></div>
     </dl>
     <?php if ($gutschrift): ?><p class="px-6 pb-6 text-sm sm:px-8 sm:pb-8"><?= e($r['schluss'] ?: $rech->gutschriftSchluss($r)) ?></p><?php endif; ?>
   </article>
@@ -159,7 +188,32 @@ $euerKonten = appAn('fibu') && $ich['org']['fibu_modus'] === 'euer' ? (new Euer(
       ?>
     </section>
 
-    <?php if (in_array($r['status'], ['offen', 'bezahlt'], true)): $mv = $rech->mailVorgabe($r); ?>
+    <?php if ($bestaetigenNoetig): ?>
+      <section class="karte p-5">
+        <form method="post" class="space-y-3"><?= csrfFeld() ?><input type="hidden" name="aktion" value="bestaetigen">
+          <h2 class="font-text text-sm font-semibold text-tinte">Daten für die E-Rechnung bestätigen</h2>
+          <?php if ($vorschau !== null): $vk = $vorschau['stand']['verkaeufer']; $kk = $vorschau['stand']['kaeufer']; ?>
+            <p class="text-sm text-leise">Diese Rechnung wurde ohne E-Rechnung gestellt. Übernommen werden die heutigen Daten:</p>
+            <dl class="space-y-2 text-sm">
+              <dt class="text-leise">Absender</dt><dd><?= e(implode(', ', array_filter([$vk['name'], $vk['strasse'], trim($vk['plz'] . ' ' . $vk['ort']), $vk['ust_id'] ?: $vk['steuernummer'], $vk['iban'], $vk['telefon'], $vk['email']]))) ?></dd>
+              <dt class="text-leise">Empfänger</dt><dd><?= e(implode(', ', array_filter([$kk['name'], $kk['zusatz'], $kk['strasse'], trim($kk['plz'] . ' ' . $kk['ort']), $kk['ust_id'], $kk['email']]))) ?></dd>
+            </dl>
+          <?php endif; ?>
+          <?php if ($offen['brauchtGrund']): ?>
+            <div><label class="label" for="b-grund">Grund für 0 % Umsatzsteuer</label><select class="select" id="b-grund" name="ust0_grund" required><?= optionen(Rechnungen::UST0_GRUENDE, (string)$r['ust0_grund']) ?></select></div>
+            <div><label class="label" for="b-paragraf">Nummer zu § 4 UStG</label><input class="input" id="b-paragraf" name="ust0_paragraf" value="<?= e((string)$r['ust0_paragraf']) ?>" maxlength="40" placeholder="nur bei § 4"></div>
+          <?php endif; ?>
+          <?php if ($offen['brauchtZeitraum']): ?>
+            <p class="text-sm text-leise">Leistungsangabe der Rechnung: „<?= e($r['leistungsdatum']) ?>“</p>
+            <div><label class="label" for="b-von">Leistung von</label><input class="input" type="date" id="b-von" name="leistung_von" required></div>
+            <div><label class="label" for="b-bis">bis (bei Zeitraum)</label><input class="input" type="date" id="b-bis" name="leistung_bis"></div>
+          <?php endif; ?>
+          <button class="btn btn-primaer w-full">Bestätigen und XRechnung erzeugen</button>
+        </form>
+      </section>
+    <?php endif; ?>
+
+    <?php if ($sendbar): $mv = $rech->mailVorgabe($r); ?>
       <details class="karte p-5" data-bleibt <?= $r['versendet_am'] ? '' : 'open' ?>>
         <summary class="cursor-pointer font-text text-sm font-semibold text-tinte"><?= $r['versendet_am'] ? 'Erneut per E-Mail senden' : 'Per E-Mail senden' ?></summary>
         <form method="post" class="mt-3 space-y-3"><?= csrfFeld() ?><input type="hidden" name="aktion" value="mail">
@@ -177,6 +231,10 @@ $euerKonten = appAn('fibu') && $ich['org']['fibu_modus'] === 'euer' ? (new Euer(
               <p class="hilfe">Zusammen mit dem PDF höchstens <?= RechnungAnhaenge::MAX_MAIL_BYTES / 1048576 ?> MB.</p>
             </fieldset>
           <?php endif; ?>
+          <?php if ($xmlMoeglich): ?>
+            <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="erechnung" value="1" class="size-4" <?= $erhaelt || $storno ? 'checked' : '' ?>> XRechnung mitsenden</label>
+          <?php endif; ?>
+          <?php if ($pflichtHinweis): ?><p class="hilfe">Ab 2027 ist für inländische Unternehmen häufig eine E-Rechnung vorgeschrieben.</p><?php endif; ?>
           <p class="hilfe">Mit <?= e($r['nummer']) ?>.pdf im Anhang.</p>
           <button class="btn btn-primaer w-full" data-bestaetigen="<?= $wort ?> jetzt an den Kunden senden?">Senden</button>
         </form>

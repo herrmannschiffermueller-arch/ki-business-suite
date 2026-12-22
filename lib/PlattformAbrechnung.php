@@ -500,6 +500,9 @@ final class PlattformAbrechnung
         $betreiberId = (int)$this->betreiber()['id'];
         try {
             $rechnungId = $z['rechnung_id'] !== null ? (int)$z['rechnung_id'] : $this->rechnungErstellen($id, $betreiberId, $heute);
+        } catch (ERechnungFehlt $ex) {
+            $this->wartet($z, $ex->getMessage());
+            return false;
         } catch (Throwable $ex) {
             $this->fehlschlag($z, 'Rechnung nicht erstellt: ' . $ex->getMessage());
             return false;
@@ -626,7 +629,8 @@ final class PlattformAbrechnung
         if ($alt !== null) {
             return $kontakte->speichern($altId, array_merge($alt, $daten));
         }
-        $id = $kontakte->speichern(null, $daten);
+        // Neue Plattform-Kunden erhalten E-Rechnungen; eine spätere Abschaltung am Kontakt bleibt
+        $id = $kontakte->speichern(null, $daten + ['erechnung' => 1]);
         $this->pdo->prepare('UPDATE kbs_organisationen SET abrechnung_kontakt_id = ? WHERE id = ?')->execute([$id, (int)$org['id']]);
         return $id;
     }
@@ -646,8 +650,16 @@ final class PlattformAbrechnung
         $name = (string)($stmt->fetchColumn() ?: $z['org_kennung']);
         $mail = $r['art'] === 'gutschrift' ? $this->gutschriftMail($r, $z, $rechnungen, $name, (string)$admin['name'])
             : $this->rechnungsMail($r, $name, (string)$admin['name']);
-        Mail::senden((string)$admin['email'], (string)$admin['name'], $mail,
-            [['name' => $r['nummer'] . '.pdf', 'mime' => 'application/pdf', 'inhalt' => $rechnungen->pdf($rechnungId)]]);
+        $anhaenge = [['name' => $r['nummer'] . '.pdf', 'mime' => 'application/pdf', 'inhalt' => $rechnungen->pdf($rechnungId)]];
+        $eRechnung = new ERechnung($this->pdo, $betreiberId);
+        $mitXml = (string)($r['e_xml'] ?? '') !== '';
+        if ($mitXml) {
+            $anhaenge[] = ['name' => $eRechnung->dateiname($r), 'mime' => 'application/xml', 'inhalt' => $r['e_xml']];
+        }
+        Mail::senden((string)$admin['email'], (string)$admin['name'], $mail, $anhaenge);
+        if ($mitXml) {
+            $eRechnung->geladen($rechnungId);
+        }
         $jetzt = date('Y-m-d H:i:s');
         $this->pdo->prepare('UPDATE kbs_rechnungen SET versendet_am = ?, versendet_an = ? WHERE id = ? AND org_id = ?')
             ->execute([$jetzt, Tresor::zu($betreiberId, (string)$admin['email']), $rechnungId, $betreiberId]);
@@ -659,7 +671,7 @@ final class PlattformAbrechnung
     {
         $betreiber = $this->betreiber() ?? [];
         $brutto = Apps::preisText(Geld::ausDb($r['brutto']));
-        $iban = trim((string)($betreiber['iban'] ?? ''));
+        $iban = Rechnungen::iban($r, (string)($betreiber['iban'] ?? ''));
         return [
             'betreff' => 'Rechnung ' . $r['nummer'] . ' – KI Business Suite',
             'anrede' => 'Guten Tag ' . $adminName . ',',
@@ -703,6 +715,45 @@ final class PlattformAbrechnung
             'von' => Mail::noreply(),
             'cc' => [Freigabe::empfaenger()],
         ];
+    }
+
+    /**
+     * Für die E-Rechnung fehlen Angaben: Die Abrechnung wartet ohne Fehlversuch, bis sie ergänzt sind; der Betreiber
+     * erfährt es sofort und erneut nur, wenn sich die fehlenden Angaben ändern.
+     */
+    private function wartet(array $z, string $meldung): void
+    {
+        $meldung = mb_substr($meldung, 0, 500);
+        $this->pdo->prepare("UPDATE kbs_plattform_abrechnungen SET status = 'fehler', fehlermeldung = ? WHERE id = ?")->execute([$meldung, (int)$z['id']]);
+        KundeWerden::protokoll('Plattform-Abrechnung ' . $z['id'] . ' (Organisation ' . $z['org_kennung'] . ', ' . $z['schluessel'] . '): ' . $meldung);
+        // Einmal je Kunde und Meldung, auch wenn mehrere Monate warten
+        $schon = $this->pdo->prepare('SELECT COUNT(*) FROM kbs_plattform_abrechnungen WHERE kunde_org_id = ? AND id <> ? AND fehlermeldung = ?');
+        $schon->execute([(int)$z['kunde_org_id'], (int)$z['id'], $meldung]);
+        if ((string)($z['fehlermeldung'] ?? '') === $meldung || (int)$schon->fetchColumn() > 0) {
+            return;
+        }
+        $stmt = $this->pdo->prepare('SELECT name FROM kbs_organisationen WHERE id = ?');
+        $stmt->execute([(int)$z['kunde_org_id']]);
+        $name = (string)($stmt->fetchColumn() ?: $z['org_kennung']);
+        try {
+            Mail::senden(Freigabe::empfaenger(), '', [
+                'betreff' => 'Plattform-Abrechnung wartet auf Angaben: ' . $name,
+                'anrede' => 'Guten Tag,',
+                'text' => 'die Abrechnung für die Organisation „' . $name . '“ wurde zurückgehalten, weil Angaben für die E-Rechnung fehlen. Sobald sie ergänzt '
+                    . 'sind, holt der nächste Lauf die Rechnung nach.',
+                'angaben' => [
+                    ['Organisation', $name . ' (' . $z['org_kennung'] . ')'],
+                    ['Zeitraum', Kuendigung::datumText((string)$z['zeitraum_von']) . ' – ' . Kuendigung::datumText((string)$z['zeitraum_bis'])],
+                    ['Es fehlt', $meldung],
+                ],
+                'knopf' => ['text' => 'Zur Plattform-Verwaltung', 'url' => absoluteUrl('plattform/index.php')],
+                'gruss' => 'Viele Grüße',
+                'absender' => 'Ihre KI Business Suite',
+                'von' => Mail::noreply(),
+            ]);
+        } catch (Throwable $ex) {
+            KundeWerden::protokoll('Plattform-Abrechnung ' . $z['id'] . ': Meldung an den Betreiber nicht verschickt: ' . $ex->getMessage());
+        }
     }
 
     /** Vermerkt einen Fehlschlag (Status „fehler“, Meldung, versuche + 1); beim MAX_VERSUCHE-ten Versuch Mail an den Betreiber. */

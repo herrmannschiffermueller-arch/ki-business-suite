@@ -18,7 +18,7 @@ pruefe($wd->pruefen($ereignis)['bereich'] === 'eingangsrechnungen', 'Jede freige
 erwarteFehler(fn() => $wd->pruefen(['bereich' => 'marketing'] + $ereignis), 'Bereich', 'Abgeschaltete App ist kein Bereich');
 erwarteFehler(fn() => $wd->pruefen(['bereich' => 'gibtsnicht'] + $ereignis), 'Bereich', 'Unbekannter Bereich abgelehnt');
 $gruppen = WorkflowDefinitionen::bereichGruppen($orgs->nachId($org));
-pruefe(array_keys($gruppen) === ['Finanzen', 'Einkauf', 'Vertrieb', 'Arbeit', 'Wissen', 'Controlling'] && $gruppen['Vertrieb']['crm'] === 'CRM' && $gruppen['Einkauf']['eingangsrechnungen'] === 'Eingangsrechnungen'
+pruefe(array_keys($gruppen) === ['Kontakte', 'Finanzen', 'Einkauf', 'Vertrieb', 'Arbeit', 'Wissen', 'Controlling'] && $gruppen['Vertrieb']['crm'] === 'CRM' && $gruppen['Einkauf']['eingangsrechnungen'] === 'Eingangsrechnungen'
     && !isset($gruppen['Vertrieb']['marketing']), 'Bereiche nach Kategorien gruppiert, nur freigeschaltete Apps');
 
 // ---------- Eigener Auslöser ----------

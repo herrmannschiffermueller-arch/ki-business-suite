@@ -82,6 +82,8 @@ final class Archiv
         'application/vnd.ms-excel' => 'xls',
         'text/plain' => 'txt',
         'text/csv' => 'csv',
+        'application/xml' => 'xml',
+        'text/xml' => 'xml',
     ];
 
     /** Im Browser anzeigbar (sonst nur Download). */
@@ -250,10 +252,15 @@ final class Archiv
         return $name !== '' ? mb_substr($name, 0, 200) : 'datei';
     }
 
-    /** MIME-Typ aus dem Inhalt; CSV-Dateien erkennt finfo oft als Text. */
+    /** MIME-Typ aus dem Inhalt; CSV-Dateien erkennt finfo oft als Text, XML je nach Deklaration als Text oder text/xml. */
     public static function mimeTyp(string $inhalt, string $name = ''): string
     {
         $mime = (string)(new finfo(FILEINFO_MIME_TYPE))->buffer($inhalt);
+        // Nur diese Typen: HTML, SVG oder Skripte mit der Endung .xml behalten ihren eigenen
+        if (in_array($mime, ['text/plain', 'text/xml', 'application/xml'], true) && str_ends_with(mb_strtolower($name), '.xml')
+            && preg_match('/^(\xEF\xBB\xBF)?\s*<[?!A-Za-z_]/', substr($inhalt, 0, 1024)) && !str_contains($inhalt, "\0")) {
+            return 'application/xml';
+        }
         if ((str_starts_with($mime, 'text/') || $mime === 'application/csv') && str_ends_with(mb_strtolower($name), '.csv')) {
             return 'text/csv';
         }
@@ -956,17 +963,30 @@ final class Archiv
         }
 
         $rech = new Rechnungen($this->pdo, $this->orgId);
-        $liste = $this->pdo->prepare("SELECT id, nummer, datum FROM kbs_rechnungen WHERE org_id = ? AND status <> 'entwurf' AND nummer IS NOT NULL ORDER BY id");
+        $liste = $this->pdo->prepare("SELECT id, nummer, datum, e_xml FROM kbs_rechnungen WHERE org_id = ? AND status <> 'entwurf' AND nummer IS NOT NULL ORDER BY id");
         $liste->execute([$this->orgId]);
-        $mitEintrag = $this->anzahlJeBezug('rechnung');
         foreach ($liste->fetchAll() as $r) {
-            if (isset($mitEintrag[(int)$r['id']])) {
+            // PDF und XML je für sich: Eines kann schon da sein, das andere fehlen
+            $endungen = [];
+            foreach ($this->zuBezug('rechnung', (int)$r['id']) as $eintrag) {
+                if ($eintrag['status'] === 'aktiv') {
+                    $endungen[strtolower(pathinfo((string)$eintrag['dateiname'], PATHINFO_EXTENSION))] = true;
+                }
+            }
+            $xml = (string)($r['e_xml'] ?? '');
+            $fehltPdf = !isset($endungen['pdf']);
+            $fehltXml = $xml !== '' && !isset($endungen['xml']);
+            if (!$fehltPdf && !$fehltXml) {
                 $ergebnis['vorhanden']++;
                 continue;
             }
-            if (!$nurZaehlen) {
+            if (!$nurZaehlen && $fehltPdf) {
                 $this->ablegen($rech->pdf((int)$r['id']), $r['nummer'] . '.pdf', 'rechnungen', 'buchungsbeleg', 'rechnung', (int)$r['id'], $r['datum'], null,
                     ['details' => ['uebernahme' => true]]);
+            }
+            if (!$nurZaehlen && $fehltXml) {
+                $this->ablegen($xml, $r['nummer'] . '.xml', 'rechnungen', 'buchungsbeleg', 'rechnung', (int)$r['id'], $r['datum'], null,
+                    ['details' => ['uebernahme' => true], 'schlagwoerter' => 'E-Rechnung ' . $r['nummer']]);
             }
             $ergebnis['uebernommen']++;
         }

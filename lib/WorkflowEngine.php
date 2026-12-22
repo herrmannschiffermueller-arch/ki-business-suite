@@ -794,7 +794,8 @@ final class WorkflowEngine
         }
         // Ab hier ist die Mail raus: Nichts darf den Schritt mehr scheitern lassen, sonst würde „Erneut versuchen“ sie noch einmal senden
         if ($r !== null) { // den Verlaufseintrag an der Chance schreibt schon perMailSenden()
-            return ['meldung' => 'Rechnung als PDF an ' . $an . ' gesendet.', 'verweis_typ' => 'rechnung', 'verweis_id' => (int)$r['id']];
+            $alsWas = (new ERechnung($this->pdo, $this->orgId))->erhaelt($r) ? 'PDF und XRechnung' : 'PDF';
+            return ['meldung' => 'Rechnung als ' . $alsWas . ' an ' . $an . ' gesendet.', 'verweis_typ' => 'rechnung', 'verweis_id' => (int)$r['id']];
         }
         try {
             $this->mailImVerlauf($bezug, $benutzer, 'E-Mail an ' . $an . ' gesendet: ' . $betreff . "\n\n" . $text);

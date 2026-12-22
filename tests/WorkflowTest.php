@@ -207,7 +207,8 @@ pruefe(count($mails) === 1 && $mails[0]['betreff'] === 'Ihre Rechnung ' . $pb['r
 pruefe(Rechnungen::internetAdresse('hsc-sa.de') === 'https://hsc-sa.de' && Rechnungen::internetAdresse('http://www.HSC-SA.de/kontakt/') === 'https://www.hsc-sa.de'
     && Rechnungen::internetAdresse(' https://hsc-sa.de/ ') === 'https://hsc-sa.de' && Rechnungen::internetAdresse('') === '', 'Website im Format https://domainname');
 $pdo->prepare('UPDATE kbs_organisationen SET website = ?, telefon = ? WHERE id = ?')->execute([Tresor::zu($b, 'www.wf-b.test/start'), Tresor::zu($b, '+49 9861 12345'), $b]);
-$pdfB = $rechB->pdf($gestelltB);
+// Am Entwurf geprüft: gestellte Rechnungen behalten die Fußzeile vom Zeitpunkt des Stellens
+$pdfB = $rechB->pdf($rechB->entwurfSpeichern(null, ['kontakt_id' => $firmaB, 'datum' => date('Y-m-d')], [['text' => 'A', 'menge' => '1', 'einzelpreis' => '1', 'ust_satz' => 19]]));
 pruefe(str_contains($pdfB, 'Telefon: +49 9861 12345') && !str_contains($pdfB, 'Tel. ') && str_contains($pdfB, 'E-Mail: info@wf-b.test') && str_contains($pdfB, 'Internet: https://www.wf-b.test') && !str_contains($pdfB, '/start'), 'Rechnungs-PDF: „E-Mail:“ und „Internet: https://…“ der Organisation');
 
 MarketingMail::$abfangen = null;

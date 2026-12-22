@@ -258,10 +258,10 @@ final class Workflows
             . ' schon seit dem Upload im CRM im Archiv und ' . ($schonDa === 1 ? 'wurde' : 'wurden') . ' nicht erneut abgelegt.';
         if ($archiv === null) {
             $this->setzeSchritt($laufId, 'archiv', 'uebersprungen', 'Die App „Archiv“ ist für eure Organisation nicht freigeschaltet.');
-        } elseif ($eintraege === []) {
+        } elseif (($pdfs = array_values(array_filter($eintraege, fn($e) => str_ends_with($e['dateiname'], '.pdf')))) === []) {
             $this->setzeSchritt($laufId, 'archiv', 'uebersprungen', 'Die Rechnung wurde gestellt, bevor das Archiv freigeschaltet war.');
         } else {
-            $this->setzeSchritt($laufId, 'archiv', 'erledigt', $eintraege[0]['dateiname'] . ' revisionssicher abgelegt.' . $unterlagenText, 'archiv', (int)$eintraege[0]['id']);
+            $this->setzeSchritt($laufId, 'archiv', 'erledigt', $pdfs[0]['dateiname'] . ' revisionssicher abgelegt.' . $unterlagenText, 'archiv', (int)$pdfs[0]['id']);
         }
 
         // 5. E-Mail
@@ -273,7 +273,9 @@ final class Workflows
             try {
                 $an = trim((string)$e['an']);
                 $rech->perMailSenden($id, $an, (string)($e['betreff'] ?? ''), (string)($e['text'] ?? ''), $benutzerId, $absenderName);
-                $this->setzeSchritt($laufId, 'mail', 'erledigt', 'Mit ' . $r['nummer'] . '.pdf im Anhang an ' . $an . ' gesendet.', 'rechnung', $id);
+                // Ohne Angabe sendet perMailSenden() nach der Einstellung am Kontakt
+                $anhang = (new ERechnung($this->pdo, $this->orgId))->erhaelt($r) ? $r['nummer'] . ' als PDF und XRechnung' : $r['nummer'] . '.pdf';
+                $this->setzeSchritt($laufId, 'mail', 'erledigt', 'Mit ' . $anhang . ' im Anhang an ' . $an . ' gesendet.', 'rechnung', $id);
             } catch (Throwable $ex) {
                 $this->setzeSchritt($laufId, 'mail', 'fehler', $this->meldung($ex));
                 $this->setzeLauf($laufId, 'fehler');

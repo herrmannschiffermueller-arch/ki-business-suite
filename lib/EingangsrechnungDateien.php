@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Dateien zu Eingangsrechnungen (PDF, Foto, Scan). Sie liegen mit dem Datenschlüssel der Organisation verschlüsselt unter
+ * Dateien zu Eingangsrechnungen (PDF, Foto, Scan, E-Rechnung als XML). Sie liegen mit dem Datenschlüssel der Organisation verschlüsselt unter
  * daten/eingangsrechnung-dateien/<Organisation>/. Eine hochgeladene Datei hängt zunächst an keiner Rechnung: Sie wartet
  * auf den Workflow „Rechnung hochladen“ (siehe WorkflowRechnungHochladen) oder auf das Erfassungsformular und wird beim
  * Eintragen der Rechnung zugeordnet. Nie zugeordnete Dateien verfallen nach einem Tag – außer, ein offener Workflow-Lauf
@@ -13,6 +13,8 @@ final class EingangsrechnungDateien
     public const MAX_BYTES = 10 * 1048576;
     /** Erlaubte Typen (MIME => Endung); alles andere kann das KI-Modell nicht als Rechnung lesen. */
     public const TYPEN = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    /** E-Rechnungen als XML; sie stehen bewusst nicht in TYPEN, denn XML geht nie an die KI. */
+    private const XML_TYPEN = ['application/xml', 'text/xml'];
     private const STUNDEN = 24;
     private const GIBT_ES_NICHT = 'Diese Datei gibt es nicht (mehr).';
 
@@ -38,12 +40,27 @@ final class EingangsrechnungDateien
         return preg_match('/^[a-f0-9]{32}\.bin$/D', $datei) ? self::basis() . "/$orgId/$datei" : null;
     }
 
+    public static function istXml(string $mime): bool
+    {
+        return in_array($mime, self::XML_TYPEN, true);
+    }
+
+    /** XML wird nur angenommen, wenn es eine E-Rechnung ist – auch eine, die sich nicht übernehmen lässt. */
+    private static function istERechnung(string $inhalt): bool
+    {
+        try {
+            return ERechnungLeser::lesen($inhalt) !== null;
+        } catch (ERechnungAbgelehnt) {
+            return true;
+        }
+    }
+
     public static function zuGross(): string
     {
         return 'Die Datei ist zu groß (höchstens ' . (self::MAX_BYTES / 1048576) . ' MB).';
     }
 
-    /** Prüft einen Eintrag aus $_FILES und liefert [Inhalt, Name]; erlaubt sind PDF, JPG, PNG und WebP. $nurHochgeladen = false erlaubt in Tests lokale Dateien. */
+    /** Prüft einen Eintrag aus $_FILES und liefert [Inhalt, Name]; die Art prüft erst speichern(). $nurHochgeladen = false erlaubt in Tests lokale Dateien. */
     public static function uploadLesen(?array $datei, bool $nurHochgeladen = true): array
     {
         if ($datei === null || !is_string($datei['tmp_name'] ?? null) || ($datei['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
@@ -69,8 +86,8 @@ final class EingangsrechnungDateien
             throw new EingabeFehler(self::zuGross());
         }
         $mime = Archiv::mimeTyp($inhalt, $name);
-        if (!isset(self::TYPEN[$mime])) {
-            throw new EingabeFehler('Bitte die Rechnung als PDF oder als Bild (JPG, PNG, WebP) hochladen.');
+        if (!isset(self::TYPEN[$mime]) && !(self::istXml($mime) && self::istERechnung($inhalt))) {
+            throw new EingabeFehler('Bitte die Rechnung als PDF, Bild oder E-Rechnung (XML) hochladen; Bilder als JPG, PNG oder WebP.');
         }
         self::aufraeumen($this->pdo);
         $datei = bin2hex(random_bytes(16)) . '.bin';
@@ -125,6 +142,19 @@ final class EingangsrechnungDateien
         $stmt = $this->pdo->prepare('UPDATE kbs_einkauf_er_dateien SET rechnung_id = ? WHERE id = ? AND org_id = ? AND rechnung_id IS NULL');
         $stmt->execute([$rechnungId, $id, $this->orgId]);
         return $stmt->rowCount() === 1;
+    }
+
+    /** Legt die Datei als Buchungsbeleg zur Rechnung ins Archiv – nur mit freigeschalteter App und derselbe Inhalt nur einmal. */
+    public function archivieren(int $id, int $rechnungId, ?string $belegdatum): void
+    {
+        $archiv = Archiv::fuerOrg($this->pdo, $this->orgId);
+        if ($archiv === null) {
+            return;
+        }
+        $datei = $this->lesen($id);
+        if ($archiv->mitInhalt($datei['inhalt']) === null) {
+            Archiv::ablegenFallsAktiv($this->pdo, $this->orgId, $datei['inhalt'], $datei['name'], 'eingangsrechnungen', 'buchungsbeleg', 'eingangsrechnung', $rechnungId, $belegdatum);
+        }
     }
 
     /** Entfernt die Datei samt Zeile. */

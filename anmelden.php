@@ -40,9 +40,9 @@ if (istPost()) {
 eingangKopf('Anmelden', 'hanse', '', suiteCss());
 ?>
 <div class="grid min-h-screen lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-  <section class="relative hidden overflow-hidden text-white lg:flex lg:flex-col lg:justify-between lg:p-14" style="background:linear-gradient(155deg,#081133 0%,#0c184b 52%,#26236f 100%)">
-    <!-- Lichtflecken in den Logofarben (Cyan, Blau, Violett) -->
-    <div class="pointer-events-none absolute inset-0" aria-hidden="true" style="background:radial-gradient(38rem 26rem at 88% 8%,rgba(76,181,224,.22),transparent 70%),radial-gradient(30rem 24rem at 100% 100%,rgba(131,106,220,.35),transparent 70%),radial-gradient(26rem 20rem at 0% 70%,rgba(8,94,198,.30),transparent 70%)"></div>
+  <section class="relative hidden overflow-hidden bg-[#070b24] text-white lg:flex lg:flex-col lg:justify-between lg:p-14">
+    <!-- Raumlicht wie auf der Website: winziges Bild, groß und weich, Blau und Braun gemischt -->
+    <img src="<?= e(asset('img/anmelde-licht.webp')) ?>" alt="" class="anmelde-licht pointer-events-none" aria-hidden="true">
     <img src="<?= e(asset('img/kbs-zeichen.webp')) ?>" width="228" height="251" alt="" class="pointer-events-none absolute -right-16 top-1/2 w-[26rem] max-w-none -translate-y-1/2 opacity-[0.09]" aria-hidden="true">
 
     <div class="relative">
@@ -84,9 +84,9 @@ eingangKopf('Anmelden', 'hanse', '', suiteCss());
     </dl>
   </section>
 
-  <section class="waben flex items-center justify-center px-4 py-12 sm:px-8">
-    <div class="w-full max-w-sm">
-      <a href="https://hsc-sa.de/kbs-webseite/" class="mx-auto mb-8 block w-56 sm:w-64"><img src="<?= e(asset('img/kbs-logo.webp')) ?>" width="456" height="327" alt="KI Business Suite – Intelligente und automatisierte Lösungen für Unternehmen, zur Website" class="h-auto w-full"></a>
+  <section class="waben flex items-center justify-center px-4 py-8 sm:px-8">
+    <div class="w-full max-w-md">
+      <a href="https://hsc-sa.de/kbs-webseite/" class="mx-auto mb-5 block w-52"><img src="<?= e(asset('img/kbs-logo.webp')) ?>" width="456" height="327" alt="KI Business Suite – Intelligente und automatisierte Lösungen für Unternehmen, zur Website" class="h-auto w-full"></a>
 
       <h1 class="text-[1.9rem] font-semibold">Anmelden</h1>
       <p class="mt-2 text-sm text-leise">Mit der Organisations-ID aus der Registrierungsmail und deinem Benutzernamen.</p>
@@ -116,7 +116,7 @@ eingangKopf('Anmelden', 'hanse', '', suiteCss());
           <p class="mt-1.5 text-right text-sm"><a class="font-medium text-akzent-lesbar underline-offset-2 hover:underline" href="<?= e(url('passwort-neu.php')) ?>">Passwort ändern?</a></p>
         </div>
         <?= captchaFeld() ?>
-        <button type="submit" class="btn btn-primaer btn-gross w-full">Anmelden</button>
+        <button type="submit" class="btn btn-primaer btn-gross btn-anmelden w-full">Anmelden</button>
       </form>
 
       <p class="mt-8 border-t border-linie pt-6 text-sm text-leise">

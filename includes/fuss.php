@@ -1,5 +1,5 @@
 </main>
-<footer class="mx-auto max-w-[1400px] px-4 pb-8 pt-4 text-xs text-leise sm:px-6 nicht-drucken">
+<footer class="w-full px-4 pb-8 pt-4 text-xs text-leise sm:px-6 nicht-drucken">
   KI Business Suite - Intelligente Lösungen für Unternehmen
 </footer>
 </div><?php // Rahmen neben der Seitenleiste (siehe kopf.php) ?>

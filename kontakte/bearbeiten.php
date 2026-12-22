@@ -10,7 +10,7 @@ if ($id > 0 && $k === null) {
     http_response_code(404);
     exit('Kontakt nicht gefunden.');
 }
-$w = $k ?? array_fill_keys(array_keys(Kontakte::FELDER), '') + ['typ' => ($_GET['typ'] ?? '') === 'firma' ? 'firma' : 'person', 'firma_id' => (int)($_GET['firma'] ?? 0) ?: '', 'kontakt_rolle' => '', 'kunde' => 1, 'lieferant' => 0, 'partner' => 0, 'notiz' => '', 'land' => 'Deutschland'];
+$w = $k ?? array_fill_keys(array_keys(Kontakte::FELDER), '') + ['typ' => ($_GET['typ'] ?? '') === 'firma' ? 'firma' : 'person', 'firma_id' => (int)($_GET['firma'] ?? 0) ?: '', 'kontakt_rolle' => '', 'kunde' => 1, 'lieferant' => 0, 'partner' => 0, 'erechnung' => 0, 'leitweg_id' => '', 'notiz' => '', 'land' => 'Deutschland'];
 $fehler = '';
 
 if (istPost()) {
@@ -24,9 +24,15 @@ if (istPost()) {
     $w['kunde'] = !empty($_POST['kunde']);
     $w['lieferant'] = !empty($_POST['lieferant']);
     $w['partner'] = !empty($_POST['partner']);
+    $w['erechnung'] = !empty($_POST['erechnung']) ? 1 : 0; // ein leeres Häkchen sendet keinen Schlüssel
     try {
         $foto = KontaktFoto::vorbereiten($_FILES['foto'] ?? null, (string)($w['typ'] ?? 'person')); // ungültiges Foto: Fehler, bevor gespeichert wird
-        $neu = $kontakte->speichern($k ? $id : null, $w);
+        // Bei Personen mit Firma zählt die Einstellung der Firma; ihre eigenen Werte bleiben unberührt
+        $eingaben = $w;
+        if (($w['typ'] ?? '') === 'person' && !empty($w['firma_id'])) {
+            unset($eingaben['erechnung'], $eingaben['leitweg_id']);
+        }
+        $neu = $kontakte->speichern($k ? $id : null, $eingaben);
         if ($foto !== null) {
             KontaktFoto::speichern(db(), (int)$ich['org_id'], $neu, $foto);
         } elseif ($k && !empty($_POST['foto_entfernen'])) {
@@ -47,7 +53,7 @@ require __DIR__ . '/../includes/kopf.php';
 $feld = function (string $name, string $label, string $typ = 'text', string $extra = '') use ($w): string {
     // Spracheingabe (assets/js/spracheingabe.js): Art der Nachbearbeitung je Feld; Felder ohne Eintrag werden als Text übernommen.
     $sprache = ['email' => 'email', 'rechnungsmail' => 'email', 'website' => 'website', 'telefon' => 'telefon', 'mobil' => 'telefon', 'fax' => 'telefon', 'plz' => 'plz', 'ust_id' => 'ust'][$name] ?? 'text';
-    return '<div><label class="label" for="f-' . $name . '">' . e($label) . '</label><input class="input" id="f-' . $name . '" name="' . $name . '" type="' . $typ . '" value="' . e((string)($w[$name] ?? '')) . '" maxlength="' . (Kontakte::FELDER[$name] ?? 255) . '" data-sprache="' . $sprache . '" ' . $extra . '></div>';
+    return '<div><label class="label" for="f-' . $name . '">' . e($label) . '</label><input class="input" id="f-' . $name . '" name="' . $name . '" type="' . $typ . '" value="' . e((string)($w[$name] ?? '')) . '" maxlength="' . (Kontakte::FELDER[$name] ?? ($name === 'leitweg_id' ? 46 : 255)) . '" data-sprache="' . $sprache . '" ' . $extra . '></div>';
 };
 ?>
 <?php if ($fehler !== ''): ?><div class="hinweis hinweis-fehler mb-5 max-w-3xl" role="alert"><?= e($fehler) ?></div><?php endif; ?>
@@ -79,6 +85,11 @@ $feld = function (string $name, string $label, string $typ = 'text', string $ext
     <div class="sm:col-span-4" data-adresse><?= $feld('ort', 'Ort') ?></div>
     <div class="sm:col-span-3" data-adresse><div><label class="label" for="f-land">Land</label><?= Laender::auswahl((string)$w['land']) ?></div></div>
     <div class="sm:col-span-3" data-nur="firma"><?= $feld('ust_id', 'USt-IdNr.') ?></div>
+    <div class="sm:col-span-3" data-adresse>
+      <label class="flex items-center gap-2 text-sm sm:pt-7"><input type="checkbox" name="erechnung" value="1" class="size-4" <?= !empty($w['erechnung']) ? 'checked' : '' ?>> Erhält E-Rechnungen</label>
+      <p class="hilfe">Rechnungen gehen zusätzlich als XRechnung mit.</p>
+    </div>
+    <div class="sm:col-span-3" data-adresse><?= $feld('leitweg_id', 'Leitweg-ID') ?><p class="hilfe">Nur bei Behörden. Mit Leitweg-ID gibt es immer eine E-Rechnung.</p></div>
     <?php if (($k['lieferantennummer'] ?? '') !== ''): ?>
       <div class="sm:col-span-3"><label class="label" for="f-liefnr">Lieferantennummer</label><input class="input" id="f-liefnr" type="text" value="<?= e((string)$k['lieferantennummer']) ?>" disabled></div>
     <?php endif; ?>

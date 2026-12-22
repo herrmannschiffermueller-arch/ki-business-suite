@@ -62,7 +62,7 @@ $stufen = ['fehler' => 'hinweis hinweis-fehler', 'warnung' => 'hinweis hinweis-f
         <?= $zeile('Rechnungsdatum', e(date('d.m.Y', strtotime($r['datum'])))) ?>
         <?= $zeile('Fällig am', $r['faellig'] ? e(date('d.m.Y', strtotime($r['faellig']))) : '–') ?>
         <?= $zeile('Netto', e(Geld::format((int)$r['netto_cent'])) . ' €') ?>
-        <?= $zeile('Umsatzsteuer', (int)$r['ust_satz'] . ' %') ?>
+        <?= $zeile('Umsatzsteuer', $r['steuer'] === null ? (int)$r['ust_satz'] . ' %' : implode('', array_map(fn($z) => '<span class="block">' . (int)$z[0] . ' %: ' . e(Geld::format($z[2])) . ' € <span class="block text-xs text-leise">auf ' . e(Geld::format($z[1])) . ' € netto</span></span>', Eingangsrechnungen::steuerzeilen($r)))) ?>
         <?= $zeile('Brutto', '<strong>' . e(Geld::format((int)$r['brutto_cent'])) . ' €</strong>') ?>
         <?php if ($dateien !== []): ?><?= $zeile('Datei', implode('<br>', array_map(fn($d) => '<a href="' . e(url('eingangsrechnungen/datei.php', ['id' => $d['id']])) . '">' . e($d['name']) . '</a> <span class="text-xs text-leise">' . e(Archiv::groesseText($d['groesse'])) . '</span>', $dateien))) ?><?php endif; ?>
         <?= $zeile('Skonto', (float)$r['skonto_prozent'] > 0 ? e(number_format((float)$r['skonto_prozent'], 1, ',', '')) . ' % bis ' . e(date('d.m.Y', strtotime((string)Eingangsrechnungen::skontoBis($r)))) : '–') ?>
@@ -85,6 +85,16 @@ $stufen = ['fehler' => 'hinweis hinweis-fehler', 'warnung' => 'hinweis hinweis-f
     </div>
   </section>
 </div>
+
+<?php if (trim((string)$r['notiz']) !== ''): ?>
+<section class="karte mt-5 max-w-3xl">
+  <div class="karte-inhalt">
+    <h2 class="mb-2 text-base font-semibold text-tinte">Notiz</h2>
+    <?php // E-Rechnungen reihen Hinweise, IBAN, Verwendungszweck und Bedingungen mit „ · “ aneinander: je eine Zeile ?>
+    <div class="space-y-1 break-words text-sm text-tinte"><?php foreach (preg_split('/ · |\R/u', trim((string)$r['notiz'])) as $teil): ?><p><?= e($teil) ?></p><?php endforeach; ?></div>
+  </div>
+</section>
+<?php endif; ?>
 
 <?php if ($r['status'] === 'freigegeben' || ($r['status'] !== 'bezahlt' && isset($_GET['zahlen']))): ?>
 <section class="karte mt-5 max-w-3xl" id="zahlung">

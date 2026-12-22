@@ -435,8 +435,9 @@ final class Datensicherung
                     $liste = implode(', ', array_map(fn($s) => "`$s`", $t['spalten']));
                     $platz = '(' . implode(', ', array_fill(0, count($t['spalten']), '?')) . ')';
                     foreach (array_chunk($t['zeilen'], 100) as $block) {
-                        $this->pdo->prepare("INSERT INTO `$tabelle` ($liste) VALUES " . implode(', ', array_fill(0, count($block), $platz)))
-                            ->execute(array_merge(...$block));
+                        // Die Sicherung enthält Rohwerte; sie gehen unverändert zurück
+                        $this->roh(fn() => $this->pdo->prepare("INSERT INTO `$tabelle` ($liste) VALUES " . implode(', ', array_fill(0, count($block), $platz)))
+                            ->execute(array_merge(...$block)));
                     }
                 }
                 foreach ($this->zeilen('SELECT id FROM kbs_posteingang_regeln WHERE org_id = ?', [$this->orgId]) as $r) {

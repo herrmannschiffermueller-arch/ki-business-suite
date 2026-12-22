@@ -65,11 +65,108 @@ final class Eingangsrechnungen
 
     // ---------- Speichern ----------
 
+    /**
+     * Beträge aus den Eingaben: Ist eines der Felder je Steuersatz (netto_19, brutto_19, netto_7, brutto_7, netto_0) gefüllt,
+     * gelten diese, sonst netto, ust_satz und brutto. Jede Zeile wird gegen ihren Satz geprüft; zusätzlich eingetippte
+     * Einzelbeträge müssen zur Summe der Zeilen passen, damit nie unbemerkt etwas wegfällt.
+     * @return array{0:int, 1:int, 2:int, 3:?string} Netto, Satz (bei mehreren der mit dem größten Netto), Brutto, Spalte steuer
+     */
+    private function betraege(array $d): array
+    {
+        $wert = fn(string $feld): ?int => trim((string)($d[$feld] ?? '')) !== '' ? Geld::parse((string)$d[$feld]) : null;
+        $zeile = function (int $satz, ?int $netto, ?int $brutto): array {
+            $netto ??= (int)round($brutto / (1 + $satz / 100));
+            $brutto ??= (int)round($netto * (1 + $satz / 100));
+            if ($netto <= 0 || $brutto <= 0) {
+                throw new EingabeFehler("Die Beträge müssen größer als 0 ({$satz} %) sein.");
+            }
+            if (abs((int)round($netto * (1 + $satz / 100)) - $brutto) > 2) {
+                throw new EingabeFehler("Netto und Brutto passen nicht zu {$satz} % Umsatzsteuer – bitte die Beträge prüfen.");
+            }
+            return [$satz, $netto, $brutto - $netto];
+        };
+        $zeilen = [];
+        foreach ([19, 7, 0] as $s) {
+            [$netto, $brutto] = [$wert("netto_$s"), $s > 0 ? $wert("brutto_$s") : null];
+            if ($netto !== null || $brutto !== null) {
+                $zeilen[] = $zeile($s, $netto, $brutto);
+            }
+        }
+        $mitZeilen = $zeilen !== [];
+        if (!$mitZeilen) {
+            $satz = (int)($d['ust_satz'] ?? 19);
+            if (!in_array($satz, self::STEUERSAETZE, true)) {
+                throw new EingabeFehler('Der Steuersatz muss 0, 7 oder 19 % sein.');
+            }
+            [$netto, $brutto] = [$wert('netto'), $wert('brutto')];
+            if ($netto === null && $brutto === null) {
+                throw new EingabeFehler('Bitte den Netto- oder Bruttobetrag angeben.');
+            }
+            $zeilen[] = $zeile($satz, $netto, $brutto);
+        }
+        $haupt = $zeilen[0];
+        foreach ($zeilen as $z) {
+            if ($z[1] > $haupt[1]) {
+                $haupt = $z;
+            }
+        }
+        $netto = array_sum(array_column($zeilen, 1));
+        $brutto = $netto + array_sum(array_column($zeilen, 2));
+        foreach ($mitZeilen ? ['Netto' => $netto, 'Brutto' => $brutto] : [] as $name => $summe) {
+            $einzeln = $wert(strtolower($name));
+            if ($einzeln !== null && abs($einzeln - $summe) > 2) {
+                throw new EingabeFehler("Oben steht {$name} " . Geld::format($einzeln) . ' €, die Zeilen je Steuersatz ergeben ' . Geld::format($summe)
+                    . ' € – bitte eine der beiden Gruppen leeren.');
+            }
+        }
+        return [$netto, $haupt[0], $brutto, count($zeilen) > 1 ? json_encode($zeilen) : null];
+    }
+
+    /** Steuerzeilen einer gespeicherten Rechnung; bei nur einem Satz genau eine. @return list<array{0:int, 1:int, 2:int}> [Satz, Netto, Steuer] in Cent */
+    public static function steuerzeilen(array $r): array
+    {
+        return ($r['steuer'] ?? null) !== null
+            ? json_decode((string)$r['steuer'], true, flags: JSON_THROW_ON_ERROR)
+            : [[(int)$r['ust_satz'], (int)$r['netto_cent'], (int)$r['brutto_cent'] - (int)$r['netto_cent']]];
+    }
+
+    /**
+     * Verteilt den gezahlten Betrag auf die Sätze: Brutto je Satz, bei Skonto anteilig gekürzt, der Rundungsrest auf die
+     * größte Zeile. Die Summe ist genau $betrag; Anteile von 0 entfallen, denn sie lassen sich nicht buchen.
+     * @param list<array{0:int, 1:int, 2:int}> $zeilen wie steuerzeilen() @return list<array{0:int, 1:int}> [Satz, Brutto] in Cent
+     */
+    public static function aufteilen(array $zeilen, int $betrag): array
+    {
+        if (count($zeilen) === 1) {
+            return [[(int)$zeilen[0][0], $betrag]];
+        }
+        $brutto = array_map(fn($z) => $z[1] + $z[2], $zeilen);
+        $summe = array_sum($brutto);
+        $anteile = array_map(fn($b) => (int)round($b * $betrag / $summe), $brutto);
+        $anteile[array_search(max($brutto), $brutto, true)] += $betrag - array_sum($anteile);
+        $teile = [];
+        foreach ($zeilen as $i => $z) {
+            if ($anteile[$i] !== 0) {
+                $teile[] = [(int)$z[0], $anteile[$i]];
+            }
+        }
+        return $teile;
+    }
+
+    /**
+     * Ein Text, der wie ein verschlüsselter Wert beginnt, bliebe beim Speichern unverschlüsselt und ließe sich nie mehr
+     * lesen (Tresor). Texte von Fremden bekommen deshalb ein Leerzeichen in das Kennzeichen.
+     */
+    public static function ohnePraefix(string $text): string
+    {
+        return (string)preg_replace('/^([\s\x00\x0B]*)' . preg_quote(Tresor::PRAEFIX, '/') . '/', '$1kbs1 :', $text);
+    }
+
     /** Prüft die Eingaben und gibt die Werte für die Datenbank zurück. */
     private function werte(array $d): array
     {
         (new Lieferanten($this->pdo, $this->orgId))->lieferant((int)($d['kontakt_id'] ?? 0)) ?? throw new EingabeFehler('Bitte einen Lieferanten wählen.');
-        $nummer = trim((string)($d['rechnungsnummer'] ?? ''));
+        $nummer = self::ohnePraefix(trim((string)($d['rechnungsnummer'] ?? '')));
         if ($nummer === '' || mb_strlen($nummer) > 60) {
             throw new EingabeFehler('Bitte die Rechnungsnummer angeben (höchstens 60 Zeichen).');
         }
@@ -83,23 +180,7 @@ final class Eingangsrechnungen
         })();
         $rdatum = $datum('datum', 'das Rechnungsdatum', true);
         $faellig = $datum('faellig', 'das Fälligkeitsdatum', false);
-        $satz = (int)($d['ust_satz'] ?? 19);
-        if (!in_array($satz, self::STEUERSAETZE, true)) {
-            throw new EingabeFehler('Der Steuersatz muss 0, 7 oder 19 % sein.');
-        }
-        $netto = trim((string)($d['netto'] ?? '')) !== '' ? Geld::parse((string)$d['netto']) : null;
-        $brutto = trim((string)($d['brutto'] ?? '')) !== '' ? Geld::parse((string)$d['brutto']) : null;
-        if ($netto === null && $brutto === null) {
-            throw new EingabeFehler('Bitte den Netto- oder Bruttobetrag angeben.');
-        }
-        $netto ??= (int)round($brutto / (1 + $satz / 100));
-        $brutto ??= (int)round($netto * (1 + $satz / 100));
-        if ($netto <= 0 || $brutto <= 0) {
-            throw new EingabeFehler('Die Beträge müssen größer als 0 sein.');
-        }
-        if (abs((int)round($netto * (1 + $satz / 100)) - $brutto) > 2) {
-            throw new EingabeFehler("Netto und Brutto passen nicht zu {$satz} % Umsatzsteuer – bitte die Beträge prüfen.");
-        }
+        [$netto, $satz, $brutto, $steuer] = $this->betraege($d);
         $skProzent = str_replace(',', '.', trim((string)($d['skonto_prozent'] ?? '')));
         $skProzent = $skProzent === '' ? 0.0 : (is_numeric($skProzent) && (float)$skProzent >= 0 && (float)$skProzent <= 10 ? round((float)$skProzent, 1) : throw new EingabeFehler('Skonto in Prozent von 0 bis 10 angeben.'));
         $skTage = trim((string)($d['skonto_tage'] ?? '')) === '' ? 0 : (ctype_digit(trim((string)$d['skonto_tage'])) && (int)$d['skonto_tage'] <= 365 ? (int)$d['skonto_tage'] : throw new EingabeFehler('Skontotage von 0 bis 365 angeben.'));
@@ -114,27 +195,67 @@ final class Eingangsrechnungen
                 throw new EingabeFehler('Die gewählte Bestellung gibt es bei diesem Lieferanten nicht.');
             }
         }
+        $text = fn(string $feld, int $zeichen): string => mb_substr(self::ohnePraefix(trim((string)($d[$feld] ?? ''))), 0, $zeichen);
         $w = Tresor::werteZu($this->orgId, 'kbs_einkauf_eingangsrechnungen', [
-            'rechnungsnummer' => $nummer, 'rohtext' => mb_substr(trim((string)($d['rohtext'] ?? '')), 0, 20000), 'notiz' => mb_substr(trim((string)($d['notiz'] ?? '')), 0, 2000)]);
-        return [(int)$d['kontakt_id'], $angebot > 0 ? $angebot : null, $bestellung > 0 ? $bestellung : null, $w['rechnungsnummer'], $rdatum, $faellig, $netto, $satz, $brutto, $skProzent, $skTage, $w['rohtext'], $w['notiz']];
+            // Zusätzlich nach Bytes: verschlüsselt (Base64) passen in die TEXT-Spalte nur rund 49.000 Bytes
+            'rechnungsnummer' => $nummer, 'rohtext' => mb_strcut($text('rohtext', 20000), 0, 45000, 'UTF-8'), 'notiz' => $text('notiz', 2000)]);
+        return [(int)$d['kontakt_id'], $angebot > 0 ? $angebot : null, $bestellung > 0 ? $bestellung : null, $w['rechnungsnummer'], $rdatum, $faellig, $netto, $satz, $brutto, $steuer, $skProzent, $skTage, $w['rohtext'], $w['notiz']];
     }
 
     public function speichern(?int $id, array $d): int
     {
         $w = $this->werte($d);
         if ($id === null) {
-            $this->pdo->prepare('INSERT INTO kbs_einkauf_eingangsrechnungen (org_id, kontakt_id, angebot_id, bestellung_id, rechnungsnummer, datum, faellig, netto_cent, ust_satz, brutto_cent, skonto_prozent, skonto_tage, rohtext, notiz)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute([$this->orgId, ...$w]);
+            $this->pdo->prepare('INSERT INTO kbs_einkauf_eingangsrechnungen (org_id, kontakt_id, angebot_id, bestellung_id, rechnungsnummer, datum, faellig, netto_cent, ust_satz, brutto_cent, steuer, skonto_prozent, skonto_tage, rohtext, notiz)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute([$this->orgId, ...$w]);
             return (int)$this->pdo->lastInsertId();
         }
-        $r = $this->nachId($id) ?? throw new EingabeFehler('Rechnung nicht gefunden.');
-        if ($r['status'] === 'bezahlt') {
-            throw new EingabeFehler('Eine bezahlte Rechnung lässt sich nicht mehr ändern.');
+        return $this->transaktion(function () use ($id, $w): int {
+            if ($this->gesperrt($id)['status'] === 'bezahlt') {
+                throw new EingabeFehler('Eine bezahlte Rechnung lässt sich nicht mehr ändern.');
+            }
+            // Nach einer Änderung muss die Rechnung neu geprüft werden
+            $this->pdo->prepare("UPDATE kbs_einkauf_eingangsrechnungen SET kontakt_id = ?, angebot_id = ?, bestellung_id = ?, rechnungsnummer = ?, datum = ?, faellig = ?, netto_cent = ?, ust_satz = ?, brutto_cent = ?, steuer = ?,
+                skonto_prozent = ?, skonto_tage = ?, rohtext = ?, notiz = ?, status = 'erfasst' WHERE id = ? AND org_id = ?")->execute([...$w, $id, $this->orgId]);
+            return $id;
+        });
+    }
+
+    /**
+     * Führt $f in einer Transaktion aus; läuft schon eine, gehört sie dem Aufrufer und bleibt offen.
+     */
+    private function transaktion(callable $f): mixed
+    {
+        $eigene = !$this->pdo->inTransaction();
+        if ($eigene) {
+            $this->pdo->beginTransaction();
         }
-        // Nach einer Änderung muss die Rechnung neu geprüft werden
-        $this->pdo->prepare("UPDATE kbs_einkauf_eingangsrechnungen SET kontakt_id = ?, angebot_id = ?, bestellung_id = ?, rechnungsnummer = ?, datum = ?, faellig = ?, netto_cent = ?, ust_satz = ?, brutto_cent = ?,
-            skonto_prozent = ?, skonto_tage = ?, rohtext = ?, notiz = ?, status = 'erfasst' WHERE id = ? AND org_id = ?")->execute([...$w, $id, $this->orgId]);
-        return $id;
+        try {
+            $ergebnis = $f();
+            if ($eigene) {
+                $this->pdo->commit();
+            }
+            return $ergebnis;
+        } catch (Throwable $e) {
+            if ($eigene && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Sperrt die Rechnung bis zum Ende der Transaktion und gibt ihren jetzt gültigen Stand zurück. Wer etwas ändert oder
+     * bezahlt, entscheidet nur auf dieser Zeile: Ein vorher gelesener Stand kann durch eine gleichzeitige Anfrage überholt sein.
+     * Die Sperre kommt vor jedem anderen Lesen, sonst sähen spätere Abfragen der Transaktion noch den alten Stand.
+     */
+    private function gesperrt(int $id): array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM kbs_einkauf_eingangsrechnungen WHERE id = ? AND org_id = ? FOR UPDATE');
+        $stmt->execute([$id, $this->orgId]);
+        $zeile = $stmt->fetch() ?: throw new EingabeFehler('Rechnung nicht gefunden.');
+        $mitLieferant = $this->nachId($id) ?? throw new EingabeFehler('Rechnung nicht gefunden.');
+        return array_merge($mitLieferant, $zeile);
     }
 
     public function nachId(int $id): ?array
@@ -155,16 +276,17 @@ final class Eingangsrechnungen
 
     public function loeschen(int $id): void
     {
-        $r = $this->nachId($id) ?? throw new EingabeFehler('Rechnung nicht gefunden.');
-        if ($r['status'] === 'bezahlt') {
-            throw new EingabeFehler('Eine bezahlte Rechnung lässt sich nicht löschen.');
-        }
-        // Dateien der Rechnung (hochgeladene PDFs und Bilder) liegen auf der Platte und verschwinden nicht mit der Zeile
-        $dateien = new EingangsrechnungDateien($this->pdo, $this->orgId);
-        foreach ($dateien->liste($id) as $d) {
-            $dateien->loeschen($d['id']);
-        }
-        $this->pdo->prepare('DELETE FROM kbs_einkauf_eingangsrechnungen WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
+        $this->transaktion(function () use ($id): void {
+            if ($this->gesperrt($id)['status'] === 'bezahlt') {
+                throw new EingabeFehler('Eine bezahlte Rechnung lässt sich nicht löschen.');
+            }
+            // Dateien der Rechnung (hochgeladene PDFs und Bilder) liegen auf der Platte und verschwinden nicht mit der Zeile
+            $dateien = new EingangsrechnungDateien($this->pdo, $this->orgId);
+            foreach ($dateien->liste($id) as $d) {
+                $dateien->loeschen($d['id']);
+            }
+            $this->pdo->prepare('DELETE FROM kbs_einkauf_eingangsrechnungen WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
+        });
         Archiv::quelleEntferntFallsAktiv($this->pdo, $this->orgId, 'eingangsrechnung', $id, null, 'Eingangsrechnung gelöscht');
     }
 
@@ -248,24 +370,26 @@ final class Eingangsrechnungen
 
     public function statusSetzen(int $id, string $status): void
     {
-        $r = $this->nachId($id) ?? throw new EingabeFehler('Rechnung nicht gefunden.');
         if (!in_array($status, ['erfasst', 'geprueft', 'freigegeben'], true)) {
             throw new EingabeFehler('Unbekannter Status.');
         }
-        if ($r['status'] === 'bezahlt') {
-            throw new EingabeFehler('Eine bezahlte Rechnung lässt sich nicht mehr ändern.');
-        }
-        if ($status !== 'erfasst') {
-            foreach ($this->pruefung($id) as $b) {
-                if ($b['stufe'] === 'fehler') {
-                    throw new EingabeFehler('Nicht möglich: ' . $b['text']);
+        $this->transaktion(function () use ($id, $status): void {
+            $r = $this->gesperrt($id);
+            if ($r['status'] === 'bezahlt') {
+                throw new EingabeFehler('Eine bezahlte Rechnung lässt sich nicht mehr ändern.');
+            }
+            if ($status !== 'erfasst') {
+                foreach ($this->pruefung($id) as $b) {
+                    if ($b['stufe'] === 'fehler') {
+                        throw new EingabeFehler('Nicht möglich: ' . $b['text']);
+                    }
                 }
             }
-        }
-        if ($status === 'freigegeben' && $r['status'] === 'erfasst') {
-            throw new EingabeFehler('Die Rechnung muss zuerst geprüft werden.');
-        }
-        $this->pdo->prepare('UPDATE kbs_einkauf_eingangsrechnungen SET status = ? WHERE id = ? AND org_id = ?')->execute([$status, $id, $this->orgId]);
+            if ($status === 'freigegeben' && $r['status'] === 'erfasst') {
+                throw new EingabeFehler('Die Rechnung muss zuerst geprüft werden.');
+            }
+            $this->pdo->prepare('UPDATE kbs_einkauf_eingangsrechnungen SET status = ? WHERE id = ? AND org_id = ?')->execute([$status, $id, $this->orgId]);
+        });
     }
 
     /**
@@ -273,64 +397,56 @@ final class Eingangsrechnungen
      * Normalerweise nur für freigegebene Rechnungen; $direkt (Knopf „Rechnung bezahlt“) gilt selbst als Freigabe,
      * eine Dublette bleibt aber gesperrt. In die FIBU gebucht wird mit EÜR ($euer mit Konto und Kategorie) oder mit
      * doppelter Buchführung ($doppik = ['aufwand' => Kontonummer, 'geld' => Kontonummer]: Aufwand an Bank oder Kasse).
+     * Bei mehreren Steuersätzen wird die Vorsteuer je Satz gebucht: in der EÜR eine Buchung je Satz (euer_buchung_id ist
+     * die erste), in der doppelten Buchführung eine Buchung mit je einer Aufwandszeile; Kleinunternehmer buchen eine Summe.
      * @return int Gezahlter Betrag in Cent
      */
     public function bezahlen(int $id, string $datum, ?int $kontoId = null, ?int $kategorieId = null, bool $euer = false, bool $direkt = false, ?array $doppik = null): int
     {
-        $r = $this->nachId($id) ?? throw new EingabeFehler('Rechnung nicht gefunden.');
-        if ($r['status'] === 'bezahlt') {
-            throw new EingabeFehler('Die Rechnung ist schon bezahlt.');
-        }
-        if ($r['status'] !== 'freigegeben') {
-            if (!$direkt) {
-                throw new EingabeFehler('Bezahlt werden kann nur eine freigegebene Rechnung.');
-            }
-            foreach ($this->pruefung($id) as $b) {
-                if ($b['stufe'] === 'fehler') {
-                    throw new EingabeFehler('Nicht möglich: ' . $b['text']);
-                }
-            }
-        }
         $dt = DateTime::createFromFormat('Y-m-d', $datum);
         if ($dt === false || $dt->format('Y-m-d') !== $datum) {
             throw new EingabeFehler('Bitte ein gültiges Zahlungsdatum angeben.');
         }
-        $betrag = (int)$r['brutto_cent'] - self::skonto($r, $datum);
-        $text = mb_substr('Eingangsrechnung ' . $r['rechnungsnummer'] . ' ' . $r['firmenname'], 0, 255);
-        $ku = $this->pdo->prepare('SELECT kleinunternehmer FROM kbs_organisationen WHERE id = ?');
-        $ku->execute([$this->orgId]);
-        $kleinunternehmer = (int)$ku->fetchColumn() === 1;
-
-        $eigene = !$this->pdo->inTransaction();
-        if ($eigene) {
-            $this->pdo->beginTransaction();
-        }
-        try {
-            // Zeile sperren: Ein doppelt abgeschicktes Formular darf nicht zweimal buchen
-            $stand = $this->pdo->prepare('SELECT status FROM kbs_einkauf_eingangsrechnungen WHERE id = ? AND org_id = ? FOR UPDATE');
-            $stand->execute([$id, $this->orgId]);
-            if ($stand->fetchColumn() === 'bezahlt') {
+        return $this->transaktion(function () use ($id, $datum, $kontoId, $kategorieId, $euer, $direkt, $doppik): int {
+            $r = $this->gesperrt($id); // zugleich Schutz gegen doppelt abgeschickte Formulare
+            if ($r['status'] === 'bezahlt') {
                 throw new EingabeFehler('Die Rechnung ist schon bezahlt.');
             }
+            if ($r['status'] !== 'freigegeben') {
+                if (!$direkt) {
+                    throw new EingabeFehler('Bezahlt werden kann nur eine freigegebene Rechnung.');
+                }
+                foreach ($this->pruefung($id) as $b) {
+                    if ($b['stufe'] === 'fehler') {
+                        throw new EingabeFehler('Nicht möglich: ' . $b['text']);
+                    }
+                }
+            }
+            $betrag = (int)$r['brutto_cent'] - self::skonto($r, $datum);
+            $text = mb_substr('Eingangsrechnung ' . $r['rechnungsnummer'] . ' ' . $r['firmenname'], 0, 255);
+            $ku = $this->pdo->prepare('SELECT kleinunternehmer FROM kbs_organisationen WHERE id = ?');
+            $ku->execute([$this->orgId]);
+            $kleinunternehmer = (int)$ku->fetchColumn() === 1;
+            $teile = $kleinunternehmer ? [[0, $betrag]] : self::aufteilen(self::steuerzeilen($r), $betrag);
+
             $buchung = $dpBuchung = null;
             if ($euer && $kontoId !== null && $kategorieId !== null) {
-                $buchung = (new Euer($this->pdo, $this->orgId))->buchen(['datum' => $datum, 'typ' => 'ausgabe', 'konto_id' => $kontoId, 'kategorie_id' => $kategorieId,
-                    'text' => $text, 'brutto' => $betrag, 'ust_satz' => (int)$r['ust_satz']], $kleinunternehmer);
+                $fibu = new Euer($this->pdo, $this->orgId);
+                foreach ($teile as [$satz, $anteil]) {
+                    // Teilbuchungen unterscheiden: der Satz steht am Ende, auch wenn der Text dafür gekürzt werden muss
+                    $zusatz = count($teile) > 1 ? " ($satz %)" : '';
+                    $neu = $fibu->buchen(['datum' => $datum, 'typ' => 'ausgabe', 'konto_id' => $kontoId, 'kategorie_id' => $kategorieId,
+                        'text' => mb_substr($text, 0, 255 - mb_strlen($zusatz)) . $zusatz, 'brutto' => $anteil, 'ust_satz' => $satz], $kleinunternehmer);
+                    $buchung ??= $neu;
+                }
             } elseif ($doppik !== null) {
-                $dpBuchung = $this->doppikBuchen($datum, $text, $betrag, $kleinunternehmer ? 0 : (int)$r['ust_satz'], (string)($doppik['aufwand'] ?? ''), (string)($doppik['geld'] ?? ''));
+                $dpBuchung = $this->doppikBuchen($datum, $text, $teile, (string)($doppik['aufwand'] ?? ''), (string)($doppik['geld'] ?? ''));
             }
             $this->pdo->prepare("UPDATE kbs_einkauf_eingangsrechnungen SET status = 'bezahlt', bezahlt_am = ?, bezahlt_cent = ?, euer_buchung_id = ?, dp_buchung_id = ? WHERE id = ? AND org_id = ?")
                 ->execute([$datum, $betrag, $buchung, $dpBuchung, $id, $this->orgId]);
-            if ($eigene) {
-                $this->pdo->commit();
-            }
-        } catch (Throwable $e) {
-            if ($eigene && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
-            throw $e;
-        }
-        return $betrag;
+
+            return $betrag;
+        });
     }
 
     /** Aufwandskonten und Bank-/Kassenkonten für die Zahlungsbuchung in der doppelten Buchführung. @return array{aufwand:list<array>, geld:list<array>} */
@@ -351,7 +467,8 @@ final class Eingangsrechnungen
         return $aus;
     }
 
-    private function doppikBuchen(string $datum, string $text, int $betrag, int $satz, string $aufwand, string $geld): int
+    /** Ein Buchungssatz: je Steuersatz eine Aufwandszeile, gegen eine Geldzeile. @param list<array{0:int, 1:int}> $teile wie aufteilen() */
+    private function doppikBuchen(string $datum, string $text, array $teile, string $aufwand, string $geld): int
     {
         $konten = $this->zahlungsKonten();
         if (!in_array($aufwand, array_column($konten['aufwand'], 'nummer'), true)) {
@@ -360,8 +477,9 @@ final class Eingangsrechnungen
         if (!in_array($geld, array_column($konten['geld'], 'nummer'), true)) {
             throw new EingabeFehler('Bitte ein Bank- oder Kassenkonto wählen.');
         }
-        return (new DpBuchungen($this->pdo, $this->orgId))->buchen($datum, $text,
-            [['konto' => $aufwand, 'soll' => $betrag, 'ust' => $satz > 0 ? 'vst' . $satz : null], ['konto' => $geld, 'haben' => $betrag]]);
+        $zeilen = array_map(fn($t) => ['konto' => $aufwand, 'soll' => $t[1], 'ust' => $t[0] > 0 ? 'vst' . $t[0] : null], $teile);
+        $zeilen[] = ['konto' => $geld, 'haben' => array_sum(array_column($teile, 1))];
+        return (new DpBuchungen($this->pdo, $this->orgId))->buchen($datum, $text, $zeilen);
     }
 
     /** Kennzahlen für die Übersicht: offene Summe, überfällige Anzahl, mögliches Skonto heute. */

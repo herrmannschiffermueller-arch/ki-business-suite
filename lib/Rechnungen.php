@@ -14,6 +14,9 @@ final class Rechnungen
 {
     public const STATUS = ['entwurf' => 'Entwurf', 'offen' => 'Offen', 'bezahlt' => 'Bezahlt', 'storniert' => 'Storniert'];
     public const SAETZE = [19, 7, 0];
+    /** Grund für 0 % Umsatzsteuer (E-Rechnung und PDF); Kleinunternehmer brauchen keinen. */
+    public const UST0_GRUENDE = ['' => '– bitte wählen –', 'par4' => 'Steuerfrei nach § 4 UStG', 'reverse' => 'Reverse-Charge (§ 13b UStG)',
+        'ig' => 'Innergemeinschaftliche Lieferung', 'ausfuhr' => 'Ausfuhr in ein Drittland', 'nicht_steuerbar' => 'Nicht steuerbar'];
 
     public function __construct(private PDO $pdo, private int $orgId)
     {
@@ -138,6 +141,9 @@ final class Rechnungen
     /** Status-Beschriftung: bei Gutschriften „Ausgezahlt“ bzw. „Verrechnet“ statt „Bezahlt“. */
     public static function statusText(array $r): string
     {
+        if (($r['art'] ?? 'rechnung') === 'storno') {
+            return 'Stornorechnung';
+        }
         if (($r['art'] ?? 'rechnung') === 'gutschrift' && $r['status'] === 'bezahlt') {
             return (int)$r['verrechnet'] === 1 ? 'Verrechnet' : 'Ausgezahlt';
         }
@@ -147,7 +153,20 @@ final class Rechnungen
     /** Ursprungsrechnung einer Gutschrift (null bei normalen Rechnungen). */
     public function bezug(array $r): ?array
     {
-        return ($r['art'] ?? 'rechnung') === 'gutschrift' && $r['bezug_id'] !== null ? $this->nachId((int)$r['bezug_id']) : null;
+        return ($r['art'] ?? 'rechnung') !== 'rechnung' && $r['bezug_id'] !== null ? $this->nachId((int)$r['bezug_id']) : null;
+    }
+
+    /**
+     * Vorzeichen für die Anzeige: Gutschrift und Stornorechnung sind gegenläufig gespeichert und werden positiv genannt.
+     * Die Stornorechnung zu einer Gutschrift belastet wieder und ist deshalb schon positiv gespeichert.
+     */
+    public function vorzeichen(array $r): int
+    {
+        return match ($r['art'] ?? 'rechnung') {
+            'gutschrift' => -1,
+            'storno' => ($this->bezug($r)['art'] ?? 'rechnung') === 'gutschrift' ? 1 : -1,
+            default => 1,
+        };
     }
 
     /** Wird die Gutschrift verrechnet statt ausgezahlt? Beim Entwurf zählt, ob die Ursprungsrechnung noch offen ist. */
@@ -267,6 +286,16 @@ final class Rechnungen
         return [$saubere, $summen];
     }
 
+    /** Hat die Rechnung Positionen mit 0 %, die einen Grund brauchen (also nicht beim Kleinunternehmer)? */
+    private function braucht0Grund(array $r): bool
+    {
+        $org = $this->pdo->prepare('SELECT kleinunternehmer FROM kbs_organisationen WHERE id = ?');
+        $org->execute([$this->orgId]);
+        $pos = $this->pdo->prepare('SELECT COUNT(*) FROM kbs_rechnung_positionen WHERE rechnung_id = ? AND ust_satz = 0');
+        $pos->execute([(int)$r['id']]);
+        return (int)$org->fetchColumn() !== 1 && (int)$pos->fetchColumn() > 0;
+    }
+
     /** Summen einer gespeicherten Rechnung je Steuersatz. */
     public function summenJeSatz(array $r): array
     {
@@ -291,9 +320,34 @@ final class Rechnungen
             throw new EingabeFehler('Der Betreff ist zu lang.');
         }
         [$pos, $summen] = $this->positionenPruefen($positionen, $ku);
+        // Leistungszeitraum: aus den Datumsfeldern, sonst aus dem Text (Projektzeiten, Plattform, Gutschrift, KI-Vorlage)
+        $von = datumEingabe($d['leistung_von'] ?? '', 'Leistung von');
+        $bis = datumEingabe($d['leistung_bis'] ?? '', 'Leistung bis');
+        $leistungText = mb_substr(trim((string)($d['leistungsdatum'] ?? '')), 0, 60);
+        if ($von === null && $bis !== null) {
+            throw new EingabeFehler('Bitte zum Ende der Leistung auch „Leistung von“ angeben.');
+        }
+        if ($von !== null) {
+            if ($bis !== null && $bis < $von) {
+                throw new EingabeFehler('Das Ende der Leistung liegt vor ihrem Beginn.');
+            }
+            $leistungText = Leistungszeitraum::text($von, $bis);
+        } else {
+            [$von, $bis] = Leistungszeitraum::lesen($leistungText) ?? [null, null];
+        }
+        $grund = (string)($d['ust0_grund'] ?? '');
+        if (!isset(self::UST0_GRUENDE[$grund])) {
+            throw new EingabeFehler('Unbekannter Grund für 0 % Umsatzsteuer.');
+        }
+        $referenz = trim((string)($d['referenz'] ?? ''));
+        if (mb_strlen($referenz) > 100) {
+            throw new EingabeFehler('Die Bestellnummer / Referenz darf höchstens 100 Zeichen lang sein.');
+        }
         $w = [
             'kontakt_id' => (int)$kontakt['id'], 'empfaenger' => implode("\n", $kontakte->anschrift($kontakt)), 'datum' => $datum,
-            'leistungsdatum' => mb_substr(trim((string)($d['leistungsdatum'] ?? '')), 0, 60), 'faellig_am' => $faellig, 'betreff' => $betreff,
+            'leistungsdatum' => $leistungText, 'faellig_am' => $faellig, 'betreff' => $betreff,
+            'leistung_von' => $von, 'leistung_bis' => $bis, 'referenz' => $referenz, 'ust0_grund' => $grund,
+            'ust0_paragraf' => self::paragraf((string)($d['ust0_paragraf'] ?? '')),
             'einleitung' => mb_substr(trim((string)($d['einleitung'] ?? '')), 0, 3000), 'schluss' => mb_substr(trim((string)($d['schluss'] ?? '')), 0, 3000),
             'netto' => Geld::fuerDb($summen['netto']), 'ust' => Geld::fuerDb($summen['ust']), 'brutto' => Geld::fuerDb($summen['brutto']),
             'chance_id' => !empty($d['chance_id']) ? (int)$d['chance_id'] : null, 'projekt_id' => !empty($d['projekt_id']) ? (int)$d['projekt_id'] : null,
@@ -401,6 +455,20 @@ final class Rechnungen
                     throw new EingabeFehler('Die Ursprungsrechnung ' . ($bezug['nummer'] ?? '') . ' ist ' . ($bezug['status'] === 'storniert' ? 'storniert' : 'nicht gestellt') . ' – die Gutschrift kann nicht gestellt werden.');
                 }
             }
+            if ((string)$r['ust0_grund'] === 'par4' && trim((string)$r['ust0_paragraf']) === '' && $this->braucht0Grund($r)) {
+                throw new EingabeFehler('Bitte im Entwurf die Nummer zu § 4 UStG eintragen (Rechnung → Grund für 0 % Umsatzsteuer).');
+            }
+            // Empfängerzeilen beim Stellen neu setzen: PDF und E-Rechnung nennen dieselbe Anschrift
+            if ($bezug !== null) {
+                $empfaenger = (string)$bezug['empfaenger'];
+            } else {
+                $kontakte = new Kontakte($this->pdo, $this->orgId);
+                $kontakt = !empty($r['kontakt_id']) ? $kontakte->nachId((int)$r['kontakt_id']) : null;
+                $empfaenger = $kontakt !== null ? implode("\n", $kontakte->anschrift($kontakt)) : null;
+            }
+            if ($empfaenger !== null) {
+                $this->pdo->prepare('UPDATE kbs_rechnungen SET empfaenger = ? WHERE id = ? AND org_id = ?')->execute([Tresor::zu($this->orgId, $empfaenger), $id, $this->orgId]);
+            }
             $jahr = (int)substr($r['datum'], 0, 4);
             $nummer = sprintf('RE-%04d-%d', Zaehler::naechste($this->pdo, $this->orgId, 'rechnung', $jahr), $jahr);
             // Stand der Vorlage an der Rechnung festhalten: spätere Änderungen lassen sie unverändert
@@ -408,6 +476,13 @@ final class Rechnungen
             $festgehalten = Tresor::zu($this->orgId, json_encode($vorlage, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
             $this->pdo->prepare("UPDATE kbs_rechnungen SET status = 'offen', nummer = ?, vorlage = ? WHERE id = ? AND org_id = ?")
                 ->execute([$nummer, $festgehalten, $id, $this->orgId]);
+            // E-Rechnung: Stammdatenstand vor dem PDF festhalten – PDF und XML nennen denselben Absender
+            $eRechnung = new ERechnung($this->pdo, $this->orgId);
+            $gestellt = $this->nachId($id);
+            $eRechnung->festhalten($gestellt, $bezug);
+            if ($eRechnung->erhaelt($gestellt) || ($bezug !== null && (string)($bezug['e_xml'] ?? '') !== '')) {
+                $eRechnung->xml($id); // fehlen Angaben, wird die Rechnung nicht gestellt
+            }
             // Doppelte Buchführung: Forderung zum Rechnungsdatum buchen (Forderungen an Erlöse mit Umsatzsteuer); bei einer
             // Gutschrift mit vertauschten Seiten (Erlöse und Umsatzsteuer an Forderungen, positive Beträge wie beim Storno)
             if ($this->fibuModus() === 'doppik') {
@@ -639,7 +714,21 @@ final class Rechnungen
         }
     }
 
-    public function stornieren(int $id): void
+    /** Aus „§ 4 Nr. 21 UStG“ bleibt „21“: Die Begründung setzt „§ 4 Nr.“ und „UStG“ selbst. */
+    public static function paragraf(string $eingabe): string
+    {
+        return mb_substr((string)preg_replace('/^\s*(§\s*4(?!\d))?\s*(Nr\.?|Nummer)?\s*|\s*UStG\.?\s*$/iu', '', $eingabe), 0, 40);
+    }
+
+    /** IBAN, die auf der gestellten Rechnung steht (festgehaltener Stand), sonst $sonst. */
+    public static function iban(array $r, string $sonst): string
+    {
+        $stand = (string)($r['e_stand'] ?? '') === '' ? [] : json_decode($r['e_stand'], true, 8, JSON_THROW_ON_ERROR);
+        return trim((string)($stand['verkaeufer']['iban'] ?? '')) ?: trim($sonst);
+    }
+
+    /** Storniert; war die E-Rechnung schon herausgegeben, entsteht eine Stornorechnung (Rückgabe: ihre ID). */
+    public function stornieren(int $id): ?int
     {
         $r = $this->nachId($id) ?? throw new EingabeFehler('Rechnung nicht gefunden.');
         if ($r['status'] !== 'offen') {
@@ -661,11 +750,53 @@ final class Rechnungen
                 }
             }
             $this->pdo->prepare("UPDATE kbs_rechnungen SET status = 'storniert' WHERE id = ? AND org_id = ?")->execute([$id, $this->orgId]);
+            // e_geladen_am setzt jeder Versand mit XML und jedes Herunterladen; nur das PDF zu verschicken zählt nicht
+            $herausgegeben = (string)($r['e_xml'] ?? '') !== '' && $r['e_geladen_am'] !== null;
+            $storno = $herausgegeben ? $this->stornorechnungAnlegen($r) : null;
             $this->pdo->commit();
+            return $storno;
         } catch (Throwable $e) {
             $this->pdo->rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * Beleg zum Storno einer herausgegebenen E-Rechnung: eigene Nummer, Positionen gegenläufig, festgehaltene Daten der
+     * Ursprungsrechnung. Entsteht nicht über stellen() und bucht nichts; der Status „storniert“ hält ihn aus Kennzahlen,
+     * Controlling und offenen Posten heraus.
+     */
+    private function stornorechnungAnlegen(array $r): int
+    {
+        $heute = date('Y-m-d');
+        $gegen = static fn(string $betrag): string => Geld::fuerDb(-Geld::ausDb($betrag));
+        $w = [];
+        foreach (['kontakt_id', 'projekt_id', 'chance_id', 'empfaenger', 'leistungsdatum', 'leistung_von', 'leistung_bis', 'vorlage', 'e_stand', 'referenz', 'ust0_grund', 'ust0_paragraf'] as $f) {
+            $w[$f] = $r[$f];
+        }
+        $w = ['art' => 'storno', 'status' => 'storniert', 'bezug_id' => (int)$r['id'],
+            'nummer' => sprintf('RE-%04d-%d', Zaehler::naechste($this->pdo, $this->orgId, 'rechnung', (int)date('Y')), (int)date('Y')),
+            'datum' => $heute, 'faellig_am' => $heute, 'betreff' => 'Stornorechnung zur Rechnung ' . $r['nummer'] . ' vom ' . datumDe($r['datum']),
+            'einleitung' => '', 'schluss' => '', 'netto' => $gegen($r['netto']), 'ust' => $gegen($r['ust']), 'brutto' => $gegen($r['brutto'])] + $w;
+        // Ohne eigene Leistungsangabe gilt die der Ursprungsrechnung, also deren Datum
+        if ((string)$w['leistungsdatum'] === '') {
+            $w['leistung_von'] = $r['datum'];
+            $w['leistungsdatum'] = datumDe($r['datum']);
+        }
+        $w = Tresor::werteZu($this->orgId, 'kbs_rechnungen', $w);
+        $spalten = array_keys($w);
+        $this->pdo->prepare('INSERT INTO kbs_rechnungen (org_id, ' . implode(', ', $spalten) . ') VALUES (?, ' . implode(', ', array_fill(0, count($spalten), '?')) . ')')
+            ->execute([$this->orgId, ...array_values($w)]);
+        $id = (int)$this->pdo->lastInsertId();
+        $ins = $this->pdo->prepare('INSERT INTO kbs_rechnung_positionen (rechnung_id, pos, `text`, menge, einheit, einzelpreis, ust_satz) VALUES (?, ?, ?, ?, ?, ?, ?)');
+        foreach ($r['positionen'] as $p) {
+            $ins->execute([$id, $p['pos'], ...array_map(fn($v) => Tresor::zu($this->orgId, $v), [$p['text'], $p['menge'], $p['einheit'], $gegen($p['einzelpreis'])]), $p['ust_satz']]);
+        }
+        $nummer = $w['nummer'];
+        (new ERechnung($this->pdo, $this->orgId))->xml($id);
+        Archiv::ablegenFallsAktiv($this->pdo, $this->orgId, $this->pdf($id), $nummer . '.pdf', 'rechnungen', 'buchungsbeleg', 'rechnung', $id, $heute,
+            ['schlagwoerter' => 'Stornorechnung ' . $nummer]);
+        return $id;
     }
 
     /** Platzhalter in Betreff und Text der Rechnungsmail – vor dem Stellen steht die Nummer noch nicht fest. */
@@ -727,6 +858,16 @@ final class Rechnungen
             : (match ((string)$empfaenger['anrede']) { 'Frau' => 'Sehr geehrte Frau ', 'Herr' => 'Sehr geehrter Herr ', default => 'Guten Tag ' }
                 . (in_array((string)$empfaenger['anrede'], ['Frau', 'Herr'], true) ? $empfaenger['nachname'] : trim($empfaenger['vorname'] . ' ' . $empfaenger['nachname'])) . ',');
         $brutto = $this->summenJeSatz($r)['brutto'];
+        if (($r['art'] ?? 'rechnung') === 'storno') {
+            $bezug = $this->bezug($r);
+            return [
+                'an' => (string)($bezug['versendet_an'] ?? '') ?: ($empfaenger !== null ? trim((string)$empfaenger['email']) : ''),
+                'an_name' => $empfaenger === null ? '' : ($empfaenger['typ'] === 'firma' ? (string)$empfaenger['firmenname'] : trim($empfaenger['vorname'] . ' ' . $empfaenger['nachname'])),
+                'betreff' => 'Stornorechnung ' . $nummer . ' – ' . $org['name'],
+                'text' => $anrede . "\n\nanbei erhalten Sie unsere Stornorechnung " . $nummer . ' vom ' . datumDe($r['datum']) . ' zu ' . ($bezug['nummer'] ?? '')
+                    . ".\n\nDer genannte Beleg ist damit aufgehoben.",
+            ];
+        }
         if (($r['art'] ?? 'rechnung') === 'gutschrift') {
             return [
                 'an' => $empfaenger !== null ? trim((string)$empfaenger['email']) : '',
@@ -737,7 +878,7 @@ final class Rechnungen
             ];
         }
         $zahlung ='Bitte überweisen Sie den Betrag bis zum ' . datumDe($r['faellig_am'])
-            . (trim((string)$org['iban']) !== '' ? ' auf unser Konto IBAN ' . $org['iban'] : '') . '.';
+            . (($iban = self::iban($r, (string)$org['iban'])) !== '' ? ' auf unser Konto IBAN ' . $iban : '') . '.';
         return [
             'an' => $empfaenger !== null ? trim((string)$empfaenger['email']) : '',
             'an_name' => $empfaenger === null ? '' : ($empfaenger['typ'] === 'firma' ? (string)$empfaenger['firmenname'] : trim($empfaenger['vorname'] . ' ' . $empfaenger['nachname'])),
@@ -752,10 +893,10 @@ final class Rechnungen
      * Empfänger und legt bei einer Verkaufschance eine CRM-Aktivität an. Der Platzhalter [Rechnungsnummer] in Betreff
      * und Text wird durch die Nummer ersetzt.
      */
-    public function perMailSenden(int $id, string $an, string $betreff, string $text, int $benutzerId, string $absenderName, ?array $anhangIds = null): void
+    public function perMailSenden(int $id, string $an, string $betreff, string $text, int $benutzerId, string $absenderName, ?array $anhangIds = null, ?bool $eRechnung = null): void
     {
         $r = $this->nachId($id) ?? throw new EingabeFehler('Rechnung nicht gefunden.');
-        if (!in_array($r['status'], ['offen', 'bezahlt'], true)) {
+        if (!in_array($r['status'], ['offen', 'bezahlt'], true) && $r['art'] !== 'storno') {
             throw new EingabeFehler('Nur gestellte Rechnungen können per E-Mail versendet werden.');
         }
         $an = trim($an);
@@ -774,6 +915,12 @@ final class Rechnungen
         // Das Rechnungs-PDF zuerst, dahinter die Anhänge der Rechnung (null = alle)
         $anhaenge = [['name' => $r['nummer'] . '.pdf', 'mime' => 'application/pdf', 'inhalt' => $this->pdf($id)],
             ...(new RechnungAnhaenge($this->pdo, $this->orgId))->fuerVersand($id, $anhangIds)];
+        // E-Rechnung direkt hinter das PDF; fehlen Angaben (ERechnungFehlt), wird nichts gesendet. null = Einstellung am Kontakt
+        $e = new ERechnung($this->pdo, $this->orgId);
+        $eRechnung ??= $r['art'] === 'storno' || $e->erhaelt($r);
+        if ($eRechnung) {
+            array_splice($anhaenge, 1, 0, [['name' => $e->dateiname($r), 'mime' => 'application/xml', 'inhalt' => $e->xml($id)]]);
+        }
         $summe = array_sum(array_map(static fn(array $a): int => strlen($a['inhalt']), $anhaenge));
         if ($summe > RechnungAnhaenge::MAX_MAIL_BYTES) {
             throw new EingabeFehler('Rechnung und Anhänge sind zusammen ' . Archiv::groesseText($summe) . ' groß, per E-Mail gehen höchstens '
@@ -782,6 +929,9 @@ final class Rechnungen
         MarketingMail::geschaeftlichSenden($this->org(), $absenderName, $an, strcasecmp($vorgabe['an'], $an) === 0 ? $vorgabe['an_name'] : '', $betreff, $text, $anhaenge, $benutzerId);
         $this->pdo->prepare('UPDATE kbs_rechnungen SET versendet_am = ?, versendet_an = ? WHERE id = ? AND org_id = ?')
             ->execute([date('Y-m-d H:i:s'), Tresor::zu($this->orgId, $an), $id, $this->orgId]);
+        if ($eRechnung) {
+            $e->geladen($id);
+        }
         if (!empty($r['chance_id'])) {
             (new Crm($this->pdo, $this->orgId))->aktivitaetAnlegen(['chance_id' => (int)$r['chance_id'], 'art' => 'mail',
                 'text' => 'Rechnung ' . $r['nummer'] . ' per E-Mail an ' . $an . ' gesendet.'], $benutzerId);
@@ -884,7 +1034,22 @@ final class Rechnungen
             $r['status'] === 'entwurf' => (new RechnungVorlage($this->pdo, $this->orgId))->laden(),
             default => RechnungVorlage::ausJson($r['vorlage'] ?? null),
         };
-        return $this->zeichnen($r, $this->org(), $vorlage, $plattform);
+        return $this->zeichnen($r, $this->absender($r), $vorlage, $plattform);
+    }
+
+    /** Organisation für das PDF: Absenderangaben und Kleinunternehmer-Regelung so, wie sie beim Stellen galten. */
+    private function absender(array $r): array
+    {
+        $org = $this->org();
+        if ((string)($r['e_stand'] ?? '') === '') {
+            return $org;
+        }
+        $stand = json_decode($r['e_stand'], true, 8, JSON_THROW_ON_ERROR);
+        foreach (['name', 'strasse', 'plz', 'ort', 'ust_id', 'steuernummer', 'telefon', 'email', 'iban', 'bic', 'handelsregister', 'bank', 'website', 'geschaeftsfuehrung'] as $k) {
+            $org[$k] = $stand['verkaeufer'][$k] ?? $org[$k];
+        }
+        $org['kleinunternehmer'] = $stand['kleinunternehmer'] ? 1 : 0;
+        return $org;
     }
 
     /** Gehört die Rechnung (oder die Ursprungsrechnung der Gutschrift) zur Abrechnung der Plattform? */
@@ -922,12 +1087,14 @@ final class Rechnungen
         $faktor = ['klein' => 0.9, 'gross' => 1.1][$v['schrift']] ?? 1.0;
         $g = fn(float $wert): float => round($wert * $faktor, 2);
         $gutschrift = $r['art'] === 'gutschrift';
-        $vz = $gutschrift ? -1 : 1;
-        $summen = $gutschrift ? self::betraege($this->summenJeSatz($r)) : $this->summenJeSatz($r);
+        $storno = $r['art'] === 'storno';
+        $korrektur = $gutschrift || $storno; // Bezug statt Fälligkeit, keine Vorlagentexte
+        $vz = $this->vorzeichen($r);
+        $summen = $vz < 0 ? self::betraege($this->summenJeSatz($r)) : $this->summenJeSatz($r);
         // Texte der Vorlage (nie bei Gutschriften); was in der Rechnung steht, geht vor
         $werte = ['{nummer}' => $r['nummer'] ?? 'ENTWURF', '{datum}' => datumDe($r['datum']), '{faellig}' => datumDe($r['faellig_am']),
             '{betrag}' => Geld::format($summen['brutto']) . ' €', '{empfaenger}' => trim(explode("\n", $r['empfaenger'])[0])];
-        $vorlagenText = fn(string $schluessel): string => $gutschrift ? '' : RechnungVorlage::einsetzen((string)$v[$schluessel], $werte);
+        $vorlagenText = fn(string $schluessel): string => $korrektur ? '' : RechnungVorlage::einsetzen((string)$v[$schluessel], $werte);
         $farben = Themen::werte((string)$org['thema'], $org['thema_primaer'], $org['thema_akzent']);
         // Eigenes Briefpapier (nur mit lesbarer Datei für die erste Seite): Seitenhintergrund statt Kopfband und Logo,
         // freie Ränder oben und unten. Ohne bleibt alles wie in der Standardvorlage, auch die Fußzeile (Pflichtangaben).
@@ -998,9 +1165,9 @@ final class Rechnungen
 
         // Rechnungsdaten rechts (Gutschrift: eigene Überschriften, Bezug statt Fälligkeit, Beträge positiv)
         $bezug = $this->bezug($r);
-        $daten = $gutschrift ? [
-            'Gutschriftsnummer' => $r['nummer'] ?? 'ENTWURF',
-            'Gutschriftsdatum' => datumDe($r['datum']),
+        $daten = $korrektur ? [
+            ($storno ? 'Stornonummer' : 'Gutschriftsnummer') => $r['nummer'] ?? 'ENTWURF',
+            ($storno ? 'Stornodatum' : 'Gutschriftsdatum') => datumDe($r['datum']),
             'Zur Rechnung' => ($bezug['nummer'] ?? '') . ' vom ' . datumDe($bezug['datum'] ?? $r['datum']),
             'Leistungszeitraum' => $r['leistungsdatum'] !== '' ? $r['leistungsdatum'] : datumDe($r['datum']),
         ] : [
@@ -1014,12 +1181,15 @@ final class Rechnungen
         } elseif ($org['steuernummer'] !== '') {
             $daten['Steuernummer'] = $org['steuernummer'];
         }
+        if ((string)($r['referenz'] ?? '') !== '') {
+            $daten['Referenz'] = $r['referenz'];
+        }
         $y = 700.0 + $versatz;
         foreach ($daten as $k => $wert) {
             $pdf->textFarbe('#6b7280');
             $pdf->text($k, 360, $y, $g(8.5));
             $pdf->textFarbe('#1f2430');
-            $pdf->textRechts((string)$wert, $rechts, $y, $g(9), in_array($k, ['Rechnungsnummer', 'Gutschriftsnummer'], true));
+            $pdf->textRechts((string)$wert, $rechts, $y, $g(9), in_array($k, ['Rechnungsnummer', 'Gutschriftsnummer', 'Stornonummer'], true));
             $y -= $g(13);
         }
 
@@ -1058,7 +1228,7 @@ final class Rechnungen
         $pdf->textFarbe('#1f2430');
         $y -= $g(22);
         $einleitung = $r['einleitung'] ?: ($vorlagenText('einleitung')
-            ?: ($gutschrift ? 'wir schreiben Ihnen folgenden Betrag gut:' : 'vielen Dank für Ihren Auftrag. Wir berechnen Ihnen folgende Leistungen:'));
+            ?: ($storno ? 'wir stornieren den folgenden Beleg:' : ($gutschrift ? 'wir schreiben Ihnen folgenden Betrag gut:' : 'vielen Dank für Ihren Auftrag. Wir berechnen Ihnen folgende Leistungen:')));
         foreach ($pdf->umbrechen($einleitung, $rechts - $links, $g(10)) as $zeile) {
             if ($y < $grenzeText) {
                 $neueSeite();
@@ -1116,7 +1286,7 @@ final class Rechnungen
                 }
             }
         }
-        $summenZeilen[] = [$gutschrift ? 'Gutschriftsbetrag' : 'Rechnungsbetrag', $summen['brutto'], true];
+        $summenZeilen[] = [$storno ? 'Stornobetrag' : ($gutschrift ? 'Gutschriftsbetrag' : 'Rechnungsbetrag'), $summen['brutto'], true];
         if ($y - $g(12) - $g(15) * (count($summenZeilen) - 1) < $grenzeText) {
             $neueSeite();
         }
@@ -1143,13 +1313,14 @@ final class Rechnungen
 
         // Schlusstext; die Hinweise zur Umsatzsteuer stehen auch hinter dem Text der Vorlage
         $y -= $g(14);
-        $schluss = $r['schluss'] ?: ($vorlagenText('schluss') ?: ($gutschrift ? $this->gutschriftSchluss($r)
+        $schluss = $r['schluss'] ?: ($vorlagenText('schluss') ?: ($storno ? 'Der genannte Beleg ist damit aufgehoben.' : ($gutschrift ? $this->gutschriftSchluss($r)
             : 'Bitte überweisen Sie den Rechnungsbetrag bis zum ' . datumDe($r['faellig_am']) . ' unter Angabe der Rechnungsnummer'
-            . ($org['iban'] !== '' ? ' auf das ' . ($mitFuss ? 'unten ' : '') . 'genannte Konto.' : '.')));
+            . ($org['iban'] !== '' ? ' auf das ' . ($mitFuss ? 'unten ' : '') . 'genannte Konto.' : '.'))));
         if ($ku) {
             $schluss .= "\nGemäß § 19 UStG wird keine Umsatzsteuer berechnet.";
         } elseif (isset($summen['je_satz'][0])) {
-            $schluss .= "\nPositionen mit 0 % sind nicht steuerbar bzw. steuerfrei.";
+            $grund = ERechnungXml::ust0Text((string)($r['ust0_grund'] ?? ''), (string)($r['ust0_paragraf'] ?? ''));
+            $schluss .= "\n" . ($grund === null ? 'Positionen mit 0 % sind nicht steuerbar bzw. steuerfrei.' : $grund . (str_ends_with($grund, '.') ? '' : '.'));
         }
         foreach ($pdf->umbrechen($schluss, $rechts - $links, $g(10)) as $z) {
             if ($y < $grenzeText) {

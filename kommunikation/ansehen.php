@@ -24,6 +24,16 @@ foreach (['antworten' => ['Antworten', 'btn-primaer'], 'allen' => ['Allen antwor
     $kopfAktionen .= '<a class="btn ' . $stil . '" href="' . e(url('kommunikation/schreiben.php', $bezug + ['art' => $art])) . '">' . $text . '</a>';
 }
 $kopfAktionen .= loeschFormular($kontoWahl, $ordner, $uid, '<button class="btn btn-rand" data-bestaetigen="Diese E-Mail in den Papierkorb verschieben?">Löschen</button>');
+// Anhänge, die sich als Eingangsrechnung übernehmen lassen (nicht aus nur teilweise geladenen Mails)
+$uebernehmbar = [];
+if (appAn('eingangsrechnungen') && !$mail['unvollstaendig']) {
+    $budget = ERechnungUebernahme::PRUEF_BYTES;
+    foreach ($mail['anhaenge'] as $nr => $a) {
+        if (ERechnungUebernahme::anhangMoeglich($a, $budget)) {
+            $uebernehmbar[$nr] = true;
+        }
+    }
+}
 require __DIR__ . '/../includes/kopf.php';
 ?>
 <p class="mb-4 text-sm"><a class="text-akzent-lesbar underline" href="<?= e(url('kommunikation/index.php', ['konto' => $kontoWahl, 'ordner' => $ordner])) ?>">← <?= e(Kommunikation::ORDNER[$ordner]) ?></a></p>
@@ -35,9 +45,18 @@ require __DIR__ . '/../includes/kopf.php';
     <?php if ($mail['datum'] !== ''): ?><dt class="text-leise">Datum</dt><dd><?= e(date('d.m.Y H:i', strtotime($mail['datum']))) ?></dd><?php endif; ?>
   </dl>
   <?php if ($mail['anhaenge'] !== []): ?>
-    <ul class="flex flex-wrap gap-2 border-b border-linie px-5 py-3" aria-label="Anhänge">
+    <ul class="flex flex-wrap gap-2<?= $uebernehmbar !== [] ? ' gap-y-4' : '' ?> border-b border-linie px-5 py-3" aria-label="Anhänge">
       <?php foreach ($mail['anhaenge'] as $nr => $a): ?>
-        <li><a class="btn btn-rand btn-klein" href="<?= e(url('kommunikation/anhang.php', $bezug + ['nr' => $nr])) ?>"><?= e($a['name']) ?> <span class="text-leise">(<?= e(number_format(max(1, strlen($a['inhalt']) / 1024), 0, ',', '.')) ?> KB)</span></a></li>
+        <li class="flex max-w-full flex-wrap items-center gap-x-2<?= isset($uebernehmbar[$nr]) ? ' w-full' : '' ?>">
+          <a class="btn btn-rand btn-klein h-auto min-h-8 max-w-full py-1 whitespace-normal" href="<?= e(url('kommunikation/anhang.php', $bezug + ['nr' => $nr])) ?>"><span class="min-w-0 break-all"><?= e($a['name']) ?></span> <span class="shrink-0 whitespace-nowrap text-leise">(<?= e(number_format(max(1, strlen($a['inhalt']) / 1024), 0, ',', '.')) ?> KB)</span></a>
+          <?php if (isset($uebernehmbar[$nr])): ?>
+            <form method="post" action="<?= e(url('eingangsrechnungen/aus-mail.php')) ?>">
+              <?= csrfFeld() ?>
+              <?php foreach ($bezug + ['nr' => $nr] as $feld => $wert): ?><input type="hidden" name="<?= e($feld) ?>" value="<?= e((string)$wert) ?>"><?php endforeach; ?>
+              <button class="btn btn-geist btn-klein text-akzent-lesbar underline underline-offset-4" aria-label="<?= e('Als Eingangsrechnung übernehmen: ' . $a['name']) ?>">Als Eingangsrechnung übernehmen</button>
+            </form>
+          <?php endif; ?>
+        </li>
       <?php endforeach; ?>
     </ul>
   <?php endif; ?>

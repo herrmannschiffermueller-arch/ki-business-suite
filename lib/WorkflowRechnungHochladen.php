@@ -53,6 +53,9 @@ final class WorkflowRechnungHochladen
         if ($datei === null || $datei['rechnung_id'] !== null) {
             throw new EingabeFehler('Diese Rechnungsdatei gibt es nicht mehr oder sie ist schon eingetragen.');
         }
+        if (EingangsrechnungDateien::istXml($datei['mime'])) {
+            throw new EingabeFehler('Eine XML-Datei liest die KI nicht; die Angaben der E-Rechnung stehen schon darin.');
+        }
         $stmt = $this->pdo->prepare('SELECT id FROM kbs_workflow_laeufe WHERE org_id = ? AND workflow = ? AND bezug_typ = ? AND bezug_id = ?');
         $stmt->execute([$this->orgId, self::KEY, self::BEZUG, $dateiId]);
         if ($da = $stmt->fetchColumn()) {
