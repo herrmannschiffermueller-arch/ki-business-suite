@@ -62,6 +62,8 @@ final class MinimalPdf
     private float $seitenBreite;
     private float $seitenHoehe;
 
+    private bool $kursivGenutzt = false;
+
     public function __construct(bool $querformat = false)
     {
         [$this->seitenBreite, $this->seitenHoehe] = $querformat ? [self::A4_LANG, self::A4_KURZ] : [self::A4_KURZ, self::A4_LANG];
@@ -122,6 +124,111 @@ final class MinimalPdf
             $einheiten += self::BREITEN_FETT[$zeichen] ?? self::ZEICHENBREITEN[$zeichen] ?? 556;
         }
         return $einheiten * $groesse / 1000;
+    }
+
+    /** Text mit Schnitt (fett, kursiv) an fester Position. Die Schrägschnitte haben dieselben Breiten wie die geraden. */
+    public function textStil(string $text, float $x, float $y, float $groesse, bool $fett, bool $kursiv): void
+    {
+        if (empty($this->pages)) {
+            $this->addPage();
+        }
+        $this->schreibeText($text, $x, $y, $groesse, $fett, $kursiv);
+    }
+
+    /** Breite eines Textes im gewählten Schnitt. */
+    public function breiteStil(string $text, float $groesse, bool $fett): float
+    {
+        return $fett ? $this->breiteFett($text, $groesse) : $this->textbreite($text, $groesse);
+    }
+
+    /**
+     * Bricht Läufe (['t','b','i'] oder ['br'=>true]) in Zeilen um; jede Zeile ist eine Liste von Stücken ['t','b','i'].
+     * @param list<array> $runs
+     * @return list<list<array{t:string,b:bool,i:bool}>>
+     */
+    public function umbrechenLaeufe(array $runs, float $breite, float $groesse, bool $grundFett = false): array
+    {
+        $zeilen = [];
+        $zeile = [];
+        $w = 0.0;
+        $schluss = static function (array &$zeile) {
+            while ($zeile !== [] && trim($zeile[count($zeile) - 1]['t']) === '') {
+                array_pop($zeile);
+            }
+            if ($zeile !== []) {
+                $zeile[count($zeile) - 1]['t'] = rtrim($zeile[count($zeile) - 1]['t']);
+            }
+        };
+        $anfuegen = static function (array &$zeile, string $t, bool $b, bool $i) {
+            $n = count($zeile);
+            if ($n > 0 && $zeile[$n - 1]['b'] === $b && $zeile[$n - 1]['i'] === $i) {
+                $zeile[$n - 1]['t'] .= $t;
+            } else {
+                $zeile[] = ['t' => $t, 'b' => $b, 'i' => $i];
+            }
+        };
+        foreach ($runs as $r) {
+            if (isset($r['br'])) {
+                $schluss($zeile);
+                $zeilen[] = $zeile;
+                $zeile = [];
+                $w = 0.0;
+                continue;
+            }
+            $fett = $grundFett || $r['b'];
+            foreach (preg_split('/( +)/', (string)$r['t'], -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [] as $teil) {
+                $tw = $this->breiteStil($teil, $groesse, $fett);
+                if (trim($teil) === '') {
+                    if ($zeile !== []) {
+                        $anfuegen($zeile, $teil, $fett, $r['i']);
+                        $w += $tw;
+                    }
+                    continue;
+                }
+                if ($w + $tw > $breite && $zeile !== []) {
+                    $schluss($zeile);
+                    $zeilen[] = $zeile;
+                    $zeile = [];
+                    $w = 0.0;
+                }
+                while ($tw > $breite && mb_strlen($teil) > 1) {
+                    $stueck = '';
+                    foreach (mb_str_split($teil) as $zeichen) {
+                        if ($stueck !== '' && $this->breiteStil($stueck . $zeichen, $groesse, $fett) > $breite) {
+                            break;
+                        }
+                        $stueck .= $zeichen;
+                    }
+                    $anfuegen($zeile, $stueck, $fett, $r['i']);
+                    $zeilen[] = $zeile;
+                    $zeile = [];
+                    $teil = mb_substr($teil, mb_strlen($stueck));
+                    $tw = $this->breiteStil($teil, $groesse, $fett);
+                }
+                $anfuegen($zeile, $teil, $fett, $r['i']);
+                $w += $tw;
+            }
+        }
+        $schluss($zeile);
+        $zeilen[] = $zeile;
+        return $zeilen;
+    }
+
+    /**
+     * Eine umgebrochene Zeile (Stücke) zeichnen. $ausr: 'l', 'm' (zentriert) oder 'r'; $links und $breite begrenzen die Spalte.
+     * @param list<array{t:string,b:bool,i:bool}> $stuecke
+     */
+    public function zeichneStuecke(array $stuecke, float $links, float $breite, float $y, float $groesse, string $ausr = 'l'): void
+    {
+        $gesamt = 0.0;
+        foreach ($stuecke as $s) {
+            $gesamt += $this->breiteStil($s['t'], $groesse, $s['b']);
+        }
+        $x = $ausr === 'm' ? $links + ($breite - $gesamt) / 2 : ($ausr === 'r' ? $links + $breite - $gesamt : $links);
+        foreach ($stuecke as $s) {
+            $this->textStil($s['t'], $x, $y, $groesse, $s['b'], $s['i']);
+            $x += $this->breiteStil($s['t'], $groesse, $s['b']);
+        }
     }
 
     /** Text rechtsbündig mit der rechten Kante bei $xRechts. */
@@ -291,9 +398,10 @@ final class MinimalPdf
         return $einheiten * $groesse / 1000;
     }
 
-    private function schreibeText(string $text, float $x, float $y, float $groesse, bool $fett): void
+    private function schreibeText(string $text, float $x, float $y, float $groesse, bool $fett, bool $kursiv = false): void
     {
-        $font = $fett ? '/F2' : '/F1';
+        $font = $fett ? ($kursiv ? '/F4' : '/F2') : ($kursiv ? '/F3' : '/F1');
+        $this->kursivGenutzt = $this->kursivGenutzt || $kursiv;
         $kodiert = $this->kodiereFuerPdf($text);
         $x = number_format($x, 2, '.', '');
         $y = number_format($y, 2, '.', '');
@@ -453,7 +561,9 @@ final class MinimalPdf
 
         $pageObjNums = [];
         $contentObjNums = [];
-        $nextObjNum = 5; // 1=Catalog, 2=Pages, 3=Font Helvetica, 4=Font Helvetica-Bold
+        // 1=Catalog, 2=Pages, 3=Helvetica, 4=Helvetica-Bold; nur mit Kursivtext auch 5=Helvetica-Oblique, 6=Helvetica-BoldOblique
+        // (ohne bleibt die Ausgabe byte-gleich wie vor den Schrägschnitten)
+        $nextObjNum = $this->kursivGenutzt ? 7 : 5;
         foreach ($this->pages as $i => $inhalt) {
             $pageObjNums[$i] = $nextObjNum++;
             $contentObjNums[$i] = $nextObjNum++;
@@ -464,7 +574,7 @@ final class MinimalPdf
             $bildObjNums[$pfad] = $nextObjNum++;
             $xObjects .= ' /' . $bild['name'] . ' ' . $bildObjNums[$pfad] . ' 0 R';
         }
-        $ressourcen = '/Font << /F1 3 0 R /F2 4 0 R >>' . ($xObjects !== '' ? ' /XObject <<' . $xObjects . ' >>' : '');
+        $ressourcen = '/Font << /F1 3 0 R /F2 4 0 R' . ($this->kursivGenutzt ? ' /F3 5 0 R /F4 6 0 R' : '') . ' >>' . ($xObjects !== '' ? ' /XObject <<' . $xObjects . ' >>' : '');
 
         $objects = [];
         $kids = implode(' ', array_map(static fn(int $n): string => "{$n} 0 R", $pageObjNums));
@@ -472,6 +582,10 @@ final class MinimalPdf
         $objects[2] = '<< /Type /Pages /Kids [' . $kids . '] /Count ' . count($this->pages) . ' >>';
         $objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
         $objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+        if ($this->kursivGenutzt) {
+            $objects[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>';
+            $objects[6] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-BoldOblique /Encoding /WinAnsiEncoding >>';
+        }
 
         foreach ($this->pages as $i => $inhalt) {
             $pageNum = $pageObjNums[$i];

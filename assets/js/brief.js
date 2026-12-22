@@ -69,7 +69,7 @@
     beschaeftigt(e.currentTarget, 'Entwurf wird erstellt …', async () => {
       const v = await rufe('entwurf');
       feld('betreff').value = v.betreff;
-      feld('text').value = v.text;
+      window.KbsFormat.setzeText(feld('text'), v.text);
       geaendert = true;
     });
   });

@@ -30,12 +30,28 @@ erwarteFehler(fn() => KiModelle::client($o, 'eigen:llama3'), 'kein Schlüssel', 
 erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $o, 'bedrock', '', ['anthropic.claude-opus-5-5'], 'us-east-1'), 'EU-Regionen', 'Bedrock nur in EU-Regionen');
 
 // Bedrock: Frankfurt und offene Modelle (OpenAI-kompatibler Endpunkt je Region)
-pruefe(KiAnbieter::BEDROCK_OFFEN['mistral.devstral-2-123b'][1] === ['eu-central-1', 'eu-west-1', 'eu-north-1'] && !KiAnbieter::gibt('mistral'), 'Devstral 2 ist bei Bedrock wählbar, Mistral als eigener Anbieter gibt es nicht mehr');
+pruefe(KiAnbieter::BEDROCK_OFFEN['mistral.pixtral-large-2502-v1:0'][1] === ['eu-central-1', 'eu-west-1', 'eu-north-1'] && !isset(KiAnbieter::BEDROCK_OFFEN['mistral.devstral-2-123b']) && !KiAnbieter::gibt('mistral')
+    && KiModelle::zerlegen('bedrock:mistral.pixtral-large-2502-v1:0') === ['bedrock', 'mistral.pixtral-large-2502-v1:0'], 'Pixtral Large ist bei Bedrock wählbar, Devstral 2 entfernt, Mistral als eigener Anbieter gibt es nicht');
 pruefe(isset(KiAnbieter::BEDROCK_REGIONEN['eu-central-1']), 'Frankfurt ist als Bedrock-Region wählbar');
 erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $o, 'bedrock', '', ['deepseek.v3.2'], 'eu-central-1'), 'Frankfurt (eu-central-1) nicht', 'DeepSeek V3.2 gibt es nur in Stockholm');
 erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $o, 'bedrock', '', ['qwen.qwen3-235b-a22b-2507'], 'eu-west-1'), 'Irland', 'Qwen3 gibt es nicht in Irland');
 erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $o, 'bedrock', '', ['moonshotai.kimi-k3'], 'eu-central-1'), 'aus der Liste', 'Kimi K3 (nur globale Inferenz) ist nicht wählbar');
 pruefe(KiModelle::name('bedrock', 'qwen.qwen3-235b-a22b-2507') === 'Qwen3 235B A22B 2507 – Frankfurt, Stockholm', 'Anzeigename nennt die Regionen');
+// Nova Lite über Converse
+$nova = [];
+$konv = new BedrockWahl('eu-central-1', 'k', function ($m, $url, $daten) use (&$nova) {
+    $nova = [$url, $daten];
+    return ['status' => 200, 'body' => json_encode(['output' => ['message' => ['role' => 'assistant', 'content' => [['text' => 'Hallo'], ['toolUse' => ['toolUseId' => 't1', 'name' => 'suche', 'input' => ['q' => 'x']]]]]], 'stopReason' => 'tool_use'])];
+});
+$r = $konv->nachricht(['model' => 'amazon.nova-lite-v1:0', 'system' => 'S', 'tools' => [['name' => 'suche', 'description' => 'D', 'input_schema' => ['type' => 'object', 'properties' => ['q' => ['type' => 'string']]]]],
+    'messages' => [['role' => 'user', 'content' => [['type' => 'text', 'text' => 'Hi'], ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/jpeg', 'data' => 'QUJD']]]],
+        ['role' => 'assistant', 'content' => [['type' => 'tool_use', 'id' => 'a1', 'name' => 'suche', 'input' => []]]],
+        ['role' => 'user', 'content' => [['type' => 'tool_result', 'tool_use_id' => 'a1', 'content' => 'Ergebnis']]]]]);
+pruefe($nova[0] === 'https://bedrock-runtime.eu-central-1.amazonaws.com/model/eu.amazon.nova-lite-v1%3A0/converse' && $nova[1]['system'][0]['text'] === 'S'
+    && $nova[1]['messages'][0]['content'][1]['image']['format'] === 'jpeg' && $nova[1]['messages'][2]['content'][0]['toolResult']['content'][0]['text'] === 'Ergebnis'
+    && $nova[1]['toolConfig']['tools'][0]['toolSpec']['inputSchema']['json']['type'] === 'object', 'Nova Lite: Anfrage im Converse-Format über das EU-Profil');
+pruefe($r['stop_reason'] === 'tool_use' && $r['content'][0]['text'] === 'Hallo' && $r['content'][1]['type'] === 'tool_use' && $r['content'][1]['id'] === 't1' && $r['content'][1]['input'] === ['q' => 'x'], 'Nova Lite: Antwort mit Werkzeugaufruf zurückübersetzt');
+pruefe(in_array('amazon.nova-lite-v1:0', KiModelle::katalog('bedrock'), true) && str_contains(KiModelle::name('bedrock', 'amazon.nova-lite-v1:0'), 'Nova Lite'), 'Nova Lite steht im Katalog');
 pruefe(array_diff(['openai.gpt-oss-20b', 'qwen.qwen3-235b-a22b-2507', 'nvidia.nemotron-super-3-120b', 'nvidia.nemotron-nano-3-30b', 'deepseek.v3.2'], KiModelle::katalog('bedrock')) === [], 'Katalog enthält die offenen Modelle');
 $gesendet = [];
 $wahl = new BedrockWahl('eu-central-1', 'bedrock-offen-123', function ($m, $url, $daten) use (&$gesendet) {

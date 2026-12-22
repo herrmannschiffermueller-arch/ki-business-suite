@@ -66,7 +66,7 @@ $hatBild = !$fremd && Unterschrift::inhalt(db(), $ich['org_id'], $ich['benutzer_
 
 $titel = $brief === null ? 'Neuer Geschäftsbrief' : 'Geschäftsbrief';
 // Mikrofon-Knöpfe an den Feldern mit data-sprache (Erkennung nur auf dem Gerät, assets/js/spracheingabe.js)
-$zusatzSkripte = ['js/brief.js', 'js/spracheingabe.js'];
+$zusatzSkripte = ['js/formateditor.js', 'js/brief.js', 'js/spracheingabe.js'];
 require __DIR__ . '/../includes/kopf.php';
 $zeile = static fn(string $feld, string $name, int $max, string $extra = ''): string => '<div><label class="label" for="b-' . $feld . '">' . $name
     . '</label><input class="input" id="b-' . $feld . '" name="' . $feld . '" maxlength="' . $max . '" value="' . e((string)$w[$feld]) . '"' . $extra . '></div>';
@@ -121,7 +121,7 @@ $zeile = static fn(string $feld, string $name, int $max, string $extra = ''): st
       <?= $zeile('anrede', 'Anrede', 190, ' data-sprache="text"') ?>
       <div>
         <label class="label" for="b-text">Text</label>
-        <textarea class="textarea min-h-72" id="b-text" name="text" maxlength="20000" data-sprache="brieftext" aria-describedby="b-text-hilfe"><?= e((string)$w['text']) ?></textarea>
+        <textarea class="textarea min-h-72" id="b-text" name="text" data-formatiert data-mindesthoehe="18rem" data-sprache="brieftext" aria-describedby="b-text-hilfe"><?= e(Formattext::fuerEditor((string)$w['text'])) ?></textarea>
         <p class="hilfe" id="b-text-hilfe" data-sprache-hinweis hidden>Beim Diktieren gehen auch „neue Zeile“ und „neuer Absatz“.</p>
       </div>
       <?= $zeile('gruss', 'Grußformel', 100, ' placeholder="' . e((string)$vorlage['gruss']) . '"') ?>

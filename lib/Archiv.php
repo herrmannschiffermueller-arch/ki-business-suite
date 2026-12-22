@@ -32,6 +32,7 @@ final class Archiv
         'marketing' => 'Marketing',
         'controlling' => 'Controlling',
         'wissen' => 'Wissen',
+        'tabellen' => 'Tabellenkalkulation',
         'manuell' => 'Manuell',
     ];
 
@@ -65,6 +66,7 @@ final class Archiv
         'mitarbeiter' => 'Mitarbeiter',
         'wissen_artikel' => 'Wissensartikel',
         'brief' => 'Geschäftsbrief',
+        'tabelle' => 'Tabelle',
     ];
 
     /** Erlaubte Dateitypen (MIME => Endung). */
@@ -468,6 +470,7 @@ final class Archiv
             'mitarbeiter' => 'kbs_mitarbeiter',
             'wissen_artikel' => 'kbs_wissen_artikel',
             'brief' => 'kbs_briefe',
+            'tabelle' => 'kbs_tabellen',
             default => null,
         };
         if ($tabelle === null) {
@@ -715,27 +718,34 @@ final class Archiv
         });
     }
 
-    /** Löscht die Datei nach Fristablauf; Eintrag, Prüfsumme und Protokoll bleiben als Nachweis. */
-    public function vernichten(int $id, string $begruendung, ?string $heute = null): void
+    /**
+     * Löscht die Datei nach Fristablauf; Eintrag, Prüfsumme und Protokoll bleiben als Nachweis. Mit $vorzeitig auch vor
+     * Fristende (z. B. Testbelege): Begründung von mindestens 10 Zeichen Pflicht, das Protokoll vermerkt „vorzeitig“.
+     * Die Kette bleibt unverändert gültig, nur die Datei fehlt.
+     */
+    public function vernichten(int $id, string $begruendung, ?string $heute = null, bool $vorzeitig = false): void
     {
         $begruendung = trim($begruendung);
         if ($begruendung === '') {
             throw new EingabeFehler('Bitte eine Begründung für die Vernichtung angeben.');
         }
-        $pfad = $this->inTransaktion(function () use ($id, $begruendung, $heute): ?string {
+        if ($vorzeitig && mb_strlen($begruendung) < 10) {
+            throw new EingabeFehler('Für die vorzeitige Vernichtung bitte eine Begründung von mindestens 10 Zeichen angeben (z. B. „Testbeleg, keine echte Rechnung“).');
+        }
+        $pfad = $this->inTransaktion(function () use ($id, $begruendung, $heute, $vorzeitig): ?string {
             $stmt = $this->pdo->prepare('SELECT * FROM kbs_archiv WHERE id = ? AND org_id = ? FOR UPDATE');
             $stmt->execute([$id, $this->orgId]);
             $e = $stmt->fetch() ?: throw new EingabeFehler('Der Archiveintrag wurde nicht gefunden.');
             if ($e['status'] !== 'aktiv') {
                 throw new EingabeFehler('Der Eintrag ist bereits vernichtet.');
             }
-            if (!self::istFreiZurVernichtung($e, $heute)) {
+            if (!$vorzeitig && !self::istFreiZurVernichtung($e, $heute)) {
                 throw new EingabeFehler('Die Aufbewahrungsfrist läuft noch bis ' . datumDe($e['aufbewahren_bis']) . '.');
             }
             $this->pdo->prepare("UPDATE kbs_archiv SET status = 'vernichtet' WHERE id = ? AND org_id = ?")->execute([$id, $this->orgId]);
             $this->protokollieren('vernichten', $id, [
                 'begruendung' => mb_substr($begruendung, 0, 1000), 'sha256' => $e['sha256'], 'aufbewahren_bis' => $e['aufbewahren_bis'],
-            ]);
+            ] + ($vorzeitig && $e['aufbewahren_bis'] >= ($heute ?? date('Y-m-d')) ? ['vorzeitig' => true] : []));
             return $this->absoluterPfad((string)$e['datei']);
         });
         if ($pfad !== null) {

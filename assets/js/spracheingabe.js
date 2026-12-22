@@ -95,6 +95,7 @@
 
     const art = feld.dataset.sprache;
     const anhaengen = feld.tagName === 'TEXTAREA';
+    const formatiert = feld.dataset.formatiert !== undefined && !!window.KbsFormat;
     const vorher = anhaengen ? feld.value : '';
     const erkennung = new Erkennung();
     erkennung.lang = 'de-DE';
@@ -107,6 +108,12 @@
     erkennung.onresult = (e) => {
       gehoert = Array.from(e.results).map((r) => r[0].transcript).join(' ');
       const text = aufbereiten(art, gehoert);
+      if (formatiert) { // Diktat als neue Absätze hinter den bisherigen Text, Formatierung bleibt erhalten
+        feld.value = vorher + window.KbsFormat.ausText(text);
+        feld.dispatchEvent(new Event('kbs:wert'));
+        feld.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
       const wert = anhaengen ? zusammen(art, vorher, text) : text;
       feld.value = feld.maxLength > 0 ? wert.slice(0, feld.maxLength) : wert; // maxlength gilt nicht für gesetzte Werte
       feld.dispatchEvent(new Event('input', { bubbles: true }));
@@ -120,7 +127,7 @@
       knopfZustand(knopf, false);
       aktiv = null;
       if (meldung.textContent.startsWith('Ich höre')) sagen('');
-      feld.focus();
+      (feld.formatEditor || feld).focus();
     };
     try { erkennung.start(); } catch (fehler) { sagen('Spracheingabe konnte nicht starten (' + fehler.message + ').'); }
   }
@@ -129,22 +136,26 @@
   document.querySelectorAll('[data-sprache-hinweis]').forEach((hinweis) => { hinweis.hidden = false; });
 
   felder.forEach((feld) => {
+    const imEditor = feld.dataset.formatiert !== undefined && feld.formatLeiste; // Formatierleiste: Knopf sitzt in der Leiste
     const huelle = document.createElement('div');
-    huelle.style.position = 'relative';
-    feld.parentNode.insertBefore(huelle, feld);
-    huelle.appendChild(feld);
-    feld.style.paddingRight = '2.75rem';
+    if (!imEditor) {
+      huelle.style.position = 'relative';
+      feld.parentNode.insertBefore(huelle, feld);
+      huelle.appendChild(feld);
+      feld.style.paddingRight = '2.75rem';
+    }
     const knopf = document.createElement('button');
     knopf.type = 'button';
     // Lage per style, damit kein neues Tailwind-CSS gebaut werden muss
     knopf.className = 'grid size-8 place-items-center rounded-md text-leise hover:bg-papier hover:text-tinte focus-visible:outline-2 focus-visible:outline-akzent';
-    Object.assign(knopf.style, { position: 'absolute', right: '0.25rem' }, feld.tagName === 'TEXTAREA' ? { top: '0.25rem' } : { top: '50%', transform: 'translateY(-50%)' });
+    if (!imEditor) Object.assign(knopf.style, { position: 'absolute', right: '0.25rem' }, feld.tagName === 'TEXTAREA' ? { top: '0.25rem' } : { top: '50%', transform: 'translateY(-50%)' });
+    else knopf.style.marginLeft = 'auto';
     const name = (document.querySelector('label[for="' + feld.id + '"]')?.textContent || 'Feld').replace(/\s*\*$/, '').trim();
     knopf.setAttribute('aria-label', name + ' per Sprache eingeben');
     knopf.title = 'Per Sprache eingeben';
     knopf.setAttribute('aria-pressed', 'false');
     knopf.innerHTML = '<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>';
     knopf.addEventListener('click', () => zuhoeren(feld, knopf));
-    huelle.appendChild(knopf);
+    (imEditor ? feld.formatLeiste : huelle).appendChild(knopf);
   });
 })();

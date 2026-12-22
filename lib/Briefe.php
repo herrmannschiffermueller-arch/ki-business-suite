@@ -9,7 +9,7 @@ final class Briefe
 {
     /** Textfelder: Schlüssel => [Bezeichnung, höchstens Zeichen]. */
     private const TEXTE = [
-        'empfaenger' => ['Die Anschrift', 400], 'betreff' => ['Der Betreff', 190], 'anrede' => ['Die Anrede', 190], 'text' => ['Der Brieftext', 20000],
+        'empfaenger' => ['Die Anschrift', 400], 'betreff' => ['Der Betreff', 190], 'anrede' => ['Die Anrede', 190], 'text' => ['Der Brieftext', 40000],
         'gruss' => ['Die Grußformel', 100], 'ihr_zeichen' => ['Ihr Zeichen', 190], 'unser_zeichen' => ['Unser Zeichen', 190],
         'ansprechperson' => ['Die Ansprechperson', 190], 'telefon' => ['Die Telefonnummer', 190],
     ];
@@ -63,6 +63,12 @@ final class Briefe
             $wert = trim(str_replace(["\r\n", "\r"], "\n", $wert));
             if (mb_strlen($wert) > $max || ($schluessel !== 'text' && $schluessel !== 'empfaenger' && str_contains($wert, "\n"))) {
                 throw new EingabeFehler("$name ist zu lang oder ungültig (höchstens $max Zeichen).");
+            }
+            if ($schluessel === 'text') {
+                $wert = Formattext::bereinigen($wert);
+                if (mb_strlen($wert) > $max) {
+                    throw new EingabeFehler("$name ist zu lang (höchstens $max Zeichen).");
+                }
             }
             $f[$schluessel] = $wert;
         }

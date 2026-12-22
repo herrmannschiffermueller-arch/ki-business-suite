@@ -114,14 +114,55 @@ final class Kalender
             }
         }
 
-        // Offene To-Dos und eigene Projektaufgaben: am geplanten Tag, sonst am Fälligkeitstag
-        foreach ((new Todos($this->pdo, (int)$this->org['id'], $this->benutzerId, $this->projekte))->liste() as $a) {
-            $datum = isset($tage[$a['geplant_am'] ?? '']) ? $a['geplant_am'] : ($a['faellig_am'] ?? '');
-            if (isset($ergebnis['tage'][$datum])) {
-                $ergebnis['tage'][$datum]['aufgaben'][] = ['titel' => $a['titel'], 'projekt' => $a['projekt'], 'projekt_id' => $a['projekt_id'], 'ref' => $a['ref']];
+        $this->aufgabenVerteilen($ergebnis['tage']);
+        return $ergebnis;
+    }
+
+    /**
+     * Monatsansicht: das Raster beginnt am Montag der Woche mit dem Ersten und endet am Sonntag der Woche mit dem Letzten
+     * (4 bis 6 Wochen). Der Kalender wird jedes Mal frisch gelesen (kein Zwischenspeicher).
+     *
+     * @return array{monat:string, von:string, bis:string, quelle:?string, fehler:string, tage:array<string, array{termine:list<array>, aufgaben:list<array>}>}
+     */
+    public function monat(?string $datum = null, ?string $heute = null): array
+    {
+        $jetzt = new DateTimeImmutable($heute ?? 'today');
+        $erster = (self::datum($datum) ?? $jetzt)->modify('first day of this month')->setTime(0, 0);
+        $letzter = $erster->modify('last day of this month');
+        $von = $erster->modify('-' . ((int)$erster->format('N') - 1) . ' days');
+        $bis = $letzter->modify('+' . (7 - (int)$letzter->format('N')) . ' days');
+        $tage = [];
+        for ($t = $von; $t <= $bis; $t = $t->modify('+1 day')) {
+            $tage[$t->format('Y-m-d')] = ['termine' => [], 'aufgaben' => []];
+        }
+        $ergebnis = ['monat' => $erster->format('Y-m'), 'von' => $von->format('Y-m-d'), 'bis' => $bis->format('Y-m-d'), 'quelle' => null, 'fehler' => '', 'tage' => $tage];
+        if (($e = $this->einstellung()) !== null) {
+            $ergebnis['quelle'] = $e['quelle'];
+            try {
+                $verteilt = self::verteilen($this->holen($e, $von, $bis->modify('+1 day')), array_keys($tage));
+                foreach ($verteilt as $tag => $termine) {
+                    $ergebnis['tage'][$tag]['termine'] = $termine;
+                }
+            } catch (EingabeFehler $ex) {
+                $ergebnis['fehler'] = $ex->getMessage();
+            } catch (Throwable $ex) {
+                error_log('Kalender: ' . $ex->getMessage());
+                $ergebnis['fehler'] = 'Der Kalender ist gerade nicht erreichbar.';
             }
         }
+        $this->aufgabenVerteilen($ergebnis['tage']);
         return $ergebnis;
+    }
+
+    /** Offene To-Dos und eigene Projektaufgaben: am geplanten Tag, sonst am Fälligkeitstag (nur Tage, die im Raster stehen). */
+    private function aufgabenVerteilen(array &$tage): void
+    {
+        foreach ((new Todos($this->pdo, (int)$this->org['id'], $this->benutzerId, $this->projekte))->liste() as $a) {
+            $datum = isset($tage[$a['geplant_am'] ?? '']) ? $a['geplant_am'] : ($a['faellig_am'] ?? '');
+            if (isset($tage[$datum])) {
+                $tage[$datum]['aufgaben'][] = ['titel' => $a['titel'], 'projekt' => $a['projekt'], 'projekt_id' => $a['projekt_id'], 'ref' => $a['ref']];
+            }
+        }
     }
 
     /** Ein Datum JJJJ-MM-TT zwischen 2000 und 2099, sonst null. */

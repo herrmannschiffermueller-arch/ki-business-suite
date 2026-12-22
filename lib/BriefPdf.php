@@ -138,7 +138,27 @@ final class BriefPdf
             $schreiben(trim((string)$brief['anrede']));
             $y -= $g(14);
         }
-        $schreiben((string)$brief['text']);
+        if (!Formattext::istFormat((string)$brief['text'])) {
+            $schreiben((string)$brief['text']);
+        } else {
+            // Formatierter Text: Absatz, Überschrift (fett, größer) und Zitat (kursiv, eingerückt) mit Ausrichtung
+            foreach (Formattext::bloecke((string)$brief['text']) as $nr => $block) {
+                $einzug = $block['art'] === 'zitat' ? $mm(8) : 0;
+                $gr = $block['art'] === 'h2' ? $g(12.5) : $g(10.5);
+                $zeile = $block['art'] === 'h2' ? $g(16) : $g(14);
+                $runs = $block['art'] === 'zitat' ? array_map(static fn(array $r): array => isset($r['br']) ? $r : ['i' => true] + $r, $block['runs']) : $block['runs'];
+                if ($nr > 0) {
+                    $y -= $block['art'] === 'h2' ? $g(18) : $g(14);
+                }
+                foreach ($pdf->umbrechenLaeufe($runs, $breite - $einzug, $gr, $block['art'] === 'h2') as $z) {
+                    if ($y < $grenze) {
+                        $neueSeite();
+                    }
+                    $pdf->zeichneStuecke($z, $links + $einzug, $breite - $einzug, $y, $gr, $block['a']);
+                    $y -= $zeile;
+                }
+            }
+        }
 
         // Gruß, Platz für die Unterschrift und Name bleiben auf einer Seite
         $platz = $mm(18);

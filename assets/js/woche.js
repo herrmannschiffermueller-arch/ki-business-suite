@@ -14,11 +14,14 @@
   });
 
   let nummer = 0; // nur die zuletzt angeforderte Woche anzeigen
+  let ansicht = 'woche';
+  const titel = document.getElementById('woche-titel');
   const laden = (datum, richtung) => {
     const meine = ++nummer;
     ziel.setAttribute('aria-busy', 'true');
     ziel.classList.add('opacity-50');
-    const adresse = karte.dataset.woche + (datum ? '?datum=' + encodeURIComponent(datum) : '');
+    const adresse = karte.dataset.woche + '?ansicht=' + ansicht + (datum ? '&datum=' + encodeURIComponent(datum) : '');
+    if (titel) titel.textContent = ansicht === 'monat' ? 'Mein Monat' : 'Meine Woche';
     fetch(adresse, { credentials: 'same-origin' })
     .then((antwort) => {
       // Nach abgelaufener Anmeldung käme die Anmeldeseite zurück: nicht in die Karte setzen
@@ -30,10 +33,11 @@
       ziel.innerHTML = html;
       ziel.querySelectorAll('[data-woche-quelle]').forEach(adresseZeigen);
       // Wer mit der Tastatur blättert, bleibt auf seinem Knopf („Diese Woche“ verschwindet in der laufenden Woche)
-      if (richtung) (ziel.querySelector('[data-woche-richtung="' + richtung + '"]') || ziel.querySelector('[data-woche-richtung="weiter"]'))?.focus();
+      if (richtung === 'ansicht') ziel.querySelector('[data-woche-ansicht="' + ansicht + '"]')?.focus();
+      else if (richtung) (ziel.querySelector('[data-woche-richtung="' + richtung + '"]') || ziel.querySelector('[data-woche-richtung="weiter"]'))?.focus();
     })
     .catch(() => {
-      if (meine === nummer) ziel.textContent = 'Die Woche konnte nicht geladen werden. Bitte die Seite neu laden.';
+      if (meine === nummer) ziel.textContent = 'Der Kalender konnte nicht geladen werden. Bitte die Seite neu laden.';
     })
     .finally(() => {
       if (meine !== nummer) return;
@@ -44,7 +48,14 @@
 
   ziel.addEventListener('click', (e) => {
     const knopf = e.target.closest('[data-woche-datum]');
-    if (knopf) laden(knopf.dataset.wocheDatum, knopf.dataset.wocheRichtung);
+    if (!knopf) return;
+    if (knopf.dataset.wocheAnsicht) {
+      if (knopf.dataset.wocheAnsicht === ansicht) return;
+      ansicht = knopf.dataset.wocheAnsicht;
+      laden(knopf.dataset.wocheDatum, 'ansicht');
+      return;
+    }
+    laden(knopf.dataset.wocheDatum, knopf.dataset.wocheRichtung);
   });
 
   laden('', '');

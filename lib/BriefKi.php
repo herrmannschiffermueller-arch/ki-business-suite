@@ -9,7 +9,7 @@ final class BriefKi
     {
         $stichworte = mb_substr(trim($stichworte), 0, 2000);
         $betreff = mb_substr(trim($betreff), 0, 190);
-        $text = mb_substr(trim($text), 0, 6000);
+        $text = mb_substr(trim(Formattext::zuText($text)), 0, 6000);
         if ($stichworte === '' && $betreff === '' && $text === '') {
             throw new EingabeFehler('Bitte nenne Stichworte, was im Brief stehen soll.');
         }

@@ -2,6 +2,7 @@
 // Tabellenkalkulation: JSON-Schnittstelle für assets/js/tabellen/ansicht.js. Nur POST, CSRF-Token im Kopf X-CSRF-Token.
 // aktion=speichern (id, version, inhalt und/oder name) → neue Version; 409 bei Versionskonflikt
 // aktion=anlegen (name, inhalt) → Nummer der neuen Tabelle (CSV-Import)
+// aktion=archivieren (id, csv) → legt den Stand als CSV-Datei ins Archiv (Nummer des Eintrags)
 declare(strict_types=1);
 require __DIR__ . '/../includes/bootstrap.php';
 header('Content-Type: application/json; charset=utf-8');
@@ -29,6 +30,10 @@ try {
         case 'anlegen':
             $inhalt = isset($_POST['inhalt']) && is_string($_POST['inhalt']) ? $_POST['inhalt'] : null;
             $antwort(['ok' => true, 'id' => $tabellen->anlegen((string)($_POST['name'] ?? ''), $inhalt)]);
+            break;
+        case 'archivieren':
+            $nr = $tabellen->archivieren((int)($_POST['id'] ?? 0), isset($_POST['csv']) && is_string($_POST['csv']) ? $_POST['csv'] : '');
+            $antwort(['ok' => true, 'archiv' => $nr]);
             break;
         default:
             throw new EingabeFehler('Unbekannte Aktion.');

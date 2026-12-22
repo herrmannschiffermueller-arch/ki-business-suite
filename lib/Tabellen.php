@@ -130,10 +130,43 @@ final class Tabellen
         $this->pdo->prepare('UPDATE kbs_tabellen SET freigegeben = ? WHERE id = ? AND org_id = ? AND benutzer_id = ?')->execute([$an ? 1 : 0, $id, $this->orgId, $this->benutzerId]);
     }
 
+    /**
+     * Legt einen festgehaltenen Stand einer eigenen Tabelle als CSV-Datei ins Archiv (Werte wie angezeigt, ohne Formeln).
+     * Die CSV-Datei baut der Browser, denn nur dort läuft die Formelrechnung. Liegt schon ein Stand vor, entsteht eine
+     * neue Version; ein unveränderter Stand wird abgelehnt.
+     * @return int Nummer des Archiveintrags
+     * @throws EingabeFehler
+     */
+    public function archivieren(int $id, string $csv): int
+    {
+        $this->eigene($id);
+        $archiv = Archiv::fuerOrg($this->pdo, $this->orgId, $this->benutzerId)
+            ?? throw new EingabeFehler('Das Archiv ist für eure Organisation nicht freigeschaltet.');
+        $csv = (string)preg_replace('/^\xEF\xBB\xBF/', '', $csv);
+        if (trim($csv) === '' || strlen($csv) > self::MAX_BYTES || !mb_check_encoding($csv, 'UTF-8')) {
+            throw new EingabeFehler('Der Stand der Tabelle ist leer oder zu groß für das Archiv.');
+        }
+        $csv = "\xEF\xBB\xBF" . $csv; // Excel erkennt so die Umlaute
+        $tabelle = $this->laden($id);
+        $vorgaenger = null;
+        foreach ($archiv->zuBezug('tabelle', $id) as $e) {
+            if ($e['status'] === 'aktiv') {
+                $vorgaenger = $e;
+                break;
+            }
+        }
+        if ($vorgaenger !== null && $vorgaenger['sha256'] === hash('sha256', $csv)) {
+            throw new EingabeFehler('Dieser Stand liegt schon im Archiv.');
+        }
+        return $archiv->ablegen($csv, 'Tabelle ' . $tabelle['name'] . ' ' . date('Y-m-d') . '.csv', 'tabellen', 'sonstiges', 'tabelle', $id, date('Y-m-d'),
+            $vorgaenger !== null ? (int)$vorgaenger['id'] : null);
+    }
+
     /** Löscht eine eigene Tabelle endgültig. */
     public function loeschen(int $id): void
     {
         $this->eigene($id);
+        Archiv::quelleEntferntFallsAktiv($this->pdo, $this->orgId, 'tabelle', $id, null, 'Tabelle gelöscht');
         $this->pdo->prepare('DELETE FROM kbs_tabellen WHERE id = ? AND org_id = ? AND benutzer_id = ?')->execute([$id, $this->orgId, $this->benutzerId]);
     }
 

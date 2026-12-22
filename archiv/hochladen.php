@@ -23,6 +23,7 @@ $quelle = $vorgaenger['quelle'] ?? match ($bezugTyp) {
     'rechnung' => 'rechnungen',
     'chance' => 'crm',
     'brief' => 'briefe',
+    'tabelle' => 'tabellen',
     'mitarbeiter' => 'personal',
     default => 'manuell',
 };
@@ -57,6 +58,8 @@ if (istPost()) {
 
 $titel = $vorgaenger !== null ? 'Neue Version' : ($bezugTyp !== null ? 'Beleg hinzufügen' : 'Datei hochladen');
 $unter = 'hochladen';
+$kiStand = ArchivKi::stand(db(), $ich['org_id']); // ja | kein_lesemodell | nein: KI-Vorschlag für Schlagwörter und Beschreibung
+$zusatzSkripte = $kiStand === 'ja' ? ['js/archiv-ki.js'] : [];
 require __DIR__ . '/../includes/kopf.php';
 ?>
 <?php if ($fehler !== ''): ?><div class="hinweis hinweis-fehler mb-5 max-w-3xl" role="alert"><?= e($fehler) ?></div><?php endif; ?>
@@ -78,7 +81,8 @@ require __DIR__ . '/../includes/kopf.php';
       <?php endif; ?>
     </p>
     <div class="sm:col-span-2"><label class="label" for="datei">Datei (PDF, JPG, PNG, WebP, Word, Excel, Text oder CSV, höchstens <?= Archiv::MAX_BYTES / 1048576 ?> MB)</label>
-      <input class="input" type="file" id="datei" name="datei" required accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt,.csv"></div>
+      <input class="input" type="file" id="datei" name="datei" required accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt,.csv"<?= $kiStand === 'ja' ? ' data-ki="' . e(url('archiv/ki-api.php')) . '" aria-describedby="ki-status"' : '' ?>>
+      <p class="hilfe" id="ki-status" role="status" aria-live="polite"<?= $kiStand === 'ja' ? ' hidden' : '' ?>><?php if ($kiStand === 'kein_lesemodell'): ?>Für den automatischen Vorschlag von Schlagwörtern und Beschreibung braucht ihr ein KI-Modell, das Bilder und Dokumente lesen kann (Claude über Amazon Bedrock oder Anthropic, Einstellungen → KI-Assistent).<?php endif; ?></p></div>
     <div><label class="label" for="dokumentart">Dokumentart</label>
       <select class="select" id="dokumentart" name="dokumentart"><?php foreach (array_filter(Archiv::DOKUMENTARTEN, fn($a) => $a['jahre'] !== null) as $k => $art): ?>
         <option value="<?= e($k) ?>" <?= $w['dokumentart'] === $k ? 'selected' : '' ?>><?= e($art['name']) ?> (<?= $art['jahre'] ?> Jahre)</option><?php endforeach; ?></select>

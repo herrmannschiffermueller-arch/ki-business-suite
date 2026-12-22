@@ -115,6 +115,14 @@
   .tab-griff { @apply absolute top-0 right-0 h-full w-1.5 cursor-col-resize; }
   .tab-editor { @apply absolute z-40 border-0 bg-flaeche px-2 text-sm text-tinte; outline: 2px solid var(--kbs-akzent-lesbar); outline-offset: -2px; }
   .tab-werkzeug { @apply inline-flex h-9 min-w-9 items-center justify-center rounded-md border border-linie bg-flaeche px-2 text-sm text-tinte hover:bg-linie/50 disabled:opacity-40; }
+  .fe { @apply overflow-hidden rounded-md border border-linie bg-flaeche focus-within:border-akzent; }
+  .fe-leiste { @apply flex flex-wrap items-center gap-1.5 border-b border-linie bg-papier p-2; }
+  .fe-flaeche { @apply px-3 py-2.5 text-sm leading-relaxed text-text outline-none; }
+  .fe-flaeche p { @apply mb-3; }
+  .fe-flaeche h2 { @apply mb-3 mt-1 text-lg font-bold text-tinte; }
+  .fe-flaeche blockquote { @apply mb-3 border-l-4 border-linie pl-3 italic text-leise; }
+  .fe-flaeche [align="center"] { text-align: center; }
+  .fe-flaeche [align="right"] { text-align: right; }
   .tab-werkzeug[aria-pressed="true"] { @apply border-akzent/40 bg-akzent-hauch text-akzent-lesbar; }
   .input, .select, .textarea {
     @apply w-full rounded-md border border-linie bg-flaeche px-3 text-sm text-text shadow-xs placeholder:text-leise/70
@@ -432,8 +440,9 @@ body::before { content: ""; position: fixed; inset: -24px; z-index: -1; pointer-
 main > .max-w-sm, .min-h-screen > * > .max-w-sm { padding: 1.5rem; }
 #inhalt + footer { width: calc(100% - 1.5rem); margin: 0 auto .75rem; padding-block: .75rem; border-radius: .75rem; background-color: color-mix(in srgb, var(--color-flaeche) 85%, transparent); }
 .lg\:flex > div > .border-b { background-color: color-mix(in srgb, var(--color-flaeche) 85%, transparent); }
-/* Feste Titelzeile (ab Desktop-Breite sticky unter der Kopfzeile): darunter scrollender Inhalt nur verschwommen sichtbar */
-@media (min-width: 64rem) { #seitenkopf { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); } }
+/* Feste Titelzeile (ab Desktop-Breite sticky unter der Kopfzeile): bisherige Farbe (85 % Fläche über dem Hintergrundbild), aber
+   deckend – das Mittel des Hintergrundbilds ist fest eingerechnet, damit der scrollende Inhalt die Farbe nicht verändert. */
+.lg\:flex > div > #seitenkopf.border-b { background-color: color-mix(in srgb, var(--color-flaeche) 85%, rgb(62 95 116)); }
 #inhalt [class*="bg-akzent-hauch/60"] { background-color: color-mix(in srgb, var(--kbs-akzent) 8%, #fff); }
 @media print { body::before { display: none; } #inhalt, body > main { background: none; } }
 /* Anmeldung und Registrierung: statt des Bildes ein dezentes Sechseck-Netz in der Logoform, zur Mitte hin ausgeblendet. */

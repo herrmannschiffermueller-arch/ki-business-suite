@@ -127,9 +127,8 @@
     beschaeftigt(e.currentTarget, 'Die KI schreibt …', async () => {
       try {
         const antwort = await rufe(daten('entwurf', false));
-        text.value = antwort.text;
-        text.dispatchEvent(new Event('input', { bubbles: true })); // Zeichenzähler nachführen
-        text.focus();
+        window.KbsFormat.setzeText(text, antwort.text);
+        (text.formatEditor || text).focus();
       } catch (f) {
         zeige(fehlerFeld, f.message);
       }

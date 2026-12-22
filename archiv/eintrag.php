@@ -16,6 +16,13 @@ if (istPost()) {
         if (($_POST['aktion'] ?? '') === 'metadaten') {
             $geaendert = $archiv->metadatenAendern($id, (string)($_POST['schlagwoerter'] ?? ''), (string)($_POST['beschreibung'] ?? ''), $mitPersonal);
             flash($geaendert ? 'Schlagwörter und Beschreibung gespeichert.' : 'Es gab keine Änderungen.');
+        } elseif (($_POST['aktion'] ?? '') === 'vorzeitig') {
+            adminPflicht();
+            if (($_POST['bestaetigt'] ?? '') !== '1' || trim((string)($_POST['nummer'] ?? '')) !== $eintrag['archivnummer']) {
+                throw new EingabeFehler('Bitte bestätige die Vernichtung und tippe zur Sicherheit die Archivnummer ' . $eintrag['archivnummer'] . ' ein.');
+            }
+            $archiv->vernichten($id, (string)($_POST['begruendung'] ?? ''), null, true);
+            flash('Die Datei zu ' . $eintrag['archivnummer'] . ' wurde vorzeitig vernichtet. Eintrag, Prüfsumme und Protokoll (mit Begründung) bleiben erhalten.');
         } elseif (($_POST['aktion'] ?? '') === 'vernichten') {
             adminPflicht();
             if (($_POST['bestaetigt'] ?? '') !== '1') {
@@ -43,6 +50,7 @@ $kopfAktionen = $aktiv
         . '<a class="btn btn-rand" href="' . e(url('archiv/datei.php', ['id' => $id, 'download' => 1])) . '">Herunterladen</a>'
         . '<a class="btn btn-primaer" href="' . e(url('archiv/hochladen.php', ['version_von' => $id])) . '">Neue Version</a>'
     : '';
+$zusatzSkripte = ['js/spracheingabe.js']; // Mikrofon-Knöpfe an den Feldern mit data-sprache
 require __DIR__ . '/../includes/kopf.php';
 ?>
 <p class="-mt-2 mb-5 flex flex-wrap items-center gap-2 text-sm text-leise"><span class="font-medium text-tinte"><?= e($eintrag['archivnummer']) ?></span><span class="badge <?= $statusKlasse ?>"><?= e($statusText) ?></span></p>
@@ -135,9 +143,22 @@ if ($wissenDokumente !== null && $wissenDokumente->aufnehmbar($eintrag)):
     <form method="post" class="karte-inhalt grid max-w-2xl gap-4 text-sm">
       <?= csrfFeld() ?><input type="hidden" name="aktion" value="vernichten">
       <p>Die Aufbewahrungsfrist ist am <?= e(datumDe($eintrag['aufbewahren_bis'])) ?> abgelaufen. Beim Vernichten wird die Datei gelöscht; Eintrag, Prüfsumme und Protokoll bleiben als Nachweis.</p>
-      <div><label class="label" for="begruendung">Begründung</label><input class="input" id="begruendung" name="begruendung" maxlength="1000" required></div>
+      <div><label class="label" for="begruendung">Begründung</label><input class="input" id="begruendung" name="begruendung" data-sprache="text" maxlength="1000" required></div>
       <label class="flex items-center gap-2"><input type="checkbox" name="bestaetigt" value="1" required class="accent-akzent"> Ich bestätige die endgültige Vernichtung der Datei.</label>
       <div><button class="btn btn-gefahr" data-bestaetigen="Datei endgültig vernichten? Das lässt sich nicht rückgängig machen.">Datei vernichten</button></div>
+    </form>
+  </section>
+<?php endif; ?>
+<?php if ($istAdmin && $eintrag['status'] === 'aktiv' && !Archiv::istFreiZurVernichtung($eintrag)): ?>
+  <section class="karte mt-6 border-warn/40">
+    <div class="karte-kopf"><h2 class="karte-titel">Vorzeitig vernichten</h2></div>
+    <form method="post" class="karte-inhalt grid max-w-2xl gap-4 text-sm">
+      <?= csrfFeld() ?><input type="hidden" name="aktion" value="vorzeitig">
+      <p>Die Aufbewahrungsfrist läuft noch bis <?= e(datumDe($eintrag['aufbewahren_bis'])) ?>. Nur für Testbelege und Irrtümer: Die Datei wird gelöscht, Eintrag, Prüfsumme und Protokoll bleiben als Nachweis, die Vernichtung wird mit deiner Begründung als „vorzeitig“ protokolliert. Echte Belege dürfen vor Fristende nicht vernichtet werden.</p>
+      <div><label class="label" for="vz-begruendung">Begründung (mindestens 10 Zeichen)</label><input class="input" id="vz-begruendung" name="begruendung" data-sprache="text" maxlength="1000" minlength="10" required placeholder="z. B. Testbeleg, keine echte Rechnung"></div>
+      <div><label class="label" for="vz-nummer">Archivnummer zur Bestätigung</label><input class="input" id="vz-nummer" name="nummer" autocomplete="off" required placeholder="<?= e($eintrag['archivnummer']) ?>"></div>
+      <label class="flex items-center gap-2"><input type="checkbox" name="bestaetigt" value="1" required class="accent-akzent"> Ich bestätige, dass dies ein Testbeleg ist und die Datei endgültig vernichtet wird.</label>
+      <div><button class="btn btn-gefahr" data-bestaetigen="Datei vorzeitig und endgültig vernichten? Das lässt sich nicht rückgängig machen.">Datei vorzeitig vernichten</button></div>
     </form>
   </section>
 <?php endif; ?>

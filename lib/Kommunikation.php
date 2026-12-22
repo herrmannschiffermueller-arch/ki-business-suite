@@ -264,8 +264,8 @@ final class Kommunikation
         if ($betreff === '' || mb_strlen($betreff) > 250 || preg_match('/[\r\n]/', $betreff)) {
             throw new EingabeFehler('Bitte einen Betreff angeben (eine Zeile, höchstens 250 Zeichen).');
         }
-        $text = trim(str_replace("\r\n", "\n", (string)($eingabe['text'] ?? '')));
-        if (($text === '' && $art !== 'weiter') || mb_strlen($text) > self::MAX_TEXT) {
+        $text = Formattext::bereinigen(trim(str_replace("\r\n", "\n", (string)($eingabe['text'] ?? ''))));
+        if ((Formattext::laenge($text) === 0 && $art !== 'weiter') || mb_strlen($text) > self::MAX_TEXT) {
             throw new EingabeFehler('Bitte einen Text schreiben.');
         }
         $anhaenge = array_values((array)($eingabe['anhaenge'] ?? []));
@@ -328,7 +328,7 @@ final class Kommunikation
     public static function entwurf(PDO $pdo, array $org, string $stichworte, string $text, ?array $original, ?KiModell $modell = null): string
     {
         $stichworte = mb_substr(trim($stichworte), 0, 2000);
-        $text = mb_substr(trim($text), 0, 6000);
+        $text = mb_substr(trim(Formattext::zuText($text)), 0, 6000);
         if ($stichworte === '' && $text === '' && $original === null) {
             throw new EingabeFehler('Bitte nenne Stichworte, was in der E-Mail stehen soll.');
         }

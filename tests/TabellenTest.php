@@ -88,6 +88,21 @@ pruefe($sql(null)['zeilen'] === 2 && $sql($admin)['zeilen'] === 1 && $sql($mia)[
 (new Benutzer($pdo, $org))->loeschen($mia, $admin, (new Organisationen($pdo))->nachId($org), fn() => null);
 pruefe((int)$pdo->query("SELECT COUNT(*) FROM kbs_tabellen WHERE benutzer_id = $mia")->fetchColumn() === 0 && count($a->liste()) === 1, 'Benutzer gelöscht: seine Tabellen weg, die des Administrators bleiben');
 
+// ---------- Stand ins Archiv ----------
+$aid = $a->anlegen('Kalkulation Q1');
+$archiv = Archiv::fuerOrg($pdo, $org, $admin);
+$nr = $a->archivieren($aid, "Posten;Betrag\nMiete;1.200,00\nÜberschuss;300,00");
+$e = $archiv->finden($nr);
+pruefe($e !== null && $e['quelle'] === 'tabellen' && $e['bezug_typ'] === 'tabelle' && (int)$e['bezug_id'] === $aid && str_ends_with((string)$e['dateiname'], '.csv')
+    && str_starts_with((string)$archiv->inhalt($e), "\xEF\xBB\xBFPosten;Betrag"), 'Stand liegt als CSV im Archiv (mit BOM, Bezug zur Tabelle)');
+erwarteFehler(fn() => $a->archivieren($aid, "Posten;Betrag\nMiete;1.200,00\nÜberschuss;300,00"), 'schon im Archiv', 'Unveränderter Stand nicht doppelt');
+$nr2 = $a->archivieren($aid, "Posten;Betrag\nMiete;1.300,00");
+pruefe($nr2 !== $nr && count($archiv->zuBezug('tabelle', $aid)) === 2, 'Geänderter Stand wird neue Version');
+erwarteFehler(fn() => $a->archivieren($aid, '  '), 'leer', 'Leerer Stand abgelehnt');
+erwarteFehler(fn() => $n->archivieren($aid, 'x;y'), 'nicht (mehr)', 'Fremde Tabelle nicht archivierbar');
+$a->loeschen($aid);
+pruefe(($archiv->finden($nr2)['status'] ?? '') !== 'vernichtet' && $archiv->finden($nr2) !== null, 'Tabelle gelöscht: Archivkopie bleibt');
+
 // ---------- Einbindung ----------
 pruefe(isset(Apps::IMMER['tabellen']) && !isset(Apps::SCHALTBAR['tabellen']), 'Tabellenkalkulation ist immer enthalten');
 pruefe(str_contains(Apps::verfuegbarText([]), 'Tabellenkalkulation'), 'Mails nennen die Tabellenkalkulation');

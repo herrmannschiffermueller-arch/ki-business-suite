@@ -72,11 +72,26 @@ final class GeschaeftsMail
         $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $link = static fn(string $href, string $inhalt): string => '<a href="' . $h($href) . '" style="color:' . $akzent . ';text-decoration:none;">' . $h($inhalt) . '</a>';
 
-        $inhalt = self::ohneSchlussgruss($text, $gruss);
         $absaetze = '';
-        foreach (preg_split('/\n\s*\n/', str_replace("\r\n", "\n", $inhalt)) as $absatz) {
-            if (trim($absatz) !== '') {
-                $absaetze .= '<p style="margin:0 0 18px;">' . nl2br($h(trim($absatz)), false) . '</p>';
+        if (Formattext::istFormat($text)) {
+            // Formatierter Text (Editor): Schlussgruß am Ende abschneiden, dann je Block mit Inline-Styles ausgeben
+            $bloecke = Formattext::bloecke($text);
+            $klar = implode("\n\n", array_map([Formattext::class, 'blockText'], $bloecke));
+            $inhalt = self::ohneSchlussgruss($klar, $gruss);
+            while ($bloecke !== [] && implode("\n\n", array_map([Formattext::class, 'blockText'], $bloecke)) !== $inhalt) {
+                array_pop($bloecke);
+            }
+            $absaetze = Formattext::zuMailHtml($bloecke, [
+                'p' => 'margin:0 0 18px;',
+                'h2' => 'margin:6px 0 14px;font-family:' . $titel . ';font-size:21px;line-height:28px;font-weight:700;color:' . $tinte . ';',
+                'zitat' => 'margin:0 0 18px;padding:2px 0 2px 14px;border-left:3px solid ' . $linie . ';color:' . $leise . ';',
+            ]);
+        } else {
+            $inhalt = self::ohneSchlussgruss($text, $gruss);
+            foreach (preg_split('/\n\s*\n/', str_replace("\r\n", "\n", $inhalt)) as $absatz) {
+                if (trim($absatz) !== '') {
+                    $absaetze .= '<p style="margin:0 0 18px;">' . nl2br($h(trim($absatz)), false) . '</p>';
+                }
             }
         }
         $vorschau = $h(mb_substr(trim((string)preg_replace('/\s+/', ' ', $inhalt)), 0, 140));

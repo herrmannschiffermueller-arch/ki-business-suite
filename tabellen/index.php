@@ -126,6 +126,9 @@ $werkzeug = static fn(string $aktion, string $text, string $name = '', string $m
       </div>
       <a class="btn btn-rand max-sm:min-h-11" href="#" data-aktion="csv">Als CSV laden</a>
       <?php if ($eigene): ?>
+        <?php if (Archiv::fuerOrg(db(), $ich['org_id'], $ich['benutzer_id']) !== null): ?>
+          <button type="button" class="btn btn-rand max-sm:min-h-11" data-aktion="archiv" data-bestaetigen="Den aktuellen Stand als CSV-Datei ins Archiv legen? Im Archiv sehen ihn alle Benutzer deiner Organisation, die das Archiv nutzen dürfen, und er bleibt dort bis zum Ende der Aufbewahrungsfrist.">Stand ins Archiv</button>
+        <?php endif; ?>
         <form method="post">
           <?= csrfFeld() ?><input type="hidden" name="aktion" value="<?= $offen['freigegeben'] ? 'privat' : 'freigeben' ?>"><input type="hidden" name="id" value="<?= $offen['id'] ?>">
           <button type="submit" class="btn btn-rand max-sm:min-h-11"><?= $offen['freigegeben'] ? 'Freigabe zurücknehmen' : 'Für die Organisation freigeben' ?></button>

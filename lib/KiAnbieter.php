@@ -18,7 +18,7 @@ final class KiAnbieter
     /** Kennung => [Name, Basis-URL (leer = eigene Adresse), Hinweis, Modellvorschlag] */
     public const LISTE = [
         'bedrock' => ['Modelle über Amazon Bedrock (EU-Region)', '',
-            'Modelle bei AWS in Frankfurt, Irland oder Stockholm – Claude von Anthropic sowie offene Modelle (gpt-oss, Qwen3, NVIDIA Nemotron 3, DeepSeek, Devstral); Claude läuft über das EU-Profil von AWS (Verarbeitung innerhalb der EU), die offenen Modelle in der gewählten Region. Nicht jedes Modell läuft in jeder Region (siehe Liste). Als Schlüssel dient ein Amazon-Bedrock-API-Schlüssel; den Modellzugriff in der AWS-Konsole freischalten. Zusätzlich lassen sich Bildmodelle von Stability AI wählen: Sie gibt es bei AWS nur in der Region Oregon (us-west-2, USA); dorthin geht ausschließlich die Bildbeschreibung, nie Daten der Organisation. Für „Mit KI-Modell“ braucht ihr mindestens ein Claude-Modell.',
+            'Modelle bei AWS in Frankfurt, Irland oder Stockholm – Claude von Anthropic sowie offene Modelle (gpt-oss, Qwen3, NVIDIA Nemotron 3, DeepSeek, Pixtral Large, Amazon Nova Lite); Claude läuft über das EU-Profil von AWS (Verarbeitung innerhalb der EU), die offenen Modelle in der gewählten Region. Nicht jedes Modell läuft in jeder Region (siehe Liste). Als Schlüssel dient ein Amazon-Bedrock-API-Schlüssel; den Modellzugriff in der AWS-Konsole freischalten. Zusätzlich lassen sich Bildmodelle von Stability AI wählen: Sie gibt es bei AWS nur in der Region Oregon (us-west-2, USA); dorthin geht ausschließlich die Bildbeschreibung, nie Daten der Organisation. Für „Mit KI-Modell“ braucht ihr mindestens ein Claude-Modell.',
             'anthropic.claude-opus-5-5'],
         'anthropic' => ['Claude direkt bei Anthropic (USA)', '',
             'Claude über die API von Anthropic mit eurem eigenen Schlüssel; die Daten werden in den USA verarbeitet, also nicht in der EU. Mit dem Baustein „Websuche“ sucht Claude mit der Websuche von Anthropic. Vertrag und Auftragsverarbeitung schließt ihr mit Anthropic – für personenbezogene Daten bitte vorher prüfen, ob das für euch passt.',
@@ -87,10 +87,10 @@ final class KiAnbieter
     /**
      * Weitere Modelle auf Amazon Bedrock mit Betrieb in der EU-Region, über den OpenAI-kompatiblen Endpunkt von „bedrock-mantle“
      * (Modell-ID => [Bezeichnung, Regionen mit Betrieb in der Region laut AWS-Modellkarten]). Kimi K3 und GPT-5.6 Luna laufen
-     * bei AWS nur über globale Inferenz und sind deshalb nicht aufgenommen; Nova Micro bräuchte die Converse-Schnittstelle.
+     * bei AWS nur über globale Inferenz und sind deshalb nicht aufgenommen; Nova läuft über die Converse-Schnittstelle (BEDROCK_NOVA).
      */
     public const BEDROCK_OFFEN = [
-        'mistral.devstral-2-123b' => ['Devstral 2 123B (Mistral, Programmieren) – Legacy bis 30.03.2027', ['eu-central-1', 'eu-west-1', 'eu-north-1']],
+        'mistral.pixtral-large-2502-v1:0' => ['Pixtral Large 25.02 (Mistral, Text und Bilder)', ['eu-central-1', 'eu-west-1', 'eu-north-1']],
         'openai.gpt-oss-20b' => ['gpt-oss-20b', ['eu-central-1', 'eu-west-1', 'eu-north-1']],
         'qwen.qwen3-235b-a22b-2507' => ['Qwen3 235B A22B 2507', ['eu-central-1', 'eu-north-1']],
         'nvidia.nemotron-super-3-120b' => ['NVIDIA Nemotron 3 Super 120B', ['eu-central-1', 'eu-west-1', 'eu-north-1']],
@@ -110,6 +110,11 @@ final class KiAnbieter
         [$name, $regionen] = self::BEDROCK_OFFEN[$modell];
         return $name . ' – ' . implode(', ', array_map(fn($r) => explode(' ', self::BEDROCK_REGIONEN[$r])[0], $regionen));
     }
+
+    /** Amazon-Nova-Modelle auf Amazon Bedrock über die Converse-Schnittstelle (BedrockConverse, EU-Inferenzprofil): Modell-ID => Bezeichnung. */
+    public const BEDROCK_NOVA = [
+        'amazon.nova-lite-v1:0' => 'Nova Lite (Amazon, Text und Bilder, günstig)',
+    ];
 
     /** Claude-Modelle auf Amazon Bedrock (Modell-ID => Bezeichnung); nicht jedes ist in jeder Region freigeschaltet. */
     public const BEDROCK_MODELLE = [

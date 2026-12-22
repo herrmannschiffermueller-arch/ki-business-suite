@@ -122,6 +122,24 @@ $titel = fn(string $tag) => array_column($w['tage'][$tag]['aufgaben'], 'titel');
 pruefe($titel('2026-12-14') === ['Angebot schreiben'] && $titel('2026-12-18') === ['Plan prüfen'], 'Eigene To-Dos und Projektaufgaben am Fälligkeitstag, je einmal');
 pruefe(array_sum(array_map(fn($t) => count($t['aufgaben']), $w['tage'])) === 2, 'Fremde und spätere Aufgaben fehlen');
 
+// ---------- Monatsansicht ----------
+$feed = $ics([['UID:m1', 'SUMMARY:Monatsanfang', 'DTSTART:20261201T080000', 'DTEND:20261201T090000'],
+    ['UID:m2', 'SUMMARY:Silvester', 'DTSTART;VALUE=DATE:20261231', 'DTEND;VALUE=DATE:20270101'],
+    ['UID:m3', 'SUMMARY:Nachbarmonat', 'DTSTART:20261130T100000', 'DTEND:20261130T110000'],
+    ['UID:m4', 'SUMMARY:Zu spät', 'DTSTART:20270105T100000', 'DTEND:20270105T110000']]);
+$vorher = $abrufe;
+$m = $k->monat('2026-12-16', '2026-12-16');
+pruefe($m['monat'] === '2026-12' && $m['von'] === '2026-11-30' && $m['bis'] === '2027-01-03' && count($m['tage']) === 35, 'Dezember 2026: Raster Montag 30.11. bis Sonntag 03.01. (5 Wochen)');
+pruefe(array_column($m['tage']['2026-12-01']['termine'], 'titel') === ['Monatsanfang'] && array_column($m['tage']['2026-11-30']['termine'], 'titel') === ['Nachbarmonat']
+    && array_column($m['tage']['2026-12-31']['termine'], 'titel') === ['Silvester'] && $m['tage']['2026-12-31']['termine'][0]['zeit'] === '', 'Termine stehen am richtigen Tag, auch aus den Nachbarmonaten im Raster; ganztägig ohne Zeit');
+pruefe(array_sum(array_map(fn($t) => count($t['termine']), $m['tage'])) === 3 && $abrufe === $vorher + 1, 'Termine außerhalb des Rasters fehlen; der Kalender wird frisch gelesen');
+pruefe(array_column($m['tage']['2026-12-14']['aufgaben'], 'titel') === ['Angebot schreiben'] && array_column($m['tage']['2026-12-22']['aufgaben'], 'titel') === ['Nächste Woche'], 'Eigene Aufgaben stehen im Monat, fremde nicht');
+$feb = $k->monat('2027-02-10', '2026-12-16');
+pruefe($feb['von'] === '2027-02-01' && $feb['bis'] === '2027-02-28' && count($feb['tage']) === 28, 'Februar 2027 beginnt am Montag und endet am Sonntag: genau 4 Wochen');
+pruefe(count($k->monat('2026-08-01', '2026-12-16')['tage']) === 42, 'August 2026 braucht 6 Wochen');
+pruefe($k->monat(null, '2026-12-16')['monat'] === '2026-12' && $k->monat('unfug', '2026-12-16')['monat'] === '2026-12', 'Ohne oder mit unlesbarem Datum der laufende Monat');
+pruefe($km->monat('2026-12-16', '2026-12-16')['quelle'] === null && $km->monat('2026-12-16', '2026-12-16')['tage']['2026-12-01']['termine'] === [], 'Andere Benutzer sehen den Kalender auch im Monat nicht');
+
 // ---------- Datenexport ----------
 $sql = (new OrgExport($pdo, $o, $admin))->sql('kbs_kalender');
 pruefe($sql['zeilen'] === 1 && !str_contains($sql['inhalt'], 'GEHEIM123') && !str_contains($sql['inhalt'], 'Kundentermin'), 'Export ohne Kalender-Adresse und Termine');

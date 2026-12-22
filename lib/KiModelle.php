@@ -33,7 +33,7 @@ final class KiModelle
     public static function name(string $anbieter, string $modell): string
     {
         return match ($anbieter) {
-            'bedrock' => KiAnbieter::BEDROCK_MODELLE[$modell] ?? (isset(KiAnbieter::BEDROCK_OFFEN[$modell]) ? KiAnbieter::bedrockOffenName($modell) : null) ?? KiAnbieter::STABILITY_MODELLE[$modell] ?? $modell,
+            'bedrock' => KiAnbieter::BEDROCK_MODELLE[$modell] ?? KiAnbieter::BEDROCK_NOVA[$modell] ?? (isset(KiAnbieter::BEDROCK_OFFEN[$modell]) ? KiAnbieter::bedrockOffenName($modell) : null) ?? KiAnbieter::STABILITY_MODELLE[$modell] ?? $modell,
             'anthropic' => KiAnbieter::ANTHROPIC_MODELLE[$modell] ?? $modell,
             'openai' => KiAnbieter::OPENAI_MODELLE[$modell] ?? $modell,
             default => $modell,
@@ -43,7 +43,7 @@ final class KiModelle
     /** Alle Modelle, die ein Anbieter zum Ankreuzen anbietet (bei Bedrock auch die Bildmodelle von Stability). */
     public static function katalog(string $anbieter, array $org = []): array
     {
-        return $anbieter === 'bedrock' ? [...array_keys(KiAnbieter::BEDROCK_MODELLE), ...array_keys(KiAnbieter::BEDROCK_OFFEN), ...array_keys(KiAnbieter::STABILITY_MODELLE)] : self::vorgaben($anbieter, $org);
+        return $anbieter === 'bedrock' ? [...array_keys(KiAnbieter::BEDROCK_MODELLE), ...array_keys(KiAnbieter::BEDROCK_OFFEN), ...array_keys(KiAnbieter::BEDROCK_NOVA), ...array_keys(KiAnbieter::STABILITY_MODELLE)] : self::vorgaben($anbieter, $org);
     }
 
     /** Ob die Organisation mindestens ein Bildmodell eingerichtet hat (und damit einen Bedrock-Schlüssel). */
@@ -127,7 +127,7 @@ final class KiModelle
                 throw new EingabeFehler('Bitte für Amazon Bedrock eine der EU-Regionen wählen (Frankfurt, Irland oder Stockholm).');
             }
             foreach ($modelle as $m) {
-                if (!isset(KiAnbieter::BEDROCK_MODELLE[$m]) && !isset(KiAnbieter::BEDROCK_OFFEN[$m]) && !isset(KiAnbieter::STABILITY_MODELLE[$m])) {
+                if (!isset(KiAnbieter::BEDROCK_MODELLE[$m]) && !isset(KiAnbieter::BEDROCK_OFFEN[$m]) && !isset(KiAnbieter::BEDROCK_NOVA[$m]) && !isset(KiAnbieter::STABILITY_MODELLE[$m])) {
                     throw new EingabeFehler('Bitte nur Modelle aus der Liste wählen.');
                 }
                 if (isset(KiAnbieter::BEDROCK_OFFEN[$m]) && !in_array($url, KiAnbieter::BEDROCK_OFFEN[$m][1], true)) {

@@ -39,7 +39,7 @@ $mitKontakten = appAn('kontakte');
 $mitMailart = $art === 'neu' && appAn('rechnungen');
 
 $titel = Kommunikation::ARTEN[$art];
-$zusatzSkripte = ['js/kommunikation.js'];
+$zusatzSkripte = ['js/formateditor.js', 'js/kommunikation.js'];
 require __DIR__ . '/../includes/kopf.php';
 ?>
 <p class="mb-4 text-sm"><a class="text-akzent-lesbar underline" href="<?= e($original !== null ? url('kommunikation/ansehen.php', ['konto' => $kontoWahl, 'ordner' => $ordner, 'uid' => $uid]) : url('kommunikation/index.php', ['konto' => $kontoWahl])) ?>">← Zurück</a></p>
@@ -97,7 +97,7 @@ require __DIR__ . '/../includes/kopf.php';
     <div class="karte-inhalt grid gap-4">
       <div>
         <label class="label" for="k-text">Text</label>
-        <textarea class="textarea min-h-64" id="k-text" name="text" maxlength="20000"<?= $art !== 'weiter' ? ' required' : '' ?>><?= e($text) ?></textarea>
+        <textarea class="textarea min-h-64" id="k-text" name="text" data-formatiert<?= $art !== 'weiter' ? ' required' : '' ?>><?= e(Formattext::fuerEditor($text)) ?></textarea>
         <p class="hilfe">Grußformel und Signatur hängt die Suite automatisch an<?= $original !== null ? ', darunter steht die ursprüngliche E-Mail' : '' ?>.</p>
       </div>
       <div>

@@ -23,6 +23,9 @@ final class BedrockWahl implements KiModell
         if (str_starts_with($modell, 'anthropic.')) {
             return (new BedrockClaude($this->region, $this->schluessel, $this->transport, $this->aws))->nachricht($anfrage);
         }
+        if (isset(KiAnbieter::BEDROCK_NOVA[$modell])) {
+            return (new BedrockConverse($this->region, $this->schluessel, $this->transport, $this->aws))->nachricht($anfrage);
+        }
         $regionen = KiAnbieter::BEDROCK_OFFEN[$modell][1] ?? null;
         if ($regionen === null) {
             throw new EingabeFehler('Dieses Modell gibt es bei Amazon Bedrock hier nicht.');

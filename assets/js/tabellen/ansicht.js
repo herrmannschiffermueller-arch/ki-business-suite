@@ -655,6 +655,24 @@
   }
   knoepfe.csv.addEventListener('click', csvLaden);
 
+  // Stand als CSV ins Archiv legen (nur eigene Tabellen; Bestätigung über data-bestaetigen, siehe app.js)
+  knoepfe.archiv?.addEventListener('click', async () => {
+    knoepfe.archiv.disabled = true;
+    try {
+      await speichern(); // zuerst den Stand sichern, damit Archiv und Tabelle übereinstimmen
+      const d = new FormData();
+      d.set('aktion', 'archivieren');
+      d.set('id', String(id));
+      d.set('csv', T.blattZuCsv(blatt));
+      await senden(d);
+      meldung('Der Stand liegt jetzt im Archiv.');
+    } catch (f) {
+      meldung(f.message, true);
+    } finally {
+      knoepfe.archiv.disabled = false;
+    }
+  });
+
   // ---------- Werkzeugleiste ----------
 
   if (!nurLesen) {
