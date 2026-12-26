@@ -81,15 +81,19 @@ $unterNav = match ($modus) {
         ['Überblick', 'fibu/index.php', 'start'],
         ['Buchungen', 'fibu/buchungen.php', 'buchungen'],
         ['Neue Buchung', 'fibu/buchen.php', 'buchen'],
+        ['Kassenbuch', 'fibu/kassenbuch.php', 'kassenbuch'],
         ['Dauerbuchungen', 'fibu/dauerbuchungen.php', 'dauer'],
+        ['Anlagen', 'fibu/anlagen.php', 'anlagen'],
         ['EÜR-Auswertung', 'fibu/euer.php', 'euer'],
         ['Konten und Kategorien', 'fibu/stammdaten.php', 'stammdaten'],
+        ['PDF-Export', 'fibu/pdf.php', 'pdf'],
         ['Einstellungen', 'fibu/modus.php', 'modus'],
     ],
     'doppik' => [
         ['Überblick', 'fibu/index.php', 'start'],
         ['Journal', 'fibu/journal.php', 'journal'],
         ['Buchen', 'fibu/dp-buchen.php', 'buchen'],
+        ['Kassenbuch', 'fibu/kassenbuch.php', 'kassenbuch'],
         ['Dauerbuchungen', 'fibu/dauerbuchungen.php', 'dauer'],
         ['Anlagen', 'fibu/anlagen.php', 'anlagen'],
         ['Kontoblatt', 'fibu/kontoblatt.php', 'kontoblatt'],
@@ -99,6 +103,7 @@ $unterNav = match ($modus) {
         ['UStVA', 'fibu/ustva.php', 'ustva'],
         ['Kontenplan', 'fibu/kontenplan.php', 'kontenplan'],
         ['Geschäftsjahre', 'fibu/jahre.php', 'jahre'],
+        ['PDF-Export', 'fibu/pdf.php', 'pdf'],
         ['Einstellungen', 'fibu/modus.php', 'modus'],
     ],
     default => [],
@@ -147,9 +152,7 @@ function euerJahre(int $orgId): array
     $stmt->execute([$orgId]);
     $jahre = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     $jetzt = (int)date('Y');
-    if (!in_array($jetzt, $jahre, true)) {
-        array_unshift($jahre, $jetzt);
-    }
+    $jahre = array_values(array_unique([...$jahre, $jetzt, ...(new Anlagen(db(), $orgId))->euerJahre($jetzt)]));
     rsort($jahre);
     return $jahre;
 }

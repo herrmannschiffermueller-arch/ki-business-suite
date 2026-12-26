@@ -1,12 +1,29 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/_fibu.php';
-fibuModusPflicht('doppik');
+fibuModusPflicht();
+$euer = $modus === 'euer'; // EÜR: AfA wird gerechnet und je Jahr festgeschrieben statt gebucht
 
 $anlagen = new Anlagen(db(), $orgId);
 $jahre = new DpJahre(db(), $orgId);
-$jahrDs = dpJahr($jahre);
-$jahr = (int)($jahrDs['jahr'] ?? date('Y'));
+$jahrDs = $euer ? null : dpJahr($jahre);
+$jahr = $euer ? fibuJahr() : (int)($jahrDs['jahr'] ?? date('Y'));
+
+if (istPost() && $euer) {
+    csrfPruefen();
+    try {
+        if (isset($_POST['festschreiben'])) {
+            $anlagen->festschreiben((int)$_POST['festschreiben']);
+            flash('AfA ' . (int)$_POST['festschreiben'] . ' ist festgeschrieben.');
+        } elseif (isset($_POST['aufheben'])) {
+            $anlagen->festschreibungAufheben((int)$_POST['aufheben']);
+            flash('Festschreibung ' . (int)$_POST['aufheben'] . ' aufgehoben.');
+        }
+    } catch (EingabeFehler $ex) {
+        flash($ex->getMessage(), 'fehler');
+    }
+    umleiten('fibu/anlagen.php', ['jahr' => (int)($_POST['festschreiben'] ?? $_POST['aufheben'] ?? $jahr)]);
+}
 
 if (istPost()) {
     csrfPruefen();
@@ -34,10 +51,11 @@ if (isset($_GET['export'])) {
     $aus = fopen('php://output', 'w');
     fwrite($aus, "\xEF\xBB\xBF");
     $zelle = fn($wert) => is_string($wert) && preg_match('/^[=+\-@]/', $wert) ? "'" . $wert : $wert; // Formel-Einschleusung verhindern
-    fputcsv($aus, ['Nummer', 'Bezeichnung', 'Anschaffung', 'Art', 'Nutzungsdauer (Jahre)', 'Anlagekonto', 'AfA-Konto', 'Anschaffungskosten', "AfA bis " . ($jahr - 1), "AfA $jahr", "Abgang $jahr", "Restbuchwert 31.12.$jahr", 'Abgang am'], ';');
+    $konten = fn(array $werte) => $euer ? [] : $werte; // Sachkonten gibt es nur in der Doppik
+    fputcsv($aus, ['Nummer', 'Bezeichnung', 'Anschaffung', 'Art', 'Nutzungsdauer (Jahre)', ...$konten(['Anlagekonto', 'AfA-Konto']), 'Anschaffungskosten', "AfA bis " . ($jahr - 1), "AfA $jahr", "Abgang $jahr", "Restbuchwert 31.12.$jahr", 'Abgang am'], ';');
     foreach ($spiegel as $z) {
         $a = $z['anlage'];
-        fputcsv($aus, array_map($zelle, [$a['nummer'], $a['bezeichnung'], datumDe($a['datum']), Anlagen::METHODEN[$a['methode']], (int)$a['nd'], $a['anlage_konto'], $a['afa_konto'],
+        fputcsv($aus, array_map($zelle, [$a['nummer'], $a['bezeichnung'], datumDe($a['datum']), Anlagen::METHODEN[$a['methode']], (int)$a['nd'], ...$konten([$a['anlage_konto'], $a['afa_konto']]),
             Geld::format($z['ak']), Geld::format($z['afa_vorher']), Geld::format($z['afa']), Geld::format($z['abgang']), Geld::format($z['rest']), $a['abgang_am'] ? datumDe($a['abgang_am']) : '']), ';');
     }
     fclose($aus);
@@ -47,16 +65,45 @@ if (isset($_GET['export'])) {
 $offen = $jahrDs !== null ? $anlagen->vorschau($jahr) : [];
 $fehlend = $offen !== [] ? $anlagen->offeneJahreVor($jahr) : [];
 $gesperrt = (int)($jahrDs['gesperrt'] ?? 0) === 1;
+$posten = $anlagen->euerPosten($jahr);
+$fest = $euer && in_array($jahr, $anlagen->festgeschrieben(), true);
+$abweichung = $euer ? $anlagen->abstimmung($jahr) : null;
 
 $titel = 'Anlagen und Abschreibungen';
 $unter = 'anlagen';
-$kopfAktionen = ($jahrDs !== null ? jahrAuswahl(array_column($jahre->liste(), 'jahr'), $jahr) : '')
+$kopfAktionen = ($euer ? jahrAuswahl(euerJahre($orgId), $jahr) : ($jahrDs !== null ? jahrAuswahl(array_column($jahre->liste(), 'jahr'), $jahr) : ''))
     . ($spiegel !== [] ? '<a class="btn btn-rand" href="' . e(url('fibu/anlagen.php', ['jahr' => $jahr, 'export' => 1])) . '">CSV-Export</a>' : '')
     . '<a class="btn btn-primaer" href="' . e(url('fibu/anlage.php')) . '">Neue Anlage</a>';
 require __DIR__ . '/../includes/kopf.php';
 ?>
+<?php if ($euer): ?>
+<p class="mb-4 max-w-[62ch] text-base text-leise">Wirtschaftsgüter einmal erfassen, die Abschreibung zählt jedes Jahr von selbst als Betriebsausgabe. Den Kauf unter <a class="text-akzent-lesbar underline underline-offset-2" href="<?= e(url('fibu/buchen.php')) ?>">Neue Buchung</a> auf „<?= e(Fibu::ANLAGE_KATEGORIE) ?>“ erfassen: Die Vorsteuer zählt sofort, der Nettobetrag nur über die AfA.</p>
+<?php else: ?>
 <p class="mb-4 max-w-3xl text-sm text-leise">Wirtschaftsgüter einmal erfassen, die Abschreibung wird gerechnet und je Geschäftsjahr mit einem Klick zum 31.12. gebucht. Die Anschaffung selbst wird wie gewohnt unter „Buchen“ erfasst.</p>
-<?php if ($jahrDs === null): ?><div class="hinweis hinweis-info mb-5 max-w-3xl">Noch kein Geschäftsjahr angelegt.</div><?php endif; ?>
+<?php endif; ?>
+<?php if ($abweichung !== null): ?>
+  <div class="hinweis hinweis-warn mb-5 max-w-3xl">Für <?= $jahr ?> sind <?= geld($abweichung['gebucht']) ?> netto als „<?= e(Fibu::ANLAGE_KATEGORIE) ?>“ gebucht, im Verzeichnis stehen <?= geld($abweichung['erfasst']) ?> Anschaffungskosten. Bitte Buchungen und Anlagen abgleichen.</div>
+<?php endif; ?>
+<?php if ($euer && ($posten['afa'] !== 0 || $posten['restbuchwert'] !== 0 || $fest)): ?>
+<section class="karte mb-6 max-w-3xl">
+  <div class="karte-kopf"><h2 class="karte-titel">Betriebsausgaben <?= $jahr ?> aus dem Verzeichnis</h2><?= $fest ? '<span class="badge badge-plus">festgeschrieben</span>' : '' ?></div>
+  <table class="tabelle"><tbody>
+    <tr><td>Absetzung für Abnutzung (AfA)</td><td class="zahl"><?= geld($posten['afa']) ?></td></tr>
+    <?php if ($posten['restbuchwert'] !== 0): ?><tr><td>Restbuchwert abgegangener Anlagen</td><td class="zahl"><?= geld($posten['restbuchwert']) ?></td></tr><?php endif; ?>
+  </tbody></table>
+  <?php if ($fest || $jahr < (int)date('Y')): ?>
+  <form method="post" class="flex flex-wrap items-center justify-between gap-3 border-t border-linie px-5 py-4"><?= csrfFeld() ?>
+    <p class="max-w-[52ch] text-sm text-leise"><?= $fest ? 'Anlagen, die ' . $jahr . ' berühren, lassen sich nicht ändern.' : 'Nach der Abgabe der Erklärung festschreiben, damit sich die AfA ' . $jahr . ' nicht mehr ändert.' ?></p>
+    <?php if ($fest): ?>
+      <button class="btn btn-rand" name="aufheben" value="<?= $jahr ?>" data-bestaetigen="Festschreibung <?= $jahr ?> aufheben?">Festschreibung aufheben</button>
+    <?php else: ?>
+      <button class="btn btn-primaer" name="festschreiben" value="<?= $jahr ?>" data-bestaetigen="AfA <?= $jahr ?> festschreiben?">AfA <?= $jahr ?> festschreiben</button>
+    <?php endif; ?>
+  </form>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
+<?php if (!$euer && $jahrDs === null): ?><div class="hinweis hinweis-info mb-5 max-w-3xl">Noch kein Geschäftsjahr angelegt.</div><?php endif; ?>
 
 <?php if ($offen !== []): ?>
 <section class="karte mb-6 max-w-3xl">

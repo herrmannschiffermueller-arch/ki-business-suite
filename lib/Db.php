@@ -59,7 +59,7 @@ final class Db
     }
 
     /** Stand des Schemas; ändert er sich, rüstet die erste Anfrage die Datenbank nach (siehe aktualisieren()). */
-    public const SCHEMA_STAND = '2026-12-22-e-rechnung';
+    public const SCHEMA_STAND = '2026-12-25-reisekosten';
 
     public static function get(): PDO
     {
@@ -155,6 +155,52 @@ final class Db
     }
 
     /**
+     * Eingangsrechnungen ohne eigene Nummer (Bestand) bekommen eine, je Organisation in der Reihenfolge des Anlegens mit dem
+     * Jahr des Rechnungsdatums. Wer schon von Hand im Format ER-00000-Jahr nummeriert hat, behält diese Nummern: Sie werden
+     * zuerst übernommen, der Zähler steht danach mindestens auf der höchsten. Wiederholbar; vergebene Nummern bleiben. Auch nach dem Zurückspielen
+     * einer Datensicherung aus der Zeit vor den ER-Nummern.
+     */
+    public static function erNummernNachvergeben(PDO $pdo): void
+    {
+        $offen = $pdo->query('SELECT id, org_id, YEAR(datum) AS jahr, rechnungsnummer FROM kbs_einkauf_eingangsrechnungen WHERE er_nummer IS NULL ORDER BY org_id, id')->fetchAll();
+        if ($offen === []) {
+            return;
+        }
+        $eigene = !$pdo->inTransaction();
+        if ($eigene) {
+            $pdo->beginTransaction();
+        }
+        try {
+            $da = $pdo->prepare('SELECT COUNT(*) FROM kbs_einkauf_eingangsrechnungen WHERE org_id = ? AND er_nummer = ?');
+            $setze = $pdo->prepare('UPDATE kbs_einkauf_eingangsrechnungen SET er_nummer = ? WHERE id = ? AND er_nummer IS NULL');
+            $stand = $pdo->prepare("INSERT INTO kbs_zaehler (org_id, bereich, jahr, letzte_nummer) VALUES (?, 'eingangsrechnung', ?, ?)
+                ON DUPLICATE KEY UPDATE letzte_nummer = GREATEST(letzte_nummer, VALUES(letzte_nummer))");
+            foreach ($offen as $i => $z) {
+                if (!preg_match('/^ER-(\d{5})-(20\d{2})$/', trim((string)Tresor::auf($z['rechnungsnummer'])), $m)) {
+                    continue;
+                }
+                $da->execute([$z['org_id'], $m[0]]);
+                if ((int)$da->fetchColumn() === 0) {
+                    $setze->execute([$m[0], $z['id']]);
+                    $stand->execute([$z['org_id'], (int)$m[2], (int)$m[1]]);
+                    unset($offen[$i]);
+                }
+            }
+            foreach ($offen as $z) {
+                $setze->execute([Eingangsrechnungen::naechsteNummer($pdo, (int)$z['org_id'], (int)$z['jahr']), $z['id']]);
+            }
+            if ($eigene) {
+                $pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if ($eigene && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
      * Neue Tabellen (z. B. einer neuen App) und Spalten, die nach dem ersten Anlegen hinzugekommen sind
      * (CREATE TABLE IF NOT EXISTS ergänzt keine Spalten).
      */
@@ -174,6 +220,7 @@ final class Db
         $ausschreibNeu = $tabelleDa('kbs_organisationen') && !$tabelleDa('kbs_einkauf_ausschreibungen');
         $controllingNeu = $tabelleDa('kbs_organisationen') && !$tabelleDa('kbs_ctl_budgets');
         $wissenNeu = $tabelleDa('kbs_organisationen') && !$tabelleDa('kbs_wissen_artikel');
+        $reiseNeu = $tabelleDa('kbs_organisationen') && !$tabelleDa('kbs_reisen');
         self::tabellenAnlegen($pdo);
         // Neues Paket „Controlling“: bei bestehenden Organisationen abgeschaltet, bis sie es buchen
         if ($controllingNeu) {
@@ -220,8 +267,22 @@ final class Db
                 // Zahlungsbuchung der doppelten Buchführung (EÜR: euer_buchung_id)
                 'dp_buchung_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER euer_buchung_id',
                 // Mehrere Steuersätze je Rechnung (JSON); NULL = ein Satz (ust_satz)
-                'steuer' => 'TEXT NULL AFTER brutto_cent'],
+                'steuer' => 'TEXT NULL AFTER brutto_cent',
+                // Eigene fortlaufende Nummer ER-00001-Jahr
+                'er_nummer' => 'VARCHAR(20) NULL DEFAULT NULL AFTER bestellung_id, ADD UNIQUE KEY uq_kbs_einkauf_er_nummer (org_id, er_nummer)'],
+            // Verträge ins Archiv (VertragArchiv)
+            'kbs_einkauf_vertraege' => [
+                'archiv_angefragt_von' => 'INT UNSIGNED NULL DEFAULT NULL',
+                'archiv_angefragt_am' => 'DATETIME NULL DEFAULT NULL',
+                'archiviert_am' => 'DATETIME NULL DEFAULT NULL',
+                'archiviert_von' => 'INT UNSIGNED NULL DEFAULT NULL',
+                'archiv_id' => 'INT UNSIGNED NULL DEFAULT NULL',
+                'archiv_stand' => 'CHAR(64) NULL DEFAULT NULL',
+            ],
             'kbs_organisationen' => [
+                'vertraege_archiv_mitglieder' => 'TINYINT(1) NOT NULL DEFAULT 0',
+                'assistent_beendet_am' => 'DATETIME NULL DEFAULT NULL',
+                'assistent_ohne' => "VARCHAR(100) NOT NULL DEFAULT ''",
                 'freigabe_status' => "ENUM('wartend','freigegeben','gesperrt','beendet') NOT NULL DEFAULT 'freigegeben' AFTER agent_modell",
                 'freigabe_schluessel' => 'CHAR(64) NULL DEFAULT NULL AFTER freigabe_status',
                 'freigegeben_am' => 'DATETIME NULL DEFAULT NULL AFTER freigabe_schluessel',
@@ -246,6 +307,9 @@ final class Db
                 'datenschutz_url' => 'VARCHAR(255) NULL DEFAULT NULL',
                 'termin_url' => 'VARCHAR(255) NULL DEFAULT NULL',
                 'mail_web_zusatz' => 'VARCHAR(255) NULL DEFAULT NULL',
+                // FIBU: Deckblatt des PDF-Exports
+                'finanzamt' => 'TEXT NULL DEFAULT NULL AFTER steuernummer',
+                'steuerberater' => 'TEXT NULL DEFAULT NULL AFTER finanzamt',
                 // Plattform-Abrechnung: Kontakt beim Betreiber, Jahreslaufzeit und vorgemerkte Änderungen
                 'abrechnung_kontakt_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER vertrag_beginn',
                 'laufzeit_beginn' => 'DATE NULL DEFAULT NULL AFTER abrechnung_kontakt_id',
@@ -306,6 +370,10 @@ final class Db
             'kbs_workflow_schritte' => [
                 'eingabe' => 'MEDIUMTEXT NULL AFTER meldung',
             ],
+            // Umbuchung zwischen eigenen Konten: beide Hälften tragen dieselbe Nummer
+            'kbs_euer_buchungen' => [
+                'umbuchung_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER storno_von_id',
+            ],
             'kbs_euer_kategorien' => [
                 'konto' => 'VARCHAR(5) NULL DEFAULT NULL AFTER typ',
             ],
@@ -329,10 +397,15 @@ final class Db
                 'risiko' => 'TINYINT UNSIGNED NOT NULL DEFAULT 3 AFTER bedeutung',
                 'geaendert_am' => 'TIMESTAMP NULL DEFAULT NULL AFTER erstellt_am',
             ],
+            'kbs_aufgaben' => [
+                'beginn_am' => 'DATE NULL DEFAULT NULL AFTER prioritaet',
+            ],
             'kbs_agent_zugaenge' => [
                 'aws_zugang' => 'TEXT NULL DEFAULT NULL AFTER schluessel',
                 'abgelehnt' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER modelle',
                 'pruefen_ab' => 'DATETIME NULL DEFAULT NULL AFTER abgelehnt',
+                'bestaetigt_am' => 'DATETIME NULL DEFAULT NULL AFTER pruefen_ab',
+                'bestaetigt_von' => 'INT UNSIGNED NULL DEFAULT NULL AFTER bestaetigt_am',
             ],
             'kbs_kuendigungen' => [
                 'link_verlaengert_am' => 'DATETIME NULL DEFAULT NULL AFTER link_erinnert_am',
@@ -356,12 +429,26 @@ final class Db
                 'apps_gesperrt' => "VARCHAR(255) NOT NULL DEFAULT '' AFTER passwort_wechseln",
                 'apps_frei' => "VARCHAR(255) NOT NULL DEFAULT '' AFTER apps_gesperrt",
                 'postfach_org' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER apps_frei',
+                'brief_online' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER postfach_org',
                 'mail_adresse' => 'TEXT NULL',
                 'funktion' => 'TEXT NULL',
                 'telefon' => 'TEXT NULL',
                 'termin_url' => 'TEXT NULL',
                 'bild_in_mail' => 'TINYINT(1) NOT NULL DEFAULT 0',
                 'unterschrift' => 'VARCHAR(80) NULL DEFAULT NULL',
+            ],
+            'kbs_brief_versand' => [
+                'status' => "ENUM('vorbereitet','unklar','uebergeben','versendet','storniert','fehler') NOT NULL DEFAULT 'versendet'",
+                'test' => 'TINYINT(1) NOT NULL DEFAULT 0',
+                'extern_id' => 'VARCHAR(80) NULL DEFAULT NULL',
+                'extern_status' => 'VARCHAR(255) NULL DEFAULT NULL',
+                'sendung' => 'VARCHAR(80) NULL DEFAULT NULL',
+                'optionen' => 'VARCHAR(200) NULL DEFAULT NULL',
+                'seiten' => 'SMALLINT UNSIGNED NULL DEFAULT NULL',
+                'preis' => 'DECIMAL(8,2) NULL DEFAULT NULL',
+                'waehrung' => 'CHAR(3) NULL DEFAULT NULL',
+                'schluessel' => 'CHAR(32) NULL DEFAULT NULL',
+                'geprueft_am' => 'DATETIME NULL DEFAULT NULL',
             ],
         ];
         foreach ($neu as $tabelle => $spalten) {
@@ -373,6 +460,11 @@ final class Db
                 }
             }
         }
+        // Neue App „Reisekosten“: in beiden Paketen enthalten; Organisationen ohne gebuchtes Paket bekommen sie abgeschaltet.
+        if ($reiseNeu) {
+            $pdo->exec("UPDATE kbs_organisationen SET apps_aus = IF(apps_aus = '', 'reisekosten', CONCAT(apps_aus, ',reisekosten'))
+                WHERE paket IS NULL AND FIND_IN_SET('reisekosten', apps_aus) = 0");
+        }
         // Einmalig beim Umstieg: Kunden der Plattform erhalten E-Rechnungen (je Kunde abschaltbar).
         if ($erechnungNeu) {
             $pdo->exec('UPDATE kbs_kontakte k JOIN kbs_organisationen o ON o.abrechnung_kontakt_id = k.id SET k.erechnung = 1');
@@ -383,7 +475,14 @@ final class Db
         if ($artEnum !== false && !str_contains((string)$artEnum, 'storno')) {
             $pdo->exec("ALTER TABLE kbs_rechnungen MODIFY art ENUM('rechnung','gutschrift','storno') NOT NULL DEFAULT 'rechnung'");
         }
+        // Phase „Abnahme“ der Projektaufgaben
+        $aufgabenEnum = $pdo->query("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME = 'kbs_aufgaben' AND COLUMN_NAME = 'status'")->fetchColumn();
+        if ($aufgabenEnum !== false && !str_contains((string)$aufgabenEnum, 'abnahme')) {
+            $pdo->exec("ALTER TABLE kbs_aufgaben MODIFY status ENUM('offen','in_arbeit','abnahme','erledigt') NOT NULL DEFAULT 'offen'");
+        }
         self::lieferantennummernNachvergeben($pdo);
+        self::erNummernNachvergeben($pdo);
         // „Kunde“ und „Partner“ sind Schalter statt Rollen: bisherige Rollen wandern in den Schalter.
         $pdo->exec("UPDATE kbs_kontakte SET kunde = 1, kontakt_rolle = '' WHERE kontakt_rolle = 'kunde'");
         $pdo->exec("UPDATE kbs_kontakte SET partner = 1, kontakt_rolle = '' WHERE kontakt_rolle = 'partner'");
@@ -416,6 +515,20 @@ final class Db
             $pdo->exec("ALTER TABLE kbs_crm_chancen MODIFY phase ENUM('neu','qualifiziert','angebot','verhandlung','bestaetigt','gewonnen','verloren') NOT NULL DEFAULT 'neu'");
         }
 
+        // Erlösbuchung eines Anlagenabgangs in der EÜR (für die Rücknahme)
+        $hatErloes = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME = 'kbs_dp_anlagen' AND COLUMN_NAME = 'euer_erloes_id'")->fetchColumn();
+        if ((int)$hatErloes === 0) {
+            $pdo->exec('ALTER TABLE kbs_dp_anlagen ADD COLUMN euer_erloes_id INT UNSIGNED NULL DEFAULT NULL AFTER abgang_am');
+        }
+
+        // Kategorien für Umsatzsteuer-Zahlung und -Erstattung in jeder bestehenden EÜR (vor den Sachkonten, die folgen)
+        $ustKategorie = $pdo->prepare('INSERT IGNORE INTO kbs_euer_kategorien (org_id, name, typ) SELECT DISTINCT org_id, ?, ? FROM kbs_euer_kategorien');
+        foreach (Fibu::UST_KATEGORIEN as $typ => $name) {
+            $ustKategorie->execute([$name, $typ]);
+        }
+        $ustKategorie->execute([Fibu::ANLAGE_KATEGORIE, 'ausgabe']);
+        $ustKategorie->execute([Fibu::ANLAGE_ERLOES, 'einnahme']);
         // Sachkonten der Standard-Kategorien der EÜR (bestehende Organisationen nutzen SKR04, neue ihren Kontenrahmen).
         $sachkonto = $pdo->prepare("UPDATE kbs_euer_kategorien c JOIN kbs_organisationen o ON o.id = c.org_id
             SET c.konto = IF(o.kontenrahmen = 'skr03', ?, ?) WHERE c.name = ? AND c.konto IS NULL");

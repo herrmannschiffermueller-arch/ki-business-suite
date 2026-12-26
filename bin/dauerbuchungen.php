@@ -12,6 +12,5 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../includes/bootstrap.php';
 
-$erg = Dauerbuchungen::alleNachholen(Db::get());
-echo date('Y-m-d H:i') . " – Dauerbuchungen: {$erg['gebucht']} gebucht in {$erg['orgs']} Organisation(en)" . ($erg['fehler'] > 0 ? ", {$erg['fehler']} Fehler (siehe Dauerbuchungen in der FIBU)" : '') . "\n";
-exit($erg['fehler'] > 0 ? 1 : 0);
+// Einzelaufruf; im Betrieb läuft die Aufgabe über bin/cron.php.
+exit(Cronlauf::aufgaben()['dauerbuchungen'](Db::get()) > 0 ? 1 : 0);

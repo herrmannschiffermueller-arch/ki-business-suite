@@ -69,6 +69,9 @@ pruefe($z['notiz'] === "Zeile 1;\n\"Zeile\" 2 – Öl", 'CSV: Semikolon, Zeilenu
 pruefe(str_contains($csv, 'Ahorn Kunde AG') && !str_contains($csv, 'Zebrafremd') && !str_contains($csv, Tresor::PRAEFIX), 'CSV: entschlüsselt, nur die eigene Organisation');
 $csvBen = $lesen($ex->csv('kbs_benutzer'));
 pruefe(count($csvBen) === 1 && $csvBen[0]['passwort_hash'] === '' && $csvBen[0]['email'] === 'admin@kx-eigen.test', 'CSV: Benutzer ohne Passwort-Hash');
+KiModelle::zugangSpeichern($pdo, $a['org'], 'bedrock', 'export-schluessel-1', ['anthropic.claude-opus-5-5'], 'eu-west-1', null, ['kennung' => 'AKIAEXAMPLE1234567890', 'geheim' => 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY']);
+$csvKi = $lesen($ex->csv('kbs_agent_zugaenge'))[0];
+pruefe($csvKi['anbieter'] === 'bedrock' && $csvKi['schluessel'] === '' && $csvKi['aws_zugang'] === '', 'CSV: KI-Zugang ohne API-Schlüssel und ohne AWS-Zugang');
 $csvOrg = $lesen($ex->csv('kbs_organisationen'))[0];
 pruefe($csvOrg['daten_schluessel'] === '' && $csvOrg['freigabe_schluessel'] === '' && $csvOrg['agent_schluessel'] === '' && $csvOrg['mkt_smtp'] === ''
     && $csvOrg['name'] === 'Test kx-eigen GmbH', 'CSV: interne Schlüssel fehlen, Stammdaten lesbar');

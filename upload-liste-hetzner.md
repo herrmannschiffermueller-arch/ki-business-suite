@@ -1,7 +1,337 @@
 # Upload-Liste für Hetzner – KI Business Suite
 
-Alle Pfade relativ zu `Kunden/ki-business-suite`. Stand: 2026-12-22.
+Alle Pfade relativ zum Ordner der Suite. Stand: 2026-12-25.
 Hochgeladen wird jeweils die Arbeitskopie. Dateien, die in mehreren Abschnitten stehen, nur einmal hochladen.
+
+## Registerfeld je nach Rechtsform (2026-12-26)
+
+Bei „e. V.“ heißt das Feld „Vereinsregister“, sonst „Handelsregister“ (Registrierung und Einstellungen → Organisation). Keine Datenbankänderung. `lib/Organisationen.php` zuerst hochladen.
+
+- [ ] `lib/Organisationen.php`
+- [ ] `assets/js/registrierung.js`
+- [ ] `registrieren.php`
+- [ ] `einstellungen/organisation.php`
+
+## App „Reisekosten“, Fahrtenbuch ohne Abrechnung (2026-12-25)
+
+Neue Tabellen und Spalten. **Vorher die `kbs_`-Tabellen sichern.** Alle Dateien gemeinsam und in dieser Reihenfolge hochladen; die Ordner `reisekosten/` entstehen neu. AGB und AVV sind ergänzt (Stand 25. Dezember 2026); **Vor dem Hochladen klären:** Die neuen AGB sind damit sofort online; die Mitteilung an Bestandskunden muss nach AGB § 16 mindestens sechs Wochen vor dem Wirksamwerden rausgehen.
+
+Danach prüfen: Arbeit → Reisekosten öffnet sich, eine Testreise lässt sich anlegen, das Fahrtenbuch zeigt die Liste.
+
+Die Reihenfolge weicht von der üblichen ab: Die neuen Stände von `Fahrtenbuch.php` und `ControllingProjekt.php` fragen die neuen Tabellen ab, deshalb zuerst die Tabellen anlegen. Zwischen Schritt 3 und 4 kann das Fahrtenbuch kurz eine Fehlerseite zeigen, also zügig weiterladen.
+
+**1. Neue Klassen, Verschlüsselung, Schema** (`Apps.php` und `Kontenrahmen.php` braucht die Datenbank-Umstellung in `Db.php`)
+
+Sind ältere Abschnitte noch offen: deren `lib/`-Dateien ebenfalls vor `Db.php` hochladen, denn `Db.php` löst auch ihre Umstellungen aus.
+
+- [ ] `lib/Tresor.php`
+- [ ] `lib/ReiseAblage.php`
+- [ ] `lib/ReiseAblauf.php`
+- [ ] `lib/ReiseBelege.php`
+- [ ] `lib/ReiseBuchung.php`
+- [ ] `lib/ReiseGebucht.php`
+- [ ] `lib/ReiseKi.php`
+- [ ] `lib/ReiseRechner.php`
+- [ ] `lib/Reisen.php`
+- [ ] `lib/Apps.php`
+- [ ] `lib/Kontenrahmen.php`
+- [ ] `schema.sql`
+- [ ] `lib/Db.php`
+
+**2. Danach eine Seite der Suite aufrufen** (legt die Tabellen an).
+
+**3. Übrige Bibliotheken**
+
+- [ ] `lib/Agent.php`
+- [ ] `lib/Archiv.php`
+- [ ] `lib/Benutzer.php`
+- [ ] `lib/ControllingBericht.php`
+- [ ] `lib/ControllingProjekt.php`
+- [ ] `lib/Datensicherung.php`
+- [ ] `lib/DpBuchungen.php`
+- [ ] `lib/Euer.php`
+- [ ] `lib/EuerImport.php`
+- [ ] `lib/Fahrtenbuch.php`
+- [ ] `lib/OrgExport.php`
+- [ ] `lib/Plattform.php`
+- [ ] `lib/SuiteHilfe.php`
+
+**4. Sofort danach Fahrtenbuch, dann alles Weitere**
+
+- [ ] `assets/js/fahrtenbuch.js`
+- [ ] `fahrtenbuch/_fahrtenbuch.php`
+- [ ] `fahrtenbuch/einstellungen.php`
+- [ ] `fahrtenbuch/fahrt.php`
+- [ ] `fahrtenbuch/fahrzeuge.php`
+- [ ] `fahrtenbuch/index.php`
+- [ ] `includes/funktionen.php`
+- [ ] `includes/seitenleiste.php`
+- [ ] `lib/Agb.php`
+- [ ] `lib/Avv.php`
+- [ ] `AGB-KBS-2026.pdf`
+- [ ] `AVV-KBS-2026.pdf`
+- [ ] `assets/css/app.css`
+- [ ] `assets/js/reise-beleg.js`
+- [ ] `archiv/_archiv.php`
+- [ ] `archiv/hochladen.php`
+- [ ] `index.php`
+- [ ] `projektcontrolling/nachkalkulation.php`
+- [ ] `reisekosten/_reisekosten.php`
+- [ ] `reisekosten/auslesen.php`
+- [ ] `reisekosten/beleg.php`
+- [ ] `reisekosten/einstellungen.php`
+- [ ] `reisekosten/erstattungen.php`
+- [ ] `reisekosten/export.php`
+- [ ] `reisekosten/freigabe.php`
+- [ ] `reisekosten/index.php`
+- [ ] `reisekosten/pdf.php`
+- [ ] `reisekosten/posten.php`
+- [ ] `reisekosten/reise.php`
+
+## `.git` auf dem Server sperren (2026-12-25)
+
+Danach `https://hsc-sa.de/ki-business-suite/.git/config` aufrufen: Es muss „403“ (oder „404“) kommen.
+
+- [ ] `.htaccess`
+
+## Verträge mit Freigabe ins Archiv (2026-12-25)
+
+Neue Spalten. Vorher die `kbs_`-Tabellen sichern. Reihenfolge wie unten: die Seitenleiste fragt die neuen Spalten ab.
+
+- [ ] `lib/VertragArchiv.php`
+- [ ] `lib/Archiv.php`
+- [ ] `lib/Vertraege.php`
+- [ ] `lib/VertragDateien.php`
+- [ ] `lib/Kontakte.php`
+- [ ] `lib/Organisationen.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `schema.sql`
+- [ ] `lib/Db.php`
+- [ ] `vertraege/_archivieren.php`
+- [ ] `vertraege/freigabe.php`
+- [ ] `vertraege/ansehen.php`
+- [ ] `vertraege/index.php`
+- [ ] `archiv/_archiv.php`
+- [ ] `archiv/eintrag.php`
+- [ ] `archiv/hochladen.php`
+- [ ] `einstellungen/organisation.php`
+- [ ] `includes/seitenleiste.php`
+
+## Vertrag mit KI auslesen (2026-12-25)
+
+`lib/` zuerst (`Bestellungen.php` vor `EinkaufAgent.php`), `vertraege/bearbeiten.php` zuletzt.
+
+- [ ] `lib/Bestellungen.php`
+- [ ] `lib/EinkaufAgent.php`
+- [ ] `vertraege/auslesen.php`
+- [ ] `assets/js/vertrag-lesen.js`
+- [ ] `vertraege/bearbeiten.php`
+
+## Bestellmail aus dem eigenen Postfach senden (2026-12-25)
+
+`lib/Bestellungen.php` zuerst hochladen. Keine Änderung an der Datenbank.
+
+- [ ] `lib/Bestellungen.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `kommunikation/schreiben.php`
+- [ ] `kommunikation/api.php`
+- [ ] `bestellungen/ansehen.php`
+- [ ] `assets/js/kommunikation.js`
+
+## Bestellungen: Spracheingabe in „Neue Bestellung“ und Bestellmail (2026-12-25)
+
+- [ ] `bestellungen/ansehen.php`
+- [ ] `bestellungen/bearbeiten.php`
+- [ ] `assets/css/app.css`
+- [ ] `assets/js/spracheingabe.js` (falls noch nicht mit „Neue Rechnung“ hochgeladen)
+
+## Bezahlte Rechnungen: keine E-Mail mehr, keine zweite Buchung (2026-12-25)
+
+`lib/RechnungGebucht.php` ist neu und muss zuerst hoch. Keine Änderung an der Datenbank.
+
+- [ ] `lib/RechnungGebucht.php`
+- [ ] `lib/Rechnungen.php`
+- [ ] `lib/Euer.php`
+- [ ] `lib/DpBuchungen.php`
+- [ ] `lib/EuerImport.php`
+- [ ] `lib/PlattformAbrechnung.php`
+- [ ] `lib/WorkflowEngine.php`
+- [ ] `lib/Workflows.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `rechnungen/ansehen.php`
+- [ ] `workflows/lauf.php`
+
+## Briefpapier: PDF und Word (DOCX) für Rechnungs- und Briefvorlage (2026-12-25)
+
+Der Browser wandelt die erste Seite in ein JPG um. Den ganzen Ordner `assets/js/vendor/pdfjs/` (3 MB) und `assets/js/vendor/docx/`
+zuerst hochladen. Keine Änderung an der Datenbank.
+
+- [ ] `assets/js/vendor/pdfjs/` (ganzer Ordner mit Unterordnern)
+- [ ] `assets/js/vendor/docx/` (ganzer Ordner)
+- [ ] `assets/js/briefpapier.js`
+- [ ] `lib/RechnungBriefpapier.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `einstellungen/rechnungsvorlage.php`
+- [ ] `einstellungen/briefvorlage.php`
+- [ ] `rechnungen/_vorlage.php`
+- [ ] `rechnungen/bearbeiten.php`
+
+## Rechnungen: Spracheingabe in „Neue Rechnung“ (2026-12-25)
+
+- [ ] `rechnungen/bearbeiten.php`
+- [ ] `assets/js/rechnung.js`
+- [ ] `assets/js/spracheingabe.js`
+
+## Eingangsrechnungen: eigene Nummern ER-00001-Jahr, Belege mit RE- und ER-Nummer (2026-12-25)
+
+Zusammen mit den offenen Abschnitten darunter hochladen, `lib/Db.php` ganz zuletzt (Schema-Stand `2026-12-25-er-nummern`, schließt
+alle früheren Stände ein). Die erste Anfrage danach ergänzt `er_nummer` und nummeriert vorhandene Eingangsrechnungen; von Hand
+eingetragene Nummern im Format `ER-00001-2026` werden übernommen. Neue Kundenrechnungen heißen `RE-00001-Jahr`, der Zähler läuft
+weiter. Schon gestellte Rechnungen und vorhandene Buchungen behalten ihre Nummern.
+
+- [ ] `schema.sql`
+- [ ] `lib/Zaehler.php`
+- [ ] `lib/Euer.php`
+- [ ] `lib/DpBuchungen.php`
+- [ ] `lib/Rechnungen.php`
+- [ ] `lib/Eingangsrechnungen.php`
+- [ ] `lib/Datensicherung.php`
+- [ ] `lib/ControllingFinanz.php`
+- [ ] `lib/WorkflowKatalog.php`
+- [ ] `lib/WorkflowRechnungHochladen.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `eingangsrechnungen/index.php`
+- [ ] `eingangsrechnungen/ansehen.php`
+- [ ] `eingangsrechnungen/bearbeiten.php`
+- [ ] `workflows/rechnung-hochladen.php`
+- [ ] `lib/Db.php`
+
+## Projekte: Beginn, Ende und Phase „Abnahme“, Statusauswahl, Spracheingabe in Aufgabe und Zeiterfassung (2026-12-25)
+
+Zusammen mit den offenen Abschnitten darunter hochladen, `lib/Db.php` ganz zuletzt (Schema-Stand siehe oben).
+Die erste Anfrage danach ergänzt `kbs_aufgaben`.
+
+- [ ] `schema.sql`
+- [ ] `lib/Projekte.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `projekte/ansehen.php`
+- [ ] `assets/js/spracheingabe.js`
+- [ ] `assets/css/app.css`
+- [ ] `lib/Db.php`
+
+## Claude, GPT und Mistral mit eigenem Schlüssel (2026-12-25)
+
+Nicht allein hochladen: Die Dateien enthalten auch Kalender, Einrichtungsassistent und die früheren Änderungen. Deshalb alle noch
+offenen Abschnitte dieser Liste zusammen hochladen, `lib/Db.php` nur einmal und ganz zuletzt (Schema-Stand
+siehe oben). Die erste Anfrage danach legt `bestaetigt_am` und `bestaetigt_von` in `kbs_agent_zugaenge` an; erst dann KI-Zugänge
+speichern. Der neue AVV sollte vorher rechtlich geprüft werden. Mistral-Zugänge aus der Zeit vor dem 21.12. werden wieder aktiv.
+
+- [ ] `schema.sql`
+- [ ] `lib/KiAnbieter.php`
+- [ ] `lib/KiClient.php`
+- [ ] `lib/AnthropicClaude.php`
+- [ ] `lib/KiModelle.php`
+- [ ] `lib/Agent.php`
+- [ ] `lib/Einrichtung.php`
+- [ ] `lib/OrgExport.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `lib/Avv.php`
+- [ ] `AVV-KBS-2026.pdf`
+- [ ] `includes/einrichtung/ki.php`
+- [ ] `einstellungen/webagent.php`
+- [ ] `assets/js/assistent-wissen.js`
+- [ ] `lib/Db.php`
+
+Webseite (Ordner `Kunden/ki-business-suite-website`): `index.html` und `llms.txt`.
+
+## Einrichtungsassistent, Branchen und Vorlagen (2026-12-24)
+
+Übrige seit dem 24.12. geänderte Dateien, die nicht schon in den beiden Nachbarabschnitten stehen. Reihenfolge: erst `lib/`,
+dann `includes/` und `assets/`, dann die Seiten (`anmelden.php` braucht `lib/Einrichtung.php`).
+
+- [ ] `lib/BedrockClaude.php`
+- [ ] `lib/BedrockConverse.php`
+- [ ] `lib/BedrockWahl.php`
+- [ ] `lib/Branchen.php`
+- [ ] `lib/BriefPdf.php`
+- [ ] `lib/MinimalPdf.php`
+- [ ] `lib/Organisationen.php`
+- [ ] `lib/Rechnungen.php`
+- [ ] `assets/js/branche.js`
+- [ ] `includes/einrichtung/design.php`
+- [ ] `includes/einrichtung/email.php`
+- [ ] `includes/einrichtung/fibu.php`
+- [ ] `includes/einrichtung/organisation.php`
+- [ ] `anmelden.php`
+- [ ] `einrichtung.php`
+- [ ] `einstellungen/_einstellungen.php`
+- [ ] `einstellungen/briefvorlage.php`
+- [ ] `einstellungen/google-anmelden.php`
+- [ ] `einstellungen/google-callback.php`
+- [ ] `einstellungen/organisation.php`
+- [ ] `einstellungen/rechnungsvorlage.php`
+- [ ] `index.php`
+- [ ] `kommunikation/konnektor-anmelden.php`
+- [ ] `kommunikation/konnektor-callback.php`
+- [ ] `passwort-festlegen.php`
+- [ ] `registrieren.php`
+
+## Kalender (2026-12-24)
+
+Alle Dateien gemeinsam hochladen, `lib/Db.php` zuletzt (Schema-Stand `2026-12-24-kalender`). Danach legt die erste Anfrage
+die Tabellen an. Für die Erinnerungen muss der Cronjob `bin/cron.php laufend --server` eingerichtet sein.
+
+- [ ] `schema.sql`
+- [ ] `lib/Termine.php`
+- [ ] `lib/TerminErinnerung.php`
+- [ ] `lib/IcalSchreiber.php`
+- [ ] `lib/AgentTermine.php`
+- [ ] `lib/Agent.php`
+- [ ] `lib/Apps.php`
+- [ ] `lib/Benutzer.php`
+- [ ] `lib/Cronlauf.php`
+- [ ] `lib/Datensicherung.php`
+- [ ] `lib/Einrichtung.php`
+- [ ] `lib/Kalender.php`
+- [ ] `lib/OrgExport.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `lib/Tresor.php`
+- [ ] `includes/funktionen.php`
+- [ ] `includes/seitenleiste.php`
+- [ ] `includes/einrichtung/kalender.php`
+- [ ] `kalender/index.php`
+- [ ] `kalender/_monat.php`
+- [ ] `kalender/_raster.php`
+- [ ] `kalender/termin.php`
+- [ ] `kalender/export.php`
+- [ ] `kalender/woche.php`
+- [ ] `kontakte/ansehen.php`
+- [ ] `bin/termin-erinnerungen.php`
+- [ ] `assets/js/kalender.js`
+- [ ] `assets/css/app.css`
+- [ ] `lib/Db.php`
+
+## Anlagenverzeichnis in der EÜR (2026-12-23)
+
+Alle Dateien gemeinsam hochladen, `lib/Db.php` zuletzt (Schema-Stand `2026-12-23-euer-anlagen`).
+
+- [ ] `schema.sql`
+- [ ] `lib/Anlagen.php`
+- [ ] `lib/Euer.php`
+- [ ] `lib/Fibu.php`
+- [ ] `lib/FibuPdf.php`
+- [ ] `lib/Kontenrahmen.php`
+- [ ] `lib/ControllingFinanz.php`
+- [ ] `lib/OrgExport.php`
+- [ ] `lib/Datensicherung.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `fibu/_fibu.php`
+- [ ] `fibu/anlagen.php`
+- [ ] `fibu/anlage.php`
+- [ ] `fibu/euer.php`
+- [ ] `fibu/pdf.php`
+- [ ] `assets/css/app.css`
+- [ ] `lib/Db.php`
 
 ## 1. Dauerbuchungen (FIBU)
 
@@ -191,7 +521,7 @@ Danach:
 
 - [ ] Eine beliebige Seite der Suite aufrufen: Die App legt die Tabellen `kbs_dauerbuchungen` und `kbs_dauerbuchungen_laeufe` sowie die Spalten `kbs_kontakte.foto` und `kbs_crm_chancen.lokation` selbst an.
 - [ ] Ordner `daten/kontaktfotos/` muss beschreibbar sein.
-- [ ] Cron einrichten, täglich: `30 5 * * * /usr/bin/php /…/ki-business-suite/bin/dauerbuchungen.php`
+- [ ] Cronjob: siehe Abschnitt 8 (`lib/Cronlauf.php` vor `bin/dauerbuchungen.php` hochladen)
 - [ ] Facebook-Reste in der Datenbank löschen:
   - `DELETE FROM kbs_konnektor_apps WHERE dienst = 'facebook';`
   - `DELETE FROM kbs_konnektor_verbindungen WHERE dienst = 'facebook';`
@@ -201,3 +531,109 @@ Danach:
 - `lib/Db.php`, `lib/Archiv.php`, `lib/SuiteHilfe.php`, `lib/Agb.php`, `lib/Avv.php`, `lib/Crm.php`, `lib/Kontakte.php`, `lib/Plattform.php` und die Kontakte-Seiten enthalten auch andere unveröffentlichte Änderungen der Arbeitskopie; sie gehen mit dem Hochladen ebenfalls live.
 - `lib/Crm.php` enthält in der Arbeitskopie die Lokation-Spalte im CRM-PDF (`Crm::pdf()` ist nicht im Commit).
 - Nicht im Browser bzw. mit echtem Zugang getestet: Oberfläche der Dauerbuchungen, KI-Rechnungsleser (nur Attrappe), Spracheingabe (echtes Mikrofon), Cron und Fehlermail.
+
+## 7. Web-Anfragen (Marketing)
+
+Reihenfolge: erst alle übrigen Dateien, `lib/Db.php` zuletzt.
+
+Neu:
+- [ ] `lib/WebAnfragen.php`
+- [ ] `lib/WebAnfrageKi.php`
+- [ ] `marketing/web-anfragen.php`
+- [ ] `bin/web-anfragen.php`
+
+Geändert:
+- [ ] `marketing/_marketing.php`
+- [ ] `lib/Tresor.php`
+- [ ] `lib/Datensicherung.php`
+- [ ] `lib/OrgExport.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `schema.sql`
+- [ ] `assets/css/app.css`
+- [ ] `lib/Avv.php`
+- [ ] `AVV-KBS-2026.pdf`
+- [ ] `lib/Db.php` (Schema-Stand 2026-12-23-web-anfragen)
+
+Danach:
+- [ ] Cronjob: siehe Abschnitt 8 (`lib/Cronlauf.php` vor `bin/web-anfragen.php` hochladen)
+- [ ] Unter Marketing → Web-Anfragen Webseite anlegen, „Testen“, dann einschalten
+- [ ] AVV (Stand 23. Dezember 2026) rechtlich prüfen und bestehende Kunden über die Ergänzung informieren
+
+## 8. Vier Sammel-Cronjobs statt neun
+
+Neu:
+- [ ] `lib/Cronlauf.php` (zuerst)
+- [ ] `bin/cron.php`
+
+Geändert (erst nach `lib/Cronlauf.php`):
+- [ ] die neun Einzelskripte in `bin/`: `web-anfragen`, `workflow-posteingang`, `kuendigungen`, `dauerbuchungen`, `plattform-abrechnung`, `workflow-ausloeser`, `personal-fristen`, `test-erinnerung`, `marketing-followups` (je `.php`)
+- [ ] `workflows/posteingang.php`
+
+In konsoleH (ersetzt die Cron-Angaben in den Abschnitten oben):
+- [ ] Zuerst alle bisherigen KBS-Cronjobs löschen, sonst laufen Aufgaben doppelt
+- [ ] `*/5 * * * *` → `bin/cron.php laufend --server`
+- [ ] `0 5 * * *` → `bin/cron.php export --server`
+- [ ] `30 5 * * *` → `bin/cron.php buchhaltung --server`
+- [ ] `0 9 * * *` → `bin/cron.php mails --server`
+- [ ] PHP-Version 8.1 oder neuer; `--server` entfällt nur, wenn auf dem Server eine `config.php` mit den Serverwerten liegt
+- [ ] Jeden Cronjob einmal mit „Ausführen“ starten und die Ausgabe ansehen (die Aufgaben laufen dabei echt)
+
+## 9. FIBU: PDF-Export für Finanzamt und Steuerberater
+
+Alle Dateien gemeinsam hochladen, `lib/Db.php` zuletzt (Schema-Stand 2026-12-23-fibu-pdf).
+
+Neu:
+- [ ] `lib/FibuPdf.php`
+- [ ] `fibu/pdf.php`
+
+Geändert:
+- [ ] `schema.sql`
+- [ ] `lib/Euer.php`
+- [ ] `lib/Fibu.php`
+- [ ] `lib/Kontenrahmen.php`
+- [ ] `lib/EuerImport.php`
+- [ ] `lib/ControllingFinanz.php`
+- [ ] `lib/Organisationen.php`
+- [ ] `lib/Tresor.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `fibu/_fibu.php`
+- [ ] `fibu/euer.php`
+- [ ] `eingangsrechnungen/ansehen.php`
+- [ ] `einstellungen/organisation.php`
+- [ ] `assets/css/app.css`
+- [ ] `lib/Db.php` (zuletzt)
+
+## FIBU: Kassenbuch
+
+Keine Datenbankänderung.
+
+Neu:
+- [ ] `lib/Kassenbuch.php`
+- [ ] `fibu/kassenbuch.php`
+
+Geändert:
+- [ ] `lib/Kontenrahmen.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `includes/funktionen.php`
+- [ ] `fibu/_fibu.php`
+- [ ] `assets/css/app.css`
+
+## FIBU: Umbuchung Bank ↔ Kasse (EÜR)
+
+Zusammen mit den Abschnitten PDF-Export, Anlagenverzeichnis und Kassenbuch hochladen (gemeinsame Dateien), `lib/Db.php` zuletzt (Schema-Stand 2026-12-23-euer-umbuchung).
+
+Neu:
+- [ ] `fibu/umbuchen.php`
+
+Geändert:
+- [ ] `schema.sql`
+- [ ] `lib/Euer.php`
+- [ ] `lib/Fibu.php`
+- [ ] `lib/FibuPdf.php`
+- [ ] `lib/ControllingFinanz.php`
+- [ ] `lib/EuerImport.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `fibu/buchen.php`
+- [ ] `fibu/buchungen.php`
+- [ ] `fibu/kassenbuch.php`
+- [ ] `lib/Db.php` (zuletzt)

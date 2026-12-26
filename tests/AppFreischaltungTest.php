@@ -8,7 +8,7 @@ $orgZeile = fn() => (new Organisationen($pdo))->nachId($org);
 // Pakete
 pruefe(array_keys(Apps::PAKETE) === ['komplett', 'verein'], 'Zwei Lizenzpakete');
 pruefe(Apps::PAKETE['komplett'][2] === array_values(array_diff(array_keys(Apps::SCHALTBAR), ['mitglieder'])), 'Komplettes Paket: alle Apps außer Mitglieder');
-pruefe(Apps::appsDerPakete(['verein']) === ['fibu', 'archiv', 'rechnungen', 'kontakte', 'projekte', 'personal', 'mitglieder', 'finanzcontrolling', 'projektcontrolling', 'wissen'], 'Vereinsverwaltung mit Archiv, Controlling und Wissen');
+pruefe(Apps::appsDerPakete(['verein']) === ['fibu', 'archiv', 'rechnungen', 'kontakte', 'projekte', 'reisekosten', 'personal', 'mitglieder', 'finanzcontrolling', 'projektcontrolling', 'wissen'], 'Vereinsverwaltung mit Archiv, Controlling und Wissen');
 pruefe(Apps::paketFuer('e. V.') === 'verein' && Apps::paketFuer('GmbH') === 'komplett' && Apps::paketFuer('') === 'komplett', 'Paket nach Rechtsform');
 pruefe(!isset(Apps::SCHALTBAR['webagent']) && Apps::an(['apps_aus' => 'fibu', 'paket' => 'komplett'], 'webagent') && Apps::ausPfad('einstellungen/webagent.php') === null,
     'KI-Assistent ist nicht schaltbar und immer freigeschaltet');
@@ -25,7 +25,7 @@ pruefe(Apps::auswahlPruefen(['x', 'komplett']) === ['komplett'], 'Auswahl berein
 $weg = implode(',', Apps::paketOhne('verein'));
 pruefe($orgZeile()['paket'] === 'verein' && $orgZeile()['apps_aus'] === $weg, 'Gespeichert: Paket und abgeleitete abgeschaltete Apps');
 pruefe(!Apps::an($orgZeile(), 'crm') && Apps::an($orgZeile(), 'archiv') && Apps::an($orgZeile(), 'mitglieder'), 'Nur die Apps des Pakets sind an');
-pruefe($nachher === Apps::appsDerPakete(['verein']) && count($vorher) === 21, 'Vorher/Nachher für die Mail');
+pruefe($nachher === Apps::appsDerPakete(['verein']) && count($vorher) === 22, 'Vorher/Nachher für die Mail');
 pruefe(Apps::aus(' crm , xyz,fibu') === ['fibu', 'crm'], 'Spaltenwert wird robust gelesen');
 erwarteFehler(fn() => Apps::paketeSpeichern($pdo, 999999, ['komplett']), 'existiert nicht', 'Unbekannte Organisation abgelehnt');
 pruefe(Apps::an(['apps_aus' => 'fibu,archiv', 'paket' => 'komplett'], 'fibu'), 'Apps des gebuchten Pakets sind immer an');

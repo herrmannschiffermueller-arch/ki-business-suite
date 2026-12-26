@@ -29,13 +29,14 @@ final class KiModelle
         return $anbieter . ':' . $modell;
     }
 
-    /** Anzeigename eines Modells (Katalogname bei Bedrock und Anthropic, sonst der Modellname). */
+    /** Anzeigename eines Modells (Katalogname, wo es einen gibt, sonst der Modellname). */
     public static function name(string $anbieter, string $modell): string
     {
         return match ($anbieter) {
             'bedrock' => KiAnbieter::BEDROCK_MODELLE[$modell] ?? KiAnbieter::BEDROCK_NOVA[$modell] ?? (isset(KiAnbieter::BEDROCK_OFFEN[$modell]) ? KiAnbieter::bedrockOffenName($modell) : null) ?? KiAnbieter::STABILITY_MODELLE[$modell] ?? $modell,
             'anthropic' => KiAnbieter::ANTHROPIC_MODELLE[$modell] ?? $modell,
             'openai' => KiAnbieter::OPENAI_MODELLE[$modell] ?? $modell,
+            'mistral' => KiAnbieter::MISTRAL_MODELLE[$modell] ?? $modell,
             default => $modell,
         };
     }
@@ -65,6 +66,7 @@ final class KiModelle
             'bedrock' => array_keys(KiAnbieter::BEDROCK_MODELLE),
             'anthropic' => array_keys(KiAnbieter::ANTHROPIC_MODELLE),
             'openai' => array_keys(KiAnbieter::OPENAI_MODELLE),
+            'mistral' => array_keys(KiAnbieter::MISTRAL_MODELLE),
             default => [],
         };
     }
@@ -78,13 +80,14 @@ final class KiModelle
         return $org === null ? [] : KiAnbieter::fuerOrg($org);
     }
 
-    /** Zugänge der Organisation, Schlüssel entschlüsselt: anbieter => [url, schluessel, modelle, abgelehnt]. */
+    /** Zugänge der Organisation, Schlüssel entschlüsselt: anbieter => [url, schluessel, aws, modelle, abgelehnt, bestaetigt_am, bestaetigt_von]. */
     public static function zugaenge(int $orgId, ?PDO $pdo = null): array
     {
         $pdo ??= Db::get();
         $org = (new Organisationen($pdo))->nachId($orgId) ?? [];
         $zugelassen = $org === [] ? [] : KiAnbieter::fuerOrg($org);
-        $stmt = $pdo->prepare('SELECT anbieter, url, schluessel, aws_zugang, modelle, abgelehnt FROM kbs_agent_zugaenge WHERE org_id = ?');
+        // Alle Spalten: Vor dem Nachrüsten (Upload ohne lib/Db.php) fehlen die der Bestätigung
+        $stmt = $pdo->prepare('SELECT * FROM kbs_agent_zugaenge WHERE org_id = ?');
         $stmt->execute([$orgId]);
         $aus = [];
         foreach ($stmt->fetchAll() as $z) {
@@ -92,10 +95,15 @@ final class KiModelle
                 continue;
             }
             $modelle = json_decode((string)$z['modelle'], true);
+            if ($z['anbieter'] === 'mistral' && is_array($modelle)) {
+                // Zugänge aus der Zeit vor der Sperre können Labs-Modelle enthalten
+                $modelle = array_filter($modelle, static fn($m): bool => is_string($m) && !KiAnbieter::mistralLabs($m));
+            }
             $aws = $z['aws_zugang'] === null ? null : json_decode((string)Krypto::entschluesseln((string)$z['aws_zugang']), true);
             $aus[$z['anbieter']] = ['url' => $z['url'], 'schluessel' => Krypto::entschluesseln((string)$z['schluessel']),
                 'aws' => is_array($aws) && isset($aws['kennung'], $aws['geheim']) ? ['kennung' => (string)$aws['kennung'], 'geheim' => (string)$aws['geheim']] : null,
-                'modelle' => is_array($modelle) ? array_values(array_filter($modelle, 'is_string')) : [], 'abgelehnt' => (bool)$z['abgelehnt']];
+                'modelle' => is_array($modelle) ? array_values(array_filter($modelle, 'is_string')) : [], 'abgelehnt' => (bool)$z['abgelehnt'],
+                'bestaetigt_am' => $z['bestaetigt_am'] ?? null, 'bestaetigt_von' => isset($z['bestaetigt_von']) ? (int)$z['bestaetigt_von'] : null];
         }
         // Reihenfolge wie in KiAnbieter
         return array_intersect_key(array_replace(array_fill_keys(array_keys($zugelassen), null), $aus), $aus);
@@ -107,8 +115,10 @@ final class KiModelle
      * @param string[] $modelle freigegebene Modellnamen (ohne Präfix)
      * @param (callable(string $schluessel): string[])|null $katalog OpenRouter: liefert die zulässigen Open-Weight-Modelle
      *        (Standard: Abruf bei OpenRouter mit dem eingegebenen bzw. gespeicherten Schlüssel; in Tests ersetzbar)
+     * @param ?int $bestaetigtVon Benutzer, der die Nutzung auf eigene Verantwortung bestätigt (KiAnbieter::EIGENE_VERANTWORTUNG);
+     *        Pflicht, solange für den Zugang noch keine Bestätigung gespeichert ist, danach ohne Wirkung
      */
-    public static function zugangSpeichern(PDO $pdo, int $orgId, string $anbieter, string $schluessel, array $modelle, string $url = '', ?callable $katalog = null, ?array $aws = null): void
+    public static function zugangSpeichern(PDO $pdo, int $orgId, string $anbieter, string $schluessel, array $modelle, string $url = '', ?callable $katalog = null, ?array $aws = null, ?int $bestaetigtVon = null): void
     {
         if (!isset(self::zugelassen($orgId, $pdo)[$anbieter])) {
             throw new EingabeFehler('Bitte einen KI-Anbieter aus der Liste wählen.');
@@ -144,6 +154,11 @@ final class KiModelle
                 throw new EingabeFehler('Bitte nur GPT-Modelle aus der Liste wählen.');
             }
             $url = null;
+        } elseif ($anbieter === 'mistral') {
+            if (array_filter($modelle, [KiAnbieter::class, 'mistralLabs']) !== []) {
+                throw new EingabeFehler('Labs-Modelle von Mistral sind nicht zugelassen: Mistral darf deren Eingaben zum Training verwenden. Bitte ein anderes Modell wählen.');
+            }
+            $url = null;
         } else {
             $url = $anbieter === 'eigen' ? KiAnbieter::eigeneUrlPruefen($url)['url'] : null;
         }
@@ -165,13 +180,21 @@ final class KiModelle
                     . implode('“, „', array_slice($fremd, 0, 5)) . '“. Bitte „Verfügbare Modelle laden“ und daraus wählen.');
             }
         }
+        $bestaetigen = KiAnbieter::eigeneVerantwortung($anbieter) && ($vorhanden['bestaetigt_am'] ?? null) === null;
+        if ($bestaetigen && $bestaetigtVon === null) {
+            throw new EingabeFehler('Bitte bestätigen, dass ihr ' . KiAnbieter::name($anbieter) . ' auf eigene Verantwortung nutzt.');
+        }
         $json = json_encode($modelle, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        // Die Bestätigung steht in derselben Anweisung: Ohne sie entsteht kein Zugang. Eine vorhandene bleibt unverändert.
+        [$am, $von] = $bestaetigen ? [date('Y-m-d H:i:s'), $bestaetigtVon] : [null, null];
         if ($schluessel !== '') {
-            $pdo->prepare('INSERT INTO kbs_agent_zugaenge (org_id, anbieter, url, schluessel, modelle) VALUES (?, ?, ?, ?, ?)
-                ON DUPLICATE KEY UPDATE url = VALUES(url), schluessel = VALUES(schluessel), modelle = VALUES(modelle), abgelehnt = 0, pruefen_ab = NULL')
-                ->execute([$orgId, $anbieter, $url, Krypto::verschluesseln($schluessel), $json]);
+            $pdo->prepare('INSERT INTO kbs_agent_zugaenge (org_id, anbieter, url, schluessel, modelle, bestaetigt_am, bestaetigt_von) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE url = VALUES(url), schluessel = VALUES(schluessel), modelle = VALUES(modelle), abgelehnt = 0, pruefen_ab = NULL,
+                bestaetigt_am = COALESCE(bestaetigt_am, VALUES(bestaetigt_am)), bestaetigt_von = COALESCE(bestaetigt_von, VALUES(bestaetigt_von))')
+                ->execute([$orgId, $anbieter, $url, Krypto::verschluesseln($schluessel), $json, $am, $von]);
         } else {
-            $pdo->prepare('UPDATE kbs_agent_zugaenge SET url = ?, modelle = ?, pruefen_ab = NULL WHERE org_id = ? AND anbieter = ?')->execute([$url, $json, $orgId, $anbieter]);
+            $pdo->prepare('UPDATE kbs_agent_zugaenge SET url = ?, modelle = ?, pruefen_ab = NULL, bestaetigt_am = COALESCE(bestaetigt_am, ?), bestaetigt_von = COALESCE(bestaetigt_von, ?) WHERE org_id = ? AND anbieter = ?')
+                ->execute([$url, $json, $am, $von, $orgId, $anbieter]);
         }
         if ($aws !== null) {
             // [] = IAM-Zugang entfernen, sonst Kennung und Geheimschlüssel setzen (nur Bedrock)
@@ -191,7 +214,17 @@ final class KiModelle
         self::standardPruefen($pdo, $orgId);
     }
 
-    /** Entfernt den Zugang zu einem Anbieter (null = alle Zugänge). */
+    /** „bestätigt am 25.12.2026 von Name“ zu einem Zugang aus zugaenge(); leer ohne Bestätigung. */
+    public static function bestaetigung(PDO $pdo, int $orgId, ?array $zugang): string
+    {
+        if (($zugang['bestaetigt_am'] ?? null) === null) {
+            return '';
+        }
+        $name = $zugang['bestaetigt_von'] === null ? null : ((new Benutzer($pdo, $orgId))->nachId($zugang['bestaetigt_von'])['name'] ?? null);
+        return 'bestätigt am ' . datumDe($zugang['bestaetigt_am']) . ' von ' . ($name ?? 'einer inzwischen gelöschten Person');
+    }
+
+    /** Entfernt den Zugang zu einem Anbieter samt Bestätigung (null = alle Zugänge). */
     public static function zugangEntfernen(PDO $pdo, int $orgId, ?string $anbieter = null): void
     {
         if ($anbieter === null) {
@@ -346,23 +379,23 @@ final class KiModelle
     }
 
     /** Client für einen eingerichteten Anbieter (auch zum Laden der Modellliste). */
-    public static function anbieterClient(int $orgId, string $anbieter, ?PDO $pdo = null): KiModell
+    public static function anbieterClient(int $orgId, string $anbieter, ?PDO $pdo = null, int $frist = 170): KiModell
     {
         $z = self::zugaenge($orgId, $pdo)[$anbieter] ?? null;
         if ($z === null || $z['schluessel'] === null) {
             throw new EingabeFehler('Für ' . KiAnbieter::name($anbieter) . ' ist noch kein Schlüssel hinterlegt. Ein Administrator kann ihn unter Einstellungen → KI-Assistent eintragen.');
         }
         if ($anbieter === 'bedrock') {
-            return new BedrockWahl((string)$z['url'], $z['schluessel'], null, $z['aws']);
+            return new BedrockWahl((string)$z['url'], $z['schluessel'], null, $z['aws'], $frist);
         }
         if ($anbieter === 'anthropic') {
-            return new AnthropicClaude($z['schluessel']);
+            return new AnthropicClaude($z['schluessel'], null, $frist);
         }
         if ($anbieter === 'eigen') {
             $p = KiAnbieter::eigeneUrlPruefen((string)$z['url']);
-            return new KiClient($anbieter, $p['url'], $z['schluessel'], null, $p['ip']);
+            return new KiClient($anbieter, $p['url'], $z['schluessel'], null, $p['ip'], $frist);
         }
-        return new KiClient($anbieter, KiAnbieter::url($anbieter), $z['schluessel']);
+        return new KiClient($anbieter, KiAnbieter::url($anbieter), $z['schluessel'], null, null, $frist);
     }
 
     /** Modellname ohne Anbieter-Präfix (für die Anfrage an den Anbieter). */

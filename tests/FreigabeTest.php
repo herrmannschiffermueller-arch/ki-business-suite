@@ -35,6 +35,12 @@ pruefe($gesperrt['von'] === 'noreply@hsc-sa.de' && Plattform::geloeschtMail($f, 
     && !str_contains(MailVorlage::text($gesperrt), 'antworten Sie'), 'Plattform-Mails an den Klienten von noreply, ohne Bitte um Antwort');
 pruefe(str_contains($best, 'frieda-frei') && str_contains($best, 'https://beispiel.test/anmelden.php'), 'Bestätigung nennt Benutzername und Anmeldelink');
 pruefe(Freigabe::empfaenger() === 'kbs-admin@hsc-sa.de', 'Freigabe-Mail geht an kbs-admin@hsc-sa.de');
+$zustimmung = [$mText, MailVorlage::text(Freigabe::eingangMail($f, $f['admin'], 'x'))];
+foreach (['Betreiber-Mail', 'Eingangs-Mail'] as $i => $welche) {
+    $t = $zustimmung[$i];
+    pruefe(str_contains($t, 'verbindlich akzeptiert') && str_contains($t, Agb::STAND) && str_contains($t, Avv::STAND), $welche . ' nennt die Zustimmung zu AGB und AVV samt Stand');
+}
+pruefe(str_contains($best, 'verbindlich akzeptiert') && str_contains($best, 'AGB') && str_contains($best, 'AVV'), 'Bestätigung nennt die Zustimmung zu AGB und AVV');
 
 // Mailversand abfangen
 $gesendet = [];

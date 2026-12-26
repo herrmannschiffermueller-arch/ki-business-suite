@@ -45,7 +45,7 @@ $dateien = (new EingangsrechnungDateien(db(), $orgId))->liste($id);
 $befunde = $er->pruefung($id);
 $kannFreigeben = !array_filter($befunde, fn($b) => $b['stufe'] === 'fehler');
 $skonto = Eingangsrechnungen::skonto($r, date('Y-m-d'));
-$titel = 'Rechnung ' . $r['rechnungsnummer'];
+$titel = 'Eingangsrechnung ' . $r['er_nummer'];
 $app = 'eingangsrechnungen';
 $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('eingangsrechnungen/index.php')) . '">Zur Liste</a>'
     . ($r['status'] !== 'bezahlt' ? '<a class="btn btn-primaer" href="' . e(url('eingangsrechnungen/bearbeiten.php', ['id' => $id])) . '">Bearbeiten</a>' : '');
@@ -59,6 +59,7 @@ $stufen = ['fehler' => 'hinweis hinweis-fehler', 'warnung' => 'hinweis hinweis-f
       <div class="mb-2 flex items-center justify-between"><h2 class="text-base font-semibold text-tinte">Rechnung</h2><span class="badge<?= $r['status'] === 'freigegeben' ? ' badge-akzent' : '' ?>"><?= e(Eingangsrechnungen::STATUS[$r['status']]) ?></span></div>
       <dl class="divide-y divide-linie text-sm">
         <?= $zeile('Lieferant', '<a href="' . e(url('lieferanten/ansehen.php', ['id' => $r['kontakt_id']])) . '">' . e($r['firmenname']) . '</a>') ?>
+        <?= $zeile('Nr. des Lieferanten', $r['rechnungsnummer'] !== '' ? e($r['rechnungsnummer']) : '–') ?>
         <?= $zeile('Rechnungsdatum', e(date('d.m.Y', strtotime($r['datum'])))) ?>
         <?= $zeile('Fällig am', $r['faellig'] ? e(date('d.m.Y', strtotime($r['faellig']))) : '–') ?>
         <?= $zeile('Netto', e(Geld::format((int)$r['netto_cent'])) . ' €') ?>
@@ -105,7 +106,7 @@ $stufen = ['fehler' => 'hinweis hinweis-fehler', 'warnung' => 'hinweis hinweis-f
     <div class="sm:col-span-2 self-end text-sm text-tinte">Zu zahlen: <strong><?= e(Geld::format((int)$r['brutto_cent'] - $skonto)) ?> €</strong><?= $skonto > 0 ? ' (nach Abzug von ' . e(Geld::format($skonto)) . ' € Skonto bei Zahlung heute)' : '' ?></div>
     <?php if ($euerMoeglich): ?>
       <div><label class="label" for="z-konto">Bank-/Kassenkonto (für die EÜR-Buchung)</label><select class="select" id="z-konto" name="konto" required><?php foreach ($euer->konten(true) as $k): ?><option value="<?= (int)$k['id'] ?>"><?= e($k['name']) ?></option><?php endforeach; ?></select></div>
-      <div class="sm:col-span-2"><label class="label" for="z-kat">Kategorie der Ausgabe</label><select class="select" id="z-kat" name="kategorie" required><option value="">– wählen –</option><?php foreach ($euer->kategorien('ausgabe', true) as $k): ?><option value="<?= (int)$k['id'] ?>"><?= e($k['name']) ?></option><?php endforeach; ?></select></div>
+      <div class="sm:col-span-2"><label class="label" for="z-kat">Kategorie der Ausgabe</label><select class="select" id="z-kat" name="kategorie" required><option value="">– wählen –</option><?php foreach ($euer->kategorien('ausgabe', true) as $k): if (Euer::istUstKategorie('ausgabe', $k['name'])) continue; ?><option value="<?= (int)$k['id'] ?>"><?= e($k['name']) ?></option><?php endforeach; ?></select></div>
     <?php elseif ($doppikMoeglich): $zk = $er->zahlungsKonten(); $bankNr = Kontenrahmen::konto(Kontenrahmen::vonOrg($ich['org']), 'bank'); ?>
       <div><label class="label" for="z-geld">Bank-/Kassenkonto</label><select class="select" id="z-geld" name="geldkonto" required><?php foreach ($zk['geld'] as $k): ?><option value="<?= e($k['nummer']) ?>"<?= $k['nummer'] === $bankNr ? ' selected' : '' ?>><?= e($k['nummer'] . ' ' . $k['bezeichnung']) ?></option><?php endforeach; ?></select></div>
       <div class="sm:col-span-2"><label class="label" for="z-aufwand">Aufwandskonto</label><select class="select" id="z-aufwand" name="aufwandskonto" required><option value="">– wählen –</option><?php foreach ($zk['aufwand'] as $k): ?><option value="<?= e($k['nummer']) ?>"><?= e($k['nummer'] . ' ' . $k['bezeichnung']) ?></option><?php endforeach; ?></select></div>

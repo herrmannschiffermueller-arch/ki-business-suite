@@ -63,7 +63,7 @@ $liste = $fb->fahrzeuge();
       <div>
         <label class="label" for="n-h">Art</label>
         <select class="select" id="n-h" name="halter"><?= optionen(Fahrtenbuch::HALTER, $neu['halter']) ?></select>
-        <p class="hilfe">Bei Privatfahrzeugen wird je dienstlichem Kilometer der Kilometersatz erstattet und gebucht. Firmenwagen: Kosten laufen über die Belege, gebucht wird nur die Verpflegungspauschale.</p>
+        <p class="hilfe">Dienstfahrten mit Privatfahrzeugen lassen sich in die App „Reisekosten“ übernehmen und dort abrechnen. Firmenwagen: Kosten laufen über die Belege, Kilometergeld gibt es nicht.</p>
       </div>
       <div><label class="label" for="n-km">km-Stand zu Beginn</label><input class="input" id="n-km" name="km_anfang" value="<?= e((string)$neu['km_anfang']) ?>" inputmode="numeric" placeholder="0"></div>
       <button class="btn btn-primaer w-full">Anlegen</button>

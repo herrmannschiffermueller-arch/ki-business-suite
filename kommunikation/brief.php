@@ -17,6 +17,37 @@ $w = $brief ?? ['kontakt_id' => null, 'datum' => date('Y-m-d'), 'empfaenger' => 
     'gruss' => '', 'ihr_zeichen' => '', 'unser_zeichen' => '', 'ansprechperson' => (string)$ich['benutzer']['name'], 'telefon' => '', 'unterschrift' => true];
 $fehler = '';
 
+$online = new BriefOnline(db(), $ich['org_id'], $ich['benutzer_id'], $ich['benutzer']['rolle'] === 'admin');
+
+// Aufträge beim Briefdienst: eigene Formulare ohne die Brieffelder, deshalb vor dem Speichern
+if (istPost() && isset($_POST['online']) && $id > 0) {
+    csrfPruefen();
+    try {
+        $auftrag = (int)($_POST['auftrag'] ?? 0);
+        switch ((string)$_POST['online']) {
+            case 'senden':
+                $gesendet = $online->senden($auftrag);
+                flash($gesendet['test'] ? 'Testauftrag angenommen. Es wird nichts gedruckt.' : 'Der Brief ist beim Briefdienst beauftragt.');
+                break;
+            case 'aktualisieren':
+                $online->aktualisieren($auftrag);
+                flash('Status aktualisiert.');
+                break;
+            case 'stornieren':
+                flash($online->stornieren($auftrag) ? 'Der Auftrag ist storniert.'
+                    : 'Der Storno ist angefragt. Prüfe später mit „Status aktualisieren“, ob der Dienst ihn bestätigt hat.');
+                break;
+            case 'nicht_angekommen':
+                $online->nichtAngekommen($auftrag);
+                flash('Der Auftrag ist abgeschlossen. Du kannst den Brief erneut beauftragen.');
+                break;
+        }
+    } catch (EingabeFehler $ex) {
+        flash($ex->getMessage(), 'fehler');
+    }
+    umleiten('kommunikation/brief.php', ['id' => $id]);
+}
+
 if (istPost()) {
     csrfPruefen();
     $gespeichert = false;
@@ -29,6 +60,10 @@ if (istPost()) {
         if ($aktion === 'versendet') {
             $briefe->versendetMarkieren($id, (string)($_POST['versendet_am'] ?? ''), $ich['org']);
             flash('Der Brief ist als versendet vermerkt, die versendete Fassung ist gespeichert.');
+        } elseif ($aktion === 'vorbereiten') {
+            [$dienst, $art] = explode(':', (string)($_POST['briefdienst_art'] ?? '') . ':', 3);
+            $online->vorbereiten($id, $ich['org'], $dienst, ['versand' => $art, 'farbe' => $_POST['farbe'] ?? null, 'duplex' => $_POST['duplex'] ?? null]);
+            flash('Preis abgefragt. Prüfe unten die Angaben und beauftrage dann den Versand.');
         } elseif ($aktion === 'archiv') {
             $briefe->archivieren($id, $ich['org']);
             flash('Der Brief liegt jetzt im Archiv.');
@@ -62,6 +97,23 @@ if (appAn('kontakte')) {
     natcasesort($kontakte);
 }
 $mitArchiv = appAn('archiv');
+$darfOnline = BriefOnline::darf(db(), $ich['org_id'], $ich['benutzer_id']);
+$dienste = $darfOnline ? Briefdienste::eingerichtet(db(), $ich['org_id']) : [];
+$auftraege = [];
+$bereit = null;
+if ($id > 0 && $brief !== null) {
+    if (!istPost()) {
+        $online->offeneAktualisieren($id);
+        $brief = $briefe->finden($id);
+        $versendet = $brief['status'] === 'versendet';
+    }
+    $auftraege = $online->auftraege($id);
+    $erster = $auftraege[0] ?? null;
+    if ($darfOnline && $erster !== null && $erster['status'] === 'vorbereitet' && (int)$erster['benutzer_id'] === $ich['benutzer_id']
+        && BriefOnline::frisch($erster, $brief)) {
+        $bereit = $erster;
+    }
+}
 $hatBild = !$fremd && Unterschrift::inhalt(db(), $ich['org_id'], $ich['benutzer_id']) !== null;
 
 $titel = $brief === null ? 'Neuer Geschäftsbrief' : 'Geschäftsbrief';
@@ -154,6 +206,36 @@ $zeile = static fn(string $feld, string $name, int $max, string $extra = ''): st
     <button type="button" class="btn btn-rand" data-pdf-oeffnen="vorschau">PDF-Vorschau</button>
     <button type="button" class="btn btn-rand" data-pdf-oeffnen="laden">PDF herunterladen</button>
   </div>
+  <?php if ($dienste !== []): ?>
+    <section class="karte">
+      <div class="karte-kopf"><h2 class="karte-titel">Über Briefdienst versenden</h2></div>
+      <div class="karte-inhalt grid gap-4">
+        <div>
+          <label class="label" for="b-briefdienst_art">Dienst und Versandart</label>
+          <select class="select" id="b-briefdienst_art" name="briefdienst_art">
+            <?php foreach ($dienste as $kennung => $dienstName): ?>
+              <optgroup label="<?= e($dienstName) ?>">
+                <?php foreach (($kennung === 'pingen' ? new Pingen('', '', true) : new LetterXpress('', '', true))->versandarten() as $art => $artName): ?>
+                  <option value="<?= e("$kennung:$art") ?>"><?= e(Briefdienste::DIENSTE[$kennung] . ': ' . $artName) ?></option>
+                <?php endforeach; ?>
+              </optgroup>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div class="flex flex-wrap gap-x-6 gap-y-2">
+          <label class="flex items-center gap-2 text-sm text-tinte"><input type="checkbox" name="farbe" value="1" class="size-4 accent-[var(--kbs-akzent)]"> Farbdruck</label>
+          <label class="flex items-center gap-2 text-sm text-tinte"><input type="checkbox" name="duplex" value="1" class="size-4 accent-[var(--kbs-akzent)]"> Beidseitig drucken</label>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="hilfe m-0 max-w-md">Für die Preisabfrage wird der Brief gespeichert. Beauftragt wird erst im nächsten Schritt.</p>
+          <button type="submit" class="btn btn-rand" name="aktion" value="vorbereiten">Preis anzeigen</button>
+        </div>
+      </div>
+    </section>
+  <?php elseif ($darfOnline && $ich['benutzer']['rolle'] === 'admin'): ?>
+    <p class="text-sm text-leise">Du kannst Briefe auch drucken und verschicken lassen: <a class="text-akzent-lesbar underline" href="<?= e(url('kommunikation/konnektoren.php')) ?>#briefdienste">Briefdienst einrichten</a></p>
+  <?php endif; ?>
+
   <section class="karte">
     <div class="karte-kopf"><h2 class="karte-titel">Versand und Ablage</h2></div>
     <div class="karte-inhalt flex flex-wrap items-end justify-between gap-4">
@@ -165,4 +247,5 @@ $zeile = static fn(string $feld, string $name, int $max, string $extra = ''): st
     </div>
   </section>
 </form>
+<?php require __DIR__ . '/_brief-versand.php'; ?>
 <?php require __DIR__ . '/../includes/fuss.php';

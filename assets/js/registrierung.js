@@ -142,6 +142,18 @@
 
   document.querySelectorAll('input[name="thema"]').forEach((r) => r.addEventListener('change', aktualisieren));
 
+  // Eingetragene Vereine stehen im Vereinsregister, alle anderen im Handelsregister (wie Organisationen::registerBezeichnung())
+  const rechtsform = document.getElementById('f-rechtsform');
+  const registerFeld = document.getElementById('f-handelsregister');
+  const registerZeigen = () => {
+    if (!rechtsform || !registerFeld) return;
+    const verein = rechtsform.value === 'e. V.';
+    document.querySelector('label[for="f-handelsregister"]').textContent = verein ? 'Vereinsregister' : 'Handelsregister';
+    if (registerFeld.placeholder) registerFeld.placeholder = 'z. B. ' + (verein ? 'VR' : 'HRB') + ' 1234, AG Ansbach';
+  };
+  rechtsform?.addEventListener('change', registerZeigen);
+  registerZeigen();
+
   // Name der Organisation in der Vorschau
   const nameFeld = document.querySelector('[data-vorschau-name]');
   const ausgabe = document.querySelector('[data-vorschau-ausgabe]');

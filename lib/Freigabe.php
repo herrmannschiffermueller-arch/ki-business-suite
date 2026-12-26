@@ -81,6 +81,7 @@ final class Freigabe
                 ['E-Mail', (string)$org['email']],
                 ['Website', $org['website'] !== '' ? $org['website'] : '–'],
                 ['Administrator', $admin['name'] . ' <' . $admin['email'] . '>' . "\nBenutzername „" . $admin['benutzername'] . '“'],
+                ['AGB und AVV', 'bei der Registrierung verbindlich akzeptiert (AGB Stand ' . Agb::STAND . ', AVV Stand ' . Avv::STAND . ')'],
                 ...($kosten !== null ? Apps::kostenAngaben($kosten) : []),
             ],
             'knopf' => ['text' => 'Registrierung prüfen', 'url' => $link],
@@ -99,6 +100,8 @@ final class Freigabe
             'anrede' => 'Guten Tag ' . $admin['name'] . ',',
             'text' => 'vielen Dank für die Registrierung der Organisation „' . $org['name'] . '“ in der KI Business Suite. '
                 . 'Wir prüfen die Angaben und schalten die Organisation frei; Sie bekommen dann eine weitere E-Mail.'
+                . "\n\nBei der Registrierung haben Sie die Allgemeinen Geschäftsbedingungen (AGB, Stand " . Agb::STAND . ') und die '
+                . 'Auftragsverarbeitungsvereinbarung nach Art. 28 DSGVO (AVV, Stand ' . Avv::STAND . ') für Ihre Organisation verbindlich akzeptiert.'
                 . "\n\nBitte bewahren Sie diese E-Mail auf: Zur Anmeldung brauchen Sie neben Benutzername und Passwort die Organisations-ID."
                 . ($ersteRechnung !== '' ? "\n\n" . $ersteRechnung : ''),
             'angaben' => [
@@ -122,7 +125,9 @@ final class Freigabe
             'betreff' => 'Ihre Organisation ist freigeschaltet – KI Business Suite',
             'anrede' => 'Guten Tag ' . $admin['name'] . ',',
             'text' => 'Ihre Organisation „' . $org['name'] . '“ ist in der KI Business Suite freigeschaltet. '
-                . 'Sie können sich ab sofort anmelden.',
+                . 'Sie können sich ab sofort anmelden.'
+                . "\n\nBei der Registrierung haben Sie die Allgemeinen Geschäftsbedingungen (AGB) und die Auftragsverarbeitungsvereinbarung "
+                . 'nach Art. 28 DSGVO (AVV) für Ihre Organisation verbindlich akzeptiert.',
             'angaben' => [
                 ['Organisation', (string)$org['name']],
                 ['Organisations-ID', (string)$org['kennung']],

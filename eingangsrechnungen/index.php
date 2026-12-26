@@ -27,12 +27,13 @@ require __DIR__ . '/../includes/kopf.php';
     <div class="p-5"><div class="leer"><?= $status !== '' ? 'Keine Rechnungen mit diesem Status.' : 'Noch keine Eingangsrechnungen. Erfasse die erste Rechnung oder lade eine Rechnungsdatei hoch; die KI kann sie auslesen und eintragen.' ?></div></div>
   <?php else: ?>
     <div class="overflow-x-auto"><table class="tabelle">
-      <thead><tr><th>Nummer</th><th>Lieferant</th><th>Datum</th><th>Fällig</th><th class="text-right">Brutto</th><th>Status</th></tr></thead>
+      <thead><tr><th>Nummer</th><th>Lieferant</th><th>Nr. des Lieferanten</th><th>Datum</th><th>Fällig</th><th class="text-right">Brutto</th><th>Status</th></tr></thead>
       <tbody>
       <?php foreach ($liste as $r): $ueber = $r['status'] !== 'bezahlt' && $r['faellig'] !== null && $r['faellig'] < $heute; ?>
         <tr data-href="<?= e(url('eingangsrechnungen/ansehen.php', ['id' => $r['id']])) ?>" class="cursor-pointer">
-          <td class="font-medium text-tinte"><a class="no-underline hover:underline" href="<?= e(url('eingangsrechnungen/ansehen.php', ['id' => $r['id']])) ?>"><?= e($r['rechnungsnummer']) ?></a></td>
+          <td class="whitespace-nowrap font-medium text-tinte"><a class="no-underline hover:underline" href="<?= e(url('eingangsrechnungen/ansehen.php', ['id' => $r['id']])) ?>"><?= e($r['er_nummer'] ?? '–') ?></a></td>
           <td class="text-leise"><?= e($r['firmenname']) ?></td>
+          <td class="text-leise"><?= e($r['rechnungsnummer'] !== '' ? $r['rechnungsnummer'] : '–') ?></td>
           <td class="whitespace-nowrap"><?= e(date('d.m.Y', strtotime($r['datum']))) ?></td>
           <td class="whitespace-nowrap<?= $ueber ? ' font-medium text-minus' : '' ?>"><?= $r['faellig'] ? e(date('d.m.Y', strtotime($r['faellig']))) : '–' ?></td>
           <td class="text-right tabular-nums"><?= e(Geld::format((int)$r['brutto_cent'])) ?> €</td>

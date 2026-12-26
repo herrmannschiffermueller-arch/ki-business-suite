@@ -16,7 +16,7 @@ final class BedrockConverse implements KiModell
     private $transport;
 
     /** @param array{kennung:string,geheim:string}|null $aws */
-    public function __construct(private string $region, private string $schluessel, ?callable $transport = null, private ?array $aws = null)
+    public function __construct(private string $region, private string $schluessel, ?callable $transport = null, private ?array $aws = null, private int $frist = 170)
     {
         if (!isset(KiAnbieter::BEDROCK_REGIONEN[$region])) {
             throw new EingabeFehler('Bitte eine der angebotenen EU-Regionen für Amazon Bedrock wählen.');
@@ -105,7 +105,7 @@ final class BedrockConverse implements KiModell
             : ['content-type: application/json', 'accept: application/json', 'authorization: Bearer ' . $this->schluessel];
         $ch = curl_init($url);
         curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $methode, CURLOPT_POSTFIELDS => $koerper, CURLOPT_HTTPHEADER => $kopf, CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_TIMEOUT => 170, CURLOPT_CONNECTTIMEOUT => 15]);
+            CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_TIMEOUT => $this->frist, CURLOPT_CONNECTTIMEOUT => 15]);
         $body = curl_exec($ch);
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         curl_close($ch);

@@ -296,7 +296,7 @@ $prioTon = ['hoch' => 'badge-minus', 'normal' => '', 'niedrig' => ''];
 </section>
 
 <h2 id="aufgaben" class="mb-3 mt-8 scroll-mt-24 text-lg font-semibold">Aufgaben</h2>
-<div class="grid gap-4 md:grid-cols-3" data-board data-ziel-url="<?= e(url('projekte/status.php')) ?>">
+<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4" data-board data-ziel-url="<?= e(url('projekte/status.php')) ?>">
   <?php foreach (Projekte::AUFGABEN_STATUS as $st => $name): $karten = array_filter($aufgaben, fn($a) => $a['status'] === $st); ?>
     <section class="spalte flex min-h-40 flex-col rounded-xl border border-linie bg-flaeche/60 p-2" data-spalte="<?= e($st) ?>" aria-label="<?= e($name) ?>">
       <h3 class="px-2 pb-2 pt-1 font-text text-sm font-semibold text-tinte"><?= e($name) ?> <span class="font-normal text-leise"><?= count($karten) ?></span></h3>
@@ -304,14 +304,17 @@ $prioTon = ['hoch' => 'badge-minus', 'normal' => '', 'niedrig' => ''];
         <?php foreach ($karten as $a): ?>
           <?php if ($bearbeiteAufgabe === (int)$a['id']): ?>
             <form method="post" class="space-y-2 rounded-lg border border-akzent bg-flaeche p-3" id="aufgabe-<?= (int)$a['id'] ?>">
-              <?= csrfFeld() ?><input type="hidden" name="aktion" value="aufgabe"><input type="hidden" name="aufgabe_id" value="<?= (int)$a['id'] ?>"><input type="hidden" name="status" value="<?= e($a['status']) ?>">
-              <input class="input" name="titel" value="<?= e($a['titel']) ?>" required maxlength="190" aria-label="Titel">
-              <textarea class="textarea min-h-16" name="beschreibung" aria-label="Beschreibung" maxlength="5000"><?= e((string)$a['beschreibung']) ?></textarea>
-              <div class="grid grid-cols-2 gap-2">
-                <select class="select" name="prioritaet" aria-label="Priorität"><?= optionen(Projekte::PRIORITAETEN, $a['prioritaet']) ?></select>
-                <input class="input" type="date" name="faellig_am" value="<?= e((string)$a['faellig_am']) ?>" aria-label="Fällig am">
+              <?= csrfFeld() ?><input type="hidden" name="aktion" value="aufgabe"><input type="hidden" name="aufgabe_id" value="<?= (int)$a['id'] ?>">
+              <input class="input" name="titel" value="<?= e($a['titel']) ?>" data-sprache="text" required maxlength="190" aria-label="Titel">
+              <textarea class="textarea min-h-16" name="beschreibung" aria-label="Beschreibung" data-sprache="brieftext" maxlength="5000"><?= e((string)$a['beschreibung']) ?></textarea>
+              <div><label class="label" for="a-status">Status</label><select class="select" id="a-status" name="status"><?= optionen(Projekte::AUFGABEN_STATUS, $a['status']) ?></select></div>
+              <div class="flex flex-wrap gap-2">
+                <?php foreach (['beginn_am' => 'Beginn', 'faellig_am' => 'Ende'] as $feldName => $label): ?>
+                  <div class="min-w-36 flex-1"><label class="label" for="a-<?= $feldName ?>"><?= $label ?></label><input class="input" type="date" id="a-<?= $feldName ?>" name="<?= $feldName ?>" value="<?= e((string)($a[$feldName] ?? '')) ?>"></div>
+                <?php endforeach; ?>
               </div>
-              <select class="select" name="zustaendig_id" aria-label="Zuständig"><option value="">– niemand –</option><?= optionen($benutzer, $a['zustaendig_id']) ?></select>
+              <div><label class="label" for="a-prioritaet">Priorität</label><select class="select" id="a-prioritaet" name="prioritaet"><?= optionen(Projekte::PRIORITAETEN, $a['prioritaet']) ?></select></div>
+              <div><label class="label" for="a-zustaendig">Zuständig</label><select class="select" id="a-zustaendig" name="zustaendig_id"><option value="">– niemand –</option><?= optionen($benutzer, $a['zustaendig_id']) ?></select></div>
               <div class="flex justify-between gap-2"><a class="btn btn-geist btn-klein" href="<?= e(url('projekte/ansehen.php', ['id' => $id])) ?>">Abbrechen</a><button class="btn btn-primaer btn-klein">Speichern</button></div>
             </form>
           <?php else: ?>
@@ -323,7 +326,7 @@ $prioTon = ['hoch' => 'badge-minus', 'normal' => '', 'niedrig' => ''];
               <?php if ($a['beschreibung']): ?><p class="mt-1 line-clamp-3 text-xs text-leise"><?= e($a['beschreibung']) ?></p><?php endif; ?>
               <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
                 <?php if ($a['prioritaet'] !== 'normal'): ?><span class="badge <?= $prioTon[$a['prioritaet']] ?>"><?= e(Projekte::PRIORITAETEN[$a['prioritaet']]) ?></span><?php endif; ?>
-                <?php if ($a['faellig_am']): ?><span class="<?= $a['faellig_am'] < date('Y-m-d') && $a['status'] !== 'erledigt' ? 'font-medium text-minus' : 'text-leise' ?>"><?= datumDe($a['faellig_am']) ?></span><?php endif; ?>
+                <?php if (($zeitraum = Projekte::zeitraum($a)) !== ''): ?><span class="<?= $a['faellig_am'] && $a['faellig_am'] < date('Y-m-d') && $a['status'] !== 'erledigt' ? 'font-medium text-minus' : 'text-leise' ?>"><?= e($zeitraum) ?></span><?php endif; ?>
                 <?php if ($a['zustaendig']): ?><span class="ml-auto grid size-6 place-items-center rounded-full bg-akzent-hauch text-[10px] font-semibold text-akzent-lesbar" title="<?= e($a['zustaendig']) ?>"><?= e(initialen($a['zustaendig'])) ?></span><?php endif; ?>
               </div>
               <form method="post" class="mt-2 flex gap-1 md:hidden"><?= csrfFeld() ?><input type="hidden" name="aktion" value="aufgabe_status"><input type="hidden" name="aufgabe_id" value="<?= (int)$a['id'] ?>">
@@ -335,7 +338,7 @@ $prioTon = ['hoch' => 'badge-minus', 'normal' => '', 'niedrig' => ''];
       </div>
       <?php if ($st === 'offen'): ?>
         <form method="post" class="mt-2 flex gap-2"><?= csrfFeld() ?><input type="hidden" name="aktion" value="aufgabe"><input type="hidden" name="status" value="offen">
-          <input class="input h-9" name="titel" required maxlength="190" placeholder="Neue Aufgabe" aria-label="Neue Aufgabe"><button class="btn btn-primaer btn-klein h-9">Anlegen</button>
+          <input class="input h-9" name="titel" data-sprache="text" required maxlength="190" placeholder="Neue Aufgabe" aria-label="Neue Aufgabe"><button class="btn btn-primaer btn-klein h-9">Anlegen</button>
         </form>
       <?php endif; ?>
     </section>
@@ -352,7 +355,7 @@ $prioTon = ['hoch' => 'badge-minus', 'normal' => '', 'niedrig' => ''];
   <form method="post" class="grid gap-3 border-b border-linie p-5 sm:grid-cols-[10rem_7rem_1fr_auto]"><?= csrfFeld() ?><input type="hidden" name="aktion" value="zeit">
     <input class="input" type="date" name="datum" value="<?= date('Y-m-d') ?>" required aria-label="Datum">
     <input class="input" name="stunden" required inputmode="decimal" placeholder="Std., z. B. 1,5" aria-label="Stunden">
-    <input class="input" name="text" maxlength="255" placeholder="Was wurde gemacht?" aria-label="Beschreibung">
+    <input class="input" name="text" data-sprache="text" maxlength="255" placeholder="Was wurde gemacht?" aria-label="Beschreibung">
     <button class="btn btn-primaer">Erfassen</button>
   </form>
   <?php if ($zeiten === []): ?><p class="px-5 py-4 text-sm text-leise">Noch keine Zeiten erfasst.</p><?php else: ?>

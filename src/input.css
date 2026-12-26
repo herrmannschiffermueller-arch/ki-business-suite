@@ -8,6 +8,8 @@
 @source "../assets/js/tabellen/*.js";
 @source "../assets/js/notizen.js";
 @source not "../node_modules";
+@source not "../assets/js/vendor/docx";
+@source not "../assets/js/vendor/pdfjs";
 
 /* Schriften: alle SIL Open Font License, lokal gehostet (Lizenzen in assets/fonts). */
 @font-face { font-family: "Inter"; font-weight: 100 900; font-display: swap; src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2-variations"); }
@@ -154,6 +156,7 @@
   .hinweis { @apply rounded-lg border px-4 py-3 text-sm; }
   .hinweis-ok { @apply border-plus/30 text-plus; background-color: color-mix(in srgb, var(--color-plus) 7%, var(--color-flaeche)); }
   .hinweis-fehler { @apply border-minus/30 text-minus; background-color: color-mix(in srgb, var(--color-minus) 7%, var(--color-flaeche)); }
+  .hinweis-warn { @apply border-warn/30 text-warn; background-color: color-mix(in srgb, var(--color-warn) 7%, var(--color-flaeche)); }
   .hinweis-info { @apply border-linie bg-flaeche text-text; }
 
   .reiter { @apply flex gap-1 overflow-x-auto; }

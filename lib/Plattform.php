@@ -406,6 +406,7 @@ final class Plattform
             'Ausschreibungs-Dateien' => fn() => AusschreibungDateien::dateienDerOrganisationLoeschen($orgId),
             'Anfrage-Dateien' => fn() => AnfrageDateien::dateienDerOrganisationLoeschen($orgId),
             'Bestell-Dateien' => fn() => BestellungDateien::dateienDerOrganisationLoeschen($orgId),
+            'Reisebelege' => fn() => ReiseBelege::dateienDerOrganisationLoeschen($orgId),
             'Vertrags-Dateien' => fn() => VertragDateien::dateienDerOrganisationLoeschen($orgId),
             'Logo' => fn() => Logo::loeschen($org['logo_datei'] ?: null),
             'Briefpapier' => fn() => RechnungBriefpapier::dateienDerOrganisationLoeschen($orgId),

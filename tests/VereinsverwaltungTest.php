@@ -82,7 +82,7 @@ pruefe($preise['paket_verein'] === 3900 && !isset($preise['mitglieder']), 'Paket
 pruefe(!Apps::an(['apps_aus' => '', 'paket' => 'komplett'], 'mitglieder') && Apps::an(['apps_aus' => 'mitglieder', 'paket' => 'verein'], 'mitglieder'),
     'Mitglieder genau dann freigeschaltet, wenn die Vereinsverwaltung gebucht ist');
 $vereinApps = Apps::appsDerPakete(['verein']);
-pruefe($vereinApps === ['fibu', 'archiv', 'rechnungen', 'kontakte', 'projekte', 'personal', 'mitglieder', 'finanzcontrolling', 'projektcontrolling', 'wissen'], 'Paket mit genau seinen Apps');
+pruefe($vereinApps === ['fibu', 'archiv', 'rechnungen', 'kontakte', 'projekte', 'reisekosten', 'personal', 'mitglieder', 'finanzcontrolling', 'projektcontrolling', 'wissen'], 'Paket mit genau seinen Apps');
 pruefe(Apps::paketOhne('verein') === ['lieferanten', 'anfragen', 'ausschreibungen', 'bestellungen', 'eingangsrechnungen', 'vertraege', 'ausgaben', 'crm', 'marketing', 'agil', 'fahrtenbuch', 'vertriebscontrolling'] && Apps::paketOhne(null) === [], 'Nicht im Paket: die übrigen Apps');
 $k = Apps::kosten($preise, ['verein']);
 pruefe($k['netto'] === 3900 && $k['pakete'] === ['verein'] && count($k['apps']) === 1 && str_starts_with($k['apps'][0][1], 'Paket Vereinsverwaltung (Mitglieder, FIBU, Archiv'),

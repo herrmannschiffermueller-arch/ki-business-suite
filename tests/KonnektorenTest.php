@@ -59,6 +59,8 @@ pruefe(str_contains($konZeile($konLeiste, 'linkedin'), 'font-semibold text-tinte
     && str_contains($konZeile($konLeiste, 'zoom'), 'text-leise') && str_contains($konZeile($konLeiste, 'zoom'), 'grayscale')
     && str_contains($konZeile($konLeiste, 'zoom'), '(nicht verbunden)'), 'Seitenleiste: verbundene Konnektoren fett, nicht verbundene grau');
 pruefe(!str_contains(seitenleisteHtml($konGruppe, 'kommunikation'), 'grayscale'), 'Seitenleiste: ohne Angabe keine Kennzeichnung');
+pruefe(str_contains(seitenleisteHtml($konGruppe, 'kommunikation', [], null, true), '#briefdienste') && !str_contains(seitenleisteHtml($konGruppe, 'kommunikation'), '#briefdienste'),
+    'Seitenleiste: „Briefdienste“ nur für Administratoren');
 $_SERVER['SCRIPT_FILENAME'] = KBS_WURZEL . '/kommunikation/index.php';
 $_GET = [];
 $konLeiste = seitenleisteHtml($konGruppe, 'kommunikation');

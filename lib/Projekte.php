@@ -9,7 +9,7 @@ declare(strict_types=1);
 final class Projekte
 {
     public const STATUS = ['geplant' => 'Geplant', 'aktiv' => 'Aktiv', 'pausiert' => 'Pausiert', 'abgeschlossen' => 'Abgeschlossen'];
-    public const AUFGABEN_STATUS = ['offen' => 'Offen', 'in_arbeit' => 'In Arbeit', 'erledigt' => 'Erledigt'];
+    public const AUFGABEN_STATUS = ['offen' => 'Offen', 'in_arbeit' => 'In Arbeit', 'abnahme' => 'Abnahme', 'erledigt' => 'Erledigt'];
     public const PRIORITAETEN = ['niedrig' => 'Niedrig', 'normal' => 'Normal', 'hoch' => 'Hoch'];
 
     // Portfolio (PPM)
@@ -330,6 +330,20 @@ final class Projekte
         return $stmt->fetch() ?: null;
     }
 
+    /** Zeitraum einer Aufgabe für die Anzeige: „28.12.2026 – 08.01.2027“, „ab …“, „bis …“ oder leer. */
+    public static function zeitraum(array $a): string
+    {
+        [$von, $bis] = [$a['beginn_am'] ?? null, $a['faellig_am'] ?? null];
+        return match (true) {
+            !$von && !$bis => '',
+            !$von => 'bis ' . datumDe($bis),
+            !$bis => 'ab ' . datumDe($von),
+            $von === $bis => datumDe($bis),
+            default => datumDe($von) . ' – ' . datumDe($bis),
+        };
+    }
+
+    /** Legt eine Aufgabe an oder ändert sie. faellig_am ist das Ende; fehlt beginn_am in $d, bleibt der gespeicherte Beginn. */
     public function aufgabeSpeichern(?int $id, array $d): int
     {
         $titel = trim((string)($d['titel'] ?? ''));
@@ -347,8 +361,14 @@ final class Projekte
             (new Benutzer($this->pdo, $this->orgId))->nachId((int)$d['zustaendig_id']) ?? throw new EingabeFehler('Unbekannter Benutzer.');
             $zustaendig = (int)$d['zustaendig_id'];
         }
+        $alt = $id === null ? null : ($this->aufgabe($id) ?? throw new EingabeFehler('Aufgabe nicht gefunden.'));
+        $beginn = array_key_exists('beginn_am', $d) ? datumEingabe($d['beginn_am'] ?? '', 'Beginn') : ($alt['beginn_am'] ?? null);
+        $ende = datumEingabe($d['faellig_am'] ?? '', 'Ende');
+        if ($beginn !== null && $ende !== null && $ende < $beginn) {
+            throw new EingabeFehler('Das Ende der Aufgabe liegt vor dem Beginn.');
+        }
         $w = ['projekt_id' => (int)$projekt['id'], 'titel' => $titel, 'beschreibung' => mb_substr(trim((string)($d['beschreibung'] ?? '')), 0, 5000),
-            'status' => $status, 'prioritaet' => $prio, 'faellig_am' => datumEingabe($d['faellig_am'] ?? '', 'Fällig am'), 'zustaendig_id' => $zustaendig];
+            'status' => $status, 'prioritaet' => $prio, 'beginn_am' => $beginn, 'faellig_am' => $ende, 'zustaendig_id' => $zustaendig];
         $w = Tresor::werteZu($this->orgId, 'kbs_aufgaben', $w);
         if ($id === null) {
             $spalten = array_keys($w);
@@ -356,7 +376,6 @@ final class Projekte
                 ->execute([$this->orgId, ...array_values($w)]);
             return (int)$this->pdo->lastInsertId();
         }
-        $this->aufgabe($id) ?? throw new EingabeFehler('Aufgabe nicht gefunden.');
         $setze = implode(', ', array_map(fn($s) => "$s = ?", array_keys($w)));
         $this->pdo->prepare("UPDATE kbs_aufgaben SET $setze WHERE id = ? AND org_id = ?")->execute([...array_values($w), $id, $this->orgId]);
         return $id;

@@ -26,6 +26,7 @@ if (istPost()) {
     umleiten('kommunikation/briefe.php');
 }
 
+(new BriefOnline(db(), $ich['org_id'], $ich['benutzer_id'], $istAdmin))->offeneAktualisieren();
 $liste = $briefe->liste();
 $titel = 'Geschäftsbrief';
 $kopfAktionen = '<a class="btn btn-primaer" href="' . e(url('kommunikation/brief.php')) . '">Neuer Brief</a>';
@@ -44,7 +45,7 @@ require __DIR__ . '/../includes/kopf.php';
           <td><?= e(explode("\n", $b['empfaenger'])[0]) ?></td>
           <td class="min-w-48"><a class="font-medium text-tinte underline-offset-2 hover:underline" href="<?= e($ziel) ?>"><?= e($b['betreff'] !== '' ? $b['betreff'] : '(ohne Betreff)') ?></a></td>
           <td class="whitespace-nowrap">
-            <?php if ($b['versendet_am'] !== null): ?><span class="badge badge-plus">Versendet am <?= e(datumDe($b['versendet_am'])) ?></span><?php else: ?><span class="badge">Entwurf</span><?php endif; ?>
+            <?php if ($b['versendet_am'] !== null): ?><span class="badge badge-plus"><?= $b['versand_status'] === 'uebergeben' ? 'Übergeben' : 'Versendet' ?> am <?= e(datumDe($b['versendet_am'])) ?><?= isset(Briefdienste::DIENSTE[$b['weg']]) ? ' über ' . e(Briefdienste::DIENSTE[$b['weg']]) : '' ?></span><?php else: ?><span class="badge">Entwurf</span><?php endif; ?>
             <?php if ($b['archiv_id'] !== null): ?> <span class="badge badge-akzent">Im Archiv</span><?php endif; ?>
           </td>
           <?php if ($istAdmin): ?><td class="text-leise"><?= e((string)$b['verfasser']) ?></td><?php endif; ?>

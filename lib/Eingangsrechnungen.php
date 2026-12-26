@@ -167,8 +167,8 @@ final class Eingangsrechnungen
     {
         (new Lieferanten($this->pdo, $this->orgId))->lieferant((int)($d['kontakt_id'] ?? 0)) ?? throw new EingabeFehler('Bitte einen Lieferanten wählen.');
         $nummer = self::ohnePraefix(trim((string)($d['rechnungsnummer'] ?? '')));
-        if ($nummer === '' || mb_strlen($nummer) > 60) {
-            throw new EingabeFehler('Bitte die Rechnungsnummer angeben (höchstens 60 Zeichen).');
+        if (mb_strlen($nummer) > 60) {
+            throw new EingabeFehler('Die Rechnungsnummer des Lieferanten darf höchstens 60 Zeichen lang sein.');
         }
         $datum = fn(string $feld, string $name, bool $pflicht): ?string => (function () use ($d, $feld, $name, $pflicht) {
             $w = trim((string)($d[$feld] ?? ''));
@@ -202,13 +202,23 @@ final class Eingangsrechnungen
         return [(int)$d['kontakt_id'], $angebot > 0 ? $angebot : null, $bestellung > 0 ? $bestellung : null, $w['rechnungsnummer'], $rdatum, $faellig, $netto, $satz, $brutto, $steuer, $skProzent, $skTage, $w['rohtext'], $w['notiz']];
     }
 
+    /** Nächste eigene Nummer ER-00001-Jahr; je Organisation und Jahr fortlaufend, gelöschte Nummern werden nicht neu vergeben. */
+    public static function naechsteNummer(PDO $pdo, int $orgId, int $jahr): string
+    {
+        return sprintf('ER-%05d-%d', Zaehler::naechste($pdo, $orgId, 'eingangsrechnung', $jahr), $jahr);
+    }
+
+    /** Legt eine Rechnung an ($id = null, vergibt dabei die ER-Nummer mit dem Jahr des Rechnungsdatums) oder ändert sie; die ER-Nummer bleibt. */
     public function speichern(?int $id, array $d): int
     {
         $w = $this->werte($d);
         if ($id === null) {
-            $this->pdo->prepare('INSERT INTO kbs_einkauf_eingangsrechnungen (org_id, kontakt_id, angebot_id, bestellung_id, rechnungsnummer, datum, faellig, netto_cent, ust_satz, brutto_cent, steuer, skonto_prozent, skonto_tage, rohtext, notiz)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute([$this->orgId, ...$w]);
-            return (int)$this->pdo->lastInsertId();
+            return $this->transaktion(function () use ($w): int {
+                $nummer = self::naechsteNummer($this->pdo, $this->orgId, (int)substr($w[4], 0, 4));
+                $this->pdo->prepare('INSERT INTO kbs_einkauf_eingangsrechnungen (org_id, er_nummer, kontakt_id, angebot_id, bestellung_id, rechnungsnummer, datum, faellig, netto_cent, ust_satz, brutto_cent, steuer, skonto_prozent, skonto_tage, rohtext, notiz)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute([$this->orgId, $nummer, ...$w]);
+                return (int)$this->pdo->lastInsertId();
+            });
         }
         return $this->transaktion(function () use ($id, $w): int {
             if ($this->gesperrt($id)['status'] === 'bezahlt') {
@@ -318,15 +328,19 @@ final class Eingangsrechnungen
         $r = $this->nachId($id) ?? throw new EingabeFehler('Rechnung nicht gefunden.');
         $befunde = [];
         $andere = array_filter($this->liste(), fn($x) => (int)$x['id'] !== $id && (int)$x['kontakt_id'] === (int)$r['kontakt_id']);
-        foreach ($andere as $x) {
-            if (Tresor::normal((string)$x['rechnungsnummer']) === Tresor::normal((string)$r['rechnungsnummer'])) {
+        $nummer = Tresor::normal((string)$r['rechnungsnummer']);
+        if ($nummer === '') {
+            $befunde[] = ['stufe' => 'info', 'text' => 'Ohne Rechnungsnummer des Lieferanten: Ob die Rechnung schon erfasst ist, lässt sich nur an Betrag und Datum erkennen.'];
+        }
+        foreach ($nummer !== '' ? $andere : [] as $x) {
+            if (Tresor::normal((string)$x['rechnungsnummer']) === $nummer) {
                 $befunde[] = ['stufe' => 'fehler', 'text' => 'Dublette: Diese Rechnungsnummer ist bei diesem Lieferanten schon erfasst (vom ' . date('d.m.Y', strtotime($x['datum'])) . ').'];
                 break;
             }
         }
         foreach ($andere as $x) {
             if ((int)$x['brutto_cent'] === (int)$r['brutto_cent'] && $x['datum'] === $r['datum'] && !str_starts_with($befunde[0]['text'] ?? '', 'Dublette')) {
-                $befunde[] = ['stufe' => 'warnung', 'text' => 'Möglicherweise doppelt: gleicher Betrag und gleiches Datum wie Rechnung ' . $x['rechnungsnummer'] . '.'];
+                $befunde[] = ['stufe' => 'warnung', 'text' => 'Möglicherweise doppelt: gleicher Betrag und gleiches Datum wie Rechnung ' . $x['er_nummer'] . ($x['rechnungsnummer'] !== '' ? ' (Lieferant: ' . $x['rechnungsnummer'] . ')' : '') . '.'];
                 break;
             }
         }
@@ -398,7 +412,7 @@ final class Eingangsrechnungen
      * eine Dublette bleibt aber gesperrt. In die FIBU gebucht wird mit EÜR ($euer mit Konto und Kategorie) oder mit
      * doppelter Buchführung ($doppik = ['aufwand' => Kontonummer, 'geld' => Kontonummer]: Aufwand an Bank oder Kasse).
      * Bei mehreren Steuersätzen wird die Vorsteuer je Satz gebucht: in der EÜR eine Buchung je Satz (euer_buchung_id ist
-     * die erste), in der doppelten Buchführung eine Buchung mit je einer Aufwandszeile; Kleinunternehmer buchen eine Summe.
+     * die erste, Belegnummern ER-…, ER-…-2), in der doppelten Buchführung eine Buchung mit je einer Aufwandszeile; Kleinunternehmer buchen eine Summe.
      * @return int Gezahlter Betrag in Cent
      */
     public function bezahlen(int $id, string $datum, ?int $kontoId = null, ?int $kategorieId = null, bool $euer = false, bool $direkt = false, ?array $doppik = null): int
@@ -423,7 +437,7 @@ final class Eingangsrechnungen
                 }
             }
             $betrag = (int)$r['brutto_cent'] - self::skonto($r, $datum);
-            $text = mb_substr('Eingangsrechnung ' . $r['rechnungsnummer'] . ' ' . $r['firmenname'], 0, 255);
+            $text = mb_substr('Eingangsrechnung ' . ($r['rechnungsnummer'] !== '' ? $r['rechnungsnummer'] : $r['er_nummer']) . ' ' . $r['firmenname'], 0, 255);
             $ku = $this->pdo->prepare('SELECT kleinunternehmer FROM kbs_organisationen WHERE id = ?');
             $ku->execute([$this->orgId]);
             $kleinunternehmer = (int)$ku->fetchColumn() === 1;
@@ -436,11 +450,11 @@ final class Eingangsrechnungen
                     // Teilbuchungen unterscheiden: der Satz steht am Ende, auch wenn der Text dafür gekürzt werden muss
                     $zusatz = count($teile) > 1 ? " ($satz %)" : '';
                     $neu = $fibu->buchen(['datum' => $datum, 'typ' => 'ausgabe', 'konto_id' => $kontoId, 'kategorie_id' => $kategorieId,
-                        'text' => mb_substr($text, 0, 255 - mb_strlen($zusatz)) . $zusatz, 'brutto' => $anteil, 'ust_satz' => $satz], $kleinunternehmer);
+                        'text' => mb_substr($text, 0, 255 - mb_strlen($zusatz)) . $zusatz, 'brutto' => $anteil, 'ust_satz' => $satz], $kleinunternehmer, null, $r['er_nummer']);
                     $buchung ??= $neu;
                 }
             } elseif ($doppik !== null) {
-                $dpBuchung = $this->doppikBuchen($datum, $text, $teile, (string)($doppik['aufwand'] ?? ''), (string)($doppik['geld'] ?? ''));
+                $dpBuchung = $this->doppikBuchen($datum, $text, $teile, (string)($doppik['aufwand'] ?? ''), (string)($doppik['geld'] ?? ''), $r['er_nummer']);
             }
             $this->pdo->prepare("UPDATE kbs_einkauf_eingangsrechnungen SET status = 'bezahlt', bezahlt_am = ?, bezahlt_cent = ?, euer_buchung_id = ?, dp_buchung_id = ? WHERE id = ? AND org_id = ?")
                 ->execute([$datum, $betrag, $buchung, $dpBuchung, $id, $this->orgId]);
@@ -468,7 +482,7 @@ final class Eingangsrechnungen
     }
 
     /** Ein Buchungssatz: je Steuersatz eine Aufwandszeile, gegen eine Geldzeile. @param list<array{0:int, 1:int}> $teile wie aufteilen() */
-    private function doppikBuchen(string $datum, string $text, array $teile, string $aufwand, string $geld): int
+    private function doppikBuchen(string $datum, string $text, array $teile, string $aufwand, string $geld, ?string $beleg): int
     {
         $konten = $this->zahlungsKonten();
         if (!in_array($aufwand, array_column($konten['aufwand'], 'nummer'), true)) {
@@ -479,7 +493,7 @@ final class Eingangsrechnungen
         }
         $zeilen = array_map(fn($t) => ['konto' => $aufwand, 'soll' => $t[1], 'ust' => $t[0] > 0 ? 'vst' . $t[0] : null], $teile);
         $zeilen[] = ['konto' => $geld, 'haben' => array_sum(array_column($teile, 1))];
-        return (new DpBuchungen($this->pdo, $this->orgId))->buchen($datum, $text, $zeilen);
+        return (new DpBuchungen($this->pdo, $this->orgId))->buchen($datum, $text, $zeilen, null, $beleg);
     }
 
     /** Kennzahlen für die Übersicht: offene Summe, überfällige Anzahl, mögliches Skonto heute. */

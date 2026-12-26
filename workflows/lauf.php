@@ -130,7 +130,9 @@ $verweis = function (array $s) use ($r): string {
               <?php endif; ?>
             <?php endif; ?>
 
-            <?php if ($schritt === 'mail' && $geplant && $offen && $r !== null): ?>
+            <?php if ($schritt === 'mail' && $geplant && $offen && $r !== null && $r['status'] === 'bezahlt'): ?>
+              <p class="mt-1 text-sm text-leise">Wird übersprungen: Die Rechnung ist schon bezahlt.</p>
+            <?php elseif ($schritt === 'mail' && $geplant && $offen && $r !== null): ?>
               <?php if ($p['mail_hinweis'] !== ''): ?><div class="hinweis hinweis-info mt-3 text-sm"><?= e($p['mail_hinweis']) ?><?= str_contains($p['mail_hinweis'], 'Postfach') && $ich['benutzer']['rolle'] === 'admin' ? ' <a class="underline" href="' . e(url('einstellungen/postfach.php')) . '">Postfach einrichten</a>' : '' ?></div><?php endif; ?>
               <label class="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" name="mit_mail" value="1" class="size-4 accent-[var(--kbs-akzent)]" <?= $mail['mit_mail'] ? 'checked' : '' ?> data-mail-schalter> Rechnung per E-Mail senden</label>
               <div class="mt-3 grid gap-3" data-mail-felder>

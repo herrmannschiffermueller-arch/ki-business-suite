@@ -4,7 +4,8 @@ declare(strict_types=1);
 /**
  * Eigenes Briefpapier für Rechnungen: JPG (A4 hoch) als Seitenhintergrund. Ablage unter
  * daten/briefpapier/<Organisation>/ mit Zufallsnamen, je Datei eine Zeile in kbs_rechnung_briefpapier.
- * Nur JPG, weil der Server ohne GD keine anderen Formate umwandeln kann.
+ * Der Server nimmt nur JPG an, weil er ohne GD nichts umwandeln kann; PDF und DOCX macht der Browser vorher zu JPG
+ * (assets/js/briefpapier.js).
  */
 class RechnungBriefpapier
 {
@@ -56,6 +57,9 @@ class RechnungBriefpapier
         }
         if (filesize($tmp) > self::MAX_BYTES) {
             throw new EingabeFehler($zuGross);
+        }
+        if (in_array(strtolower(pathinfo((string)($datei['name'] ?? ''), PATHINFO_EXTENSION)), ['pdf', 'docx'], true)) {
+            throw new EingabeFehler('PDF und Word-Dateien wandelt der Browser vor dem Hochladen um. Das hat nicht geklappt: Bitte die Seite neu laden und die Datei noch einmal wählen oder ein JPG hochladen.');
         }
         $info = @getimagesize($tmp);
         if ($info === false || $info[2] !== IMAGETYPE_JPEG || (new finfo(FILEINFO_MIME_TYPE))->file($tmp) !== 'image/jpeg') {

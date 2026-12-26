@@ -64,9 +64,42 @@ final class MinimalPdf
 
     private bool $kursivGenutzt = false;
 
+    /** Ordner mit den einzubettenden Schriften; null = Helvetica-Kernschrift ohne Einbettung. */
+    private ?string $schriftOrdner = null;
+
+    /** Liberation Sans hat dieselben Zeichenbreiten wie Helvetica: Umbruch und Ausrichtung bleiben gleich. */
+    private const SCHRIFTDATEIEN = ['F1' => 'Regular', 'F2' => 'Bold', 'F3' => 'Italic', 'F4' => 'BoldItalic'];
+
     public function __construct(bool $querformat = false)
     {
         [$this->seitenBreite, $this->seitenHoehe] = $querformat ? [self::A4_LANG, self::A4_KURZ] : [self::A4_KURZ, self::A4_LANG];
+    }
+
+    /** Bettet die Schriften ins PDF ein (Briefdienste verlangen das). Ohne den Aufruf ändert sich nichts. */
+    public function schriftenEinbetten(string $ordner): void
+    {
+        $this->schriftOrdner = $ordner;
+    }
+
+    /**
+     * Zeichnet bis beschneidenEnde() nur innerhalb des ersten Rechtecks und außerhalb der weiteren.
+     * @param list<array{0:float,1:float,2:float,3:float}> $rechtecke je x, y (linke untere Ecke), Breite, Höhe
+     */
+    public function beschneidenBeginn(array $rechtecke): void
+    {
+        if (empty($this->pages)) {
+            $this->addPage();
+        }
+        $pfad = '';
+        foreach ($rechtecke as $r) {
+            $pfad .= implode(' ', array_map(static fn(float $w): string => number_format($w, 3, '.', ''), $r)) . ' re ';
+        }
+        $this->pages[$this->seite] .= 'q ' . $pfad . "W* n\n";
+    }
+
+    public function beschneidenEnde(): void
+    {
+        $this->pages[$this->seite] .= "Q\n";
     }
 
     public function addPage(): void
@@ -330,6 +363,35 @@ final class MinimalPdf
             }
             $zeilen[] = $aktuell;
         }
+        return $zeilen;
+    }
+
+    /**
+     * Wie umbrechen(), trennt überlange E-Mail- und Internetadressen aber bevorzugt nach „@“, „/“, „-“ oder „www.“.
+     * @return string[]
+     */
+    public function umbrechenAdresse(string $text, float $breite, float $groesse = 10.0): array
+    {
+        $zeilen = [];
+        $aktuell = '';
+        foreach (preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $wort) {
+            $teile = $this->textbreite($wort, $groesse) <= $breite ? [$wort]
+                : (preg_split('~(?<=[@/-])(?!/)|(?<=www\.)~u', $wort, -1, PREG_SPLIT_NO_EMPTY) ?: [$wort]);
+            foreach ($teile as $i => $teil) {
+                $kandidat = $aktuell === '' ? $teil : $aktuell . ($i === 0 ? ' ' : '') . $teil;
+                if ($this->textbreite($kandidat, $groesse) <= $breite) {
+                    $aktuell = $kandidat;
+                    continue;
+                }
+                if ($aktuell !== '') {
+                    $zeilen[] = $aktuell;
+                }
+                $rest = $this->umbrechen($teil, $breite, $groesse);
+                $aktuell = (string)array_pop($rest);
+                array_push($zeilen, ...$rest);
+            }
+        }
+        $zeilen[] = $aktuell;
         return $zeilen;
     }
 
@@ -609,6 +671,10 @@ final class MinimalPdf
                 . " >>\nstream\n" . $bild['daten'] . "\nendstream";
         }
 
+        if ($this->schriftOrdner !== null) {
+            $this->eingebetteteSchriften($objects, $pageObjNums, $ressourcen, $nextObjNum);
+        }
+
         ksort($objects);
 
         $pdf = "%PDF-1.4\n";
@@ -628,5 +694,42 @@ final class MinimalPdf
         $pdf .= "trailer\n<< /Size " . ($maxNum + 1) . " /Root 1 0 R >>\nstartxref\n{$xrefStart}\n%%EOF";
 
         return $pdf;
+    }
+
+    /**
+     * Ersetzt die Kernschriften durch eingebettete TrueType-Schriften (WinAnsi, vollständig, ohne Teilmenge).
+     * Nur benutzte Schnitte kommen ins PDF.
+     */
+    private function eingebetteteSchriften(array &$objects, array $seiten, string $ressourcen, int &$nummer): void
+    {
+        $inhalte = implode('', $this->pages);
+        $verweise = '';
+        foreach (self::SCHRIFTDATEIEN as $kennung => $schnitt) {
+            $objekt = 3 + (int)substr($kennung, 1) - 1;
+            if (!str_contains($inhalte, '/' . $kennung . ' ')) {
+                // Die Nummern 5 und 6 gehören ohne Kursivtext schon zur ersten Seite; sonst leer lassen (keine Lücke in der Querverweistabelle)
+                if ($objekt < 5 || $this->kursivGenutzt) {
+                    $objects[$objekt] = '<< >>';
+                }
+                continue;
+            }
+            $f = TrueType::lesen($this->schriftOrdner . '/LiberationSans-' . $schnitt . '.ttf');
+            $name = 'LiberationSans-' . $schnitt;
+            $beschreibung = $nummer++;
+            $datei = $nummer++;
+            $gepackt = gzcompress($f['daten'], 9);
+            $objects[$objekt] = '<< /Type /Font /Subtype /TrueType /BaseFont /' . $name . ' /FirstChar 32 /LastChar 255 /Widths ['
+                . implode(' ', $f['breiten']) . '] /FontDescriptor ' . $beschreibung . ' 0 R /Encoding /WinAnsiEncoding >>';
+            $objects[$beschreibung] = '<< /Type /FontDescriptor /FontName /' . $name . ' /Flags ' . (str_contains($schnitt, 'Italic') ? 96 : 32)
+                . ' /FontBBox [' . implode(' ', $f['kasten']) . '] /ItalicAngle ' . round($f['neigung'], 1) . ' /Ascent ' . $f['oberlaenge']
+                . ' /Descent ' . $f['unterlaenge'] . ' /CapHeight ' . $f['versalhoehe'] . ' /StemV ' . (str_contains($schnitt, 'Bold') ? 120 : 80)
+                . ' /FontFile2 ' . $datei . ' 0 R >>';
+            $objects[$datei] = '<< /Length ' . strlen($gepackt) . ' /Length1 ' . strlen($f['daten']) . " /Filter /FlateDecode >>\nstream\n" . $gepackt . "\nendstream";
+            $verweise .= ' /' . $kennung . ' ' . $objekt . ' 0 R';
+        }
+        $neu = preg_replace('~/Font << [^>]*>>~', '/Font <<' . $verweise . ' >>', $ressourcen, 1);
+        foreach ($seiten as $n) {
+            $objects[$n] = str_replace($ressourcen, (string)$neu, $objects[$n]);
+        }
     }
 }

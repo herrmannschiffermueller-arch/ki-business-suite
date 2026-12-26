@@ -13,6 +13,8 @@ final class Bestellungen
 {
     public const STATUS = ['entwurf' => 'Entwurf', 'zur_freigabe' => 'Zur Freigabe', 'freigegeben' => 'Freigegeben', 'bestellt' => 'Bestellt',
         'teilgeliefert' => 'Teilgeliefert', 'geliefert' => 'Geliefert', 'storniert' => 'Storniert'];
+    /** In diesen Ständen geht eine Mail an den Lieferanten (Bestellung oder Lieferverzug). */
+    public const MAIL_STATUS = ['freigegeben', 'bestellt', 'teilgeliefert'];
     /** Bestellungen über diesem Nettowert (Cent) braucht eine zweite Person zur Freigabe. */
     public const FREIGABEGRENZE_CENT = 500000;
     /** Zulässige Abweichung der Rechnung vom Wert der gelieferten Ware in Prozent. */
@@ -275,7 +277,57 @@ final class Bestellungen
         return implode("\n", $z);
     }
 
-    /** Bestellmail ohne KI aus fester Vorlage. @return array{betreff:string, text:string} */
+    /**
+     * Stellt sicher, dass die Bestellpositionen samt Nettosumme im Mailtext stehen: an der Stelle „{positionen}“, sonst vor der
+     * Grußformel (alles danach fällt beim Versand weg), sonst am Ende. Stehen schon alle Positionen mit Menge da, bleibt der Text.
+     */
+    public static function mitPositionen(string $text, array $positionen): string
+    {
+        $text = str_replace("\r\n", "\n", trim($text));
+        $fehlt = false;
+        foreach ($positionen as $p) {
+            $menge = rtrim(rtrim(number_format((float)$p['menge'], 3, ',', ''), '0'), ',') . ' ' . $p['einheit'];
+            $fehlt = $fehlt || mb_stripos($text, (string)$p['bezeichnung']) === false || mb_stripos($text, $menge) === false;
+        }
+        if (!$fehlt) {
+            return trim(str_replace('{positionen}', '', $text));
+        }
+        $block = self::positionenText($positionen) . "\n\nNettosumme: " . Geld::format(array_sum(array_column($positionen, 'wert'))) . ' €';
+        if (str_contains($text, '{positionen}')) {
+            return str_replace('{positionen}', $block, $text);
+        }
+        if (preg_match('/^\s*(vielen dank und |mit )?(freundlichen?|viele|beste|herzliche) grü(ß|ss)e/imu', $text, $m, PREG_OFFSET_CAPTURE)) {
+            return trim(rtrim(substr($text, 0, $m[0][1])) . "\n\n" . $block . "\n\n" . ltrim(substr($text, $m[0][1])));
+        }
+        return trim($text . "\n\n" . $block);
+    }
+
+    /**
+     * Text für den Versand an den Lieferanten: Bestellmails bekommen die Positionen. Erinnerungen bei Lieferverzug und
+     * Nachfragen nach einer Teillieferung bleiben, wie sie sind (sonst läse sich die volle Liste wie eine zweite Bestellung).
+     */
+    public static function versandText(array $b, array $positionen, string $text): string
+    {
+        return self::verzug($b) > 0 || $b['status'] === 'teilgeliefert' ? $text : self::mitPositionen($text, $positionen);
+    }
+
+    /**
+     * Gespeicherte Mail versandfertig machen. Ohne gespeicherten Text kommt die Vorlage (Bestellung oder Lieferverzug),
+     * damit nie eine nackte oder leere Mail entsteht. @return array{betreff:string, text:string}
+     */
+    public static function versandMail(array $b, array $positionen, string $absender): array
+    {
+        $betreff = trim((string)($b['mail_betreff'] ?? ''));
+        $text = trim((string)($b['mail_text'] ?? ''));
+        $tage = self::verzug($b);
+        if ($text === '' && ($tage > 0 || $b['status'] !== 'teilgeliefert')) {
+            $vorlage = $tage > 0 ? self::verzugVorlage($b, $tage, $absender) : self::mailVorlage($b, $positionen, $absender);
+            return ['betreff' => $betreff !== '' ? $betreff : $vorlage['betreff'], 'text' => $vorlage['text']];
+        }
+        return ['betreff' => $betreff, 'text' => self::versandText($b, $positionen, $text)];
+    }
+
+    /** Bestellmail ohne KI aus fester Vorlage.@return array{betreff:string, text:string} */
     public static function mailVorlage(array $b, array $positionen, string $absender): array
     {
         $z = [Lieferanten::anrede($b), '', 'hiermit bestellen wir verbindlich:', '', self::positionenText($positionen), ''];

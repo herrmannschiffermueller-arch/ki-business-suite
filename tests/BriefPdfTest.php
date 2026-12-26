@@ -77,3 +77,6 @@ pruefe(str_starts_with($muster, '%PDF') && str_contains($muster, '(Adieu)'), 'Mu
 pruefe(BriefPdf::dateiname($briefe->finden($id)) === 'Brief-2026-03-02-Angebot Oktober.pdf'
     || str_ends_with(BriefPdf::dateiname($briefe->finden($id)), '.pdf'), 'Dateiname endet auf .pdf');
 pruefe(str_starts_with(BriefPdf::dateiname($briefe->finden($id)), 'Brief-2026-03-02-Angebot'), 'Dateiname mit Datum und Betreff');
+
+// Bild wieder entfernen: UnterschriftTest erwartet im Gesamtlauf einen leeren Ordner
+Unterschrift::entfernen($pdo, $o, $anna);

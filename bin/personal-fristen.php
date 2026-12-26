@@ -11,6 +11,5 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../includes/bootstrap.php';
 
-[$ok, $fehler] = Personal::fristenErinnern(Db::get());
-echo date('Y-m-d H:i') . " – Fristerinnerungen Personal verschickt: $ok Organisation(en)" . ($fehler > 0 ? ", gescheitert: $fehler (siehe Fehlerprotokoll)" : '') . "\n";
-exit($fehler > 0 ? 1 : 0);
+// Einzelaufruf; im Betrieb läuft die Aufgabe über bin/cron.php.
+exit(Cronlauf::aufgaben()['personal-fristen'](Db::get()) > 0 ? 1 : 0);

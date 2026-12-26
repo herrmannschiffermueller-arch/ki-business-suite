@@ -20,7 +20,7 @@ $attrappe = new class ($antworten, $anfragen) implements KiModell {
         return array_shift($this->antworten);
     }
 };
-Agent::schluesselSpeichern($pdo, $oa, 'anthropic', 'claude-start-schluessel-123', 'claude-opus-5-5');
+Agent::schluesselSpeichern($pdo, $oa, 'anthropic', 'claude-start-schluessel-123', 'claude-opus-5-5', bestaetigtVon: 1);
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$oa]);
 $agentA = new Agent($pdo, $oa, $ua, $attrappe);
 
@@ -81,7 +81,7 @@ $fehlerAgent = new Agent($pdo, $oa, $ua, new KiClient('bedrock', KiAnbieter::bed
 erwarteFehler(fn() => $fehlerAgent->frage('Hallo'), 'abgelehnt', 'Ungültiger Schlüssel ergibt verständliche Meldung');
 
 // 6) Anbieter und Schlüssel: nur Open-Weight bzw. EU, Schlüssel verschlüsselt
-Agent::schluesselSpeichern($pdo, $oa, 'anthropic', 'claude-geheim-' . str_repeat('x', 20), 'claude-opus-5-5');
+Agent::schluesselSpeichern($pdo, $oa, 'anthropic', 'claude-geheim-' . str_repeat('x', 20), 'claude-opus-5-5', bestaetigtVon: 1);
 $org = (new Organisationen($pdo))->nachId($oa);
 $roh = $pdo->query("SELECT schluessel FROM kbs_agent_zugaenge WHERE org_id = $oa AND anbieter = 'anthropic'")->fetchColumn();
 pruefe(!str_contains((string)$roh, 'claude-geheim') && Agent::schluesselVorhanden($org) && KiModelle::zugaenge($oa)['anthropic']['schluessel'] === 'claude-geheim-' . str_repeat('x', 20),
@@ -94,7 +94,7 @@ erwarteFehler(fn() => Agent::schluesselSpeichern($pdo, $oa, 'eigen', 'schluessel
 erwarteFehler(fn() => Agent::schluesselSpeichern($pdo, $oa, 'eigen', 'schluessel-123', 'llama3', 'https://192.168.1.20/v1'), 'Interne', 'Eigener Server: keine private Adresse');
 erwarteFehler(fn() => Agent::schluesselSpeichern($pdo, $oa, 'eigen', 'schluessel-123', 'llama3', 'https://localhost/v1'), 'Interne', 'Eigener Server: kein localhost');
 pruefe(array_filter(KiAnbieter::LISTE, fn($a) => $a[1] !== '' && !str_starts_with($a[1], 'https://')) === [], 'Alle Anbieter-Adressen mit https');
-Agent::schluesselSpeichern($pdo, $oa, 'anthropic', '', 'claude-sonnet-5-5');
+Agent::schluesselSpeichern($pdo, $oa, 'anthropic', '', 'claude-sonnet-5-5', bestaetigtVon: 1);
 pruefe((new Organisationen($pdo))->nachId($oa)['agent_modell'] === 'anthropic:claude-sonnet-5-5', 'Modell wechseln ohne neuen Schlüssel');
 
 // 6b) Übersetzung ins OpenAI-kompatible Format und zurück

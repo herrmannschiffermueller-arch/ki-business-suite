@@ -31,13 +31,13 @@ if ($vorlageFehler !== ''): ?><div class="hinweis hinweis-fehler mb-5" role="ale
       <div>
         <?php if ($istAdmin): ?>
           <label class="label" for="f-briefpapier">Briefpapier für alle Rechnungen</label>
-          <input class="input" type="file" id="f-briefpapier" name="briefpapier" accept="image/jpeg" required aria-describedby="papier-hilfe">
+          <input class="input" type="file" id="f-briefpapier" name="briefpapier" accept="image/jpeg,.jpg,.jpeg,application/pdf,.pdf,.docx" data-briefpapier required aria-describedby="papier-hilfe">
         <?php else: ?>
           <p class="label">Briefpapier für alle Rechnungen</p>
         <?php endif; ?>
         <p class="hilfe" id="papier-hilfe">
           <?= $papierAktiv ? 'Ein Briefpapier ist aktiv. ' : 'Noch kein Briefpapier hinterlegt. ' ?>
-          <?php if ($istAdmin): ?>JPG, A4 hoch, höchstens 3 MB. Gilt auch für Rechnungen aus Workflows.
+          <?php if ($istAdmin): ?>JPG (höchstens 3 MB), PDF oder Word (DOCX), A4 hoch; aus PDF und Word gilt die erste Seite. Gilt auch für Rechnungen aus Workflows.
             <a class="underline" href="<?= e(url('einstellungen/rechnungsvorlage.php')) ?>">Ränder, Folgeseiten und Vorschau</a>
           <?php else: ?>Ändern kann es ein Administrator.<?php endif; ?>
         </p>

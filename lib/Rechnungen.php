@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Rechnungen je Organisation: Entwurf → gestellt (offen, mit Nummer RE-0001-Jahr, unveränderlich) → bezahlt (bucht in die FIBU)
+ * Rechnungen je Organisation: Entwurf → gestellt (offen, mit Nummer RE-00001-Jahr, unveränderlich) → bezahlt (bucht in die FIBU)
  * oder storniert. Bei doppelter Buchführung bucht schon das Stellen die Forderung (Forderungen an Erlöse/USt), der
  * Zahlungseingang dann Bank an Forderungen; bei der EÜR wird erst der Zahlungseingang gebucht (Zuflussprinzip).
  * Gestellte Rechnungen lassen sich mit PDF-Anhang über das Postfach der Organisation per E-Mail versenden.
@@ -470,7 +470,7 @@ final class Rechnungen
                 $this->pdo->prepare('UPDATE kbs_rechnungen SET empfaenger = ? WHERE id = ? AND org_id = ?')->execute([Tresor::zu($this->orgId, $empfaenger), $id, $this->orgId]);
             }
             $jahr = (int)substr($r['datum'], 0, 4);
-            $nummer = sprintf('RE-%04d-%d', Zaehler::naechste($this->pdo, $this->orgId, 'rechnung', $jahr), $jahr);
+            $nummer = sprintf('RE-%05d-%d', Zaehler::naechste($this->pdo, $this->orgId, 'rechnung', $jahr), $jahr);
             // Stand der Vorlage an der Rechnung festhalten: spätere Änderungen lassen sie unverändert
             $vorlage = $this->istPlattform($r) ? RechnungVorlage::standard() : (new RechnungVorlage($this->pdo, $this->orgId))->laden();
             $festgehalten = Tresor::zu($this->orgId, json_encode($vorlage, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
@@ -497,7 +497,7 @@ final class Rechnungen
                 $zeilen = [['konto' => Kontenrahmen::konto($rahmen, 'forderungen'), 'soll' => $summen['brutto']], ...$this->erloesZeilen($summen, $rahmen)];
                 $dp = new DpBuchungen($this->pdo, $this->orgId);
                 $text = mb_substr(($gutschrift ? 'Gutschrift ' : 'Rechnung ') . $nummer . ' – ' . strtok($gestellt['empfaenger'], "\n"), 0, 255);
-                $buchung = $gutschrift ? $dp->buchenUmgekehrt($r['datum'], $text, $zeilen, $id) : $dp->buchen($r['datum'], $text, $zeilen, $id);
+                $buchung = $gutschrift ? $dp->buchenUmgekehrt($r['datum'], $text, $zeilen, $id, $nummer) : $dp->buchen($r['datum'], $text, $zeilen, $id, $nummer);
                 $this->pdo->prepare('UPDATE kbs_rechnungen SET forderung_buchung_id = ? WHERE id = ? AND org_id = ?')->execute([$buchung, $id, $this->orgId]);
             }
             // Gutschrift zu einer offenen Rechnung: sofort mit ihr verrechnet; ist danach nichts mehr offen, gilt sie als bezahlt.
@@ -646,6 +646,9 @@ final class Rechnungen
         $text = 'Zahlung ' . $r['nummer'] . ' – ' . strtok($r['empfaenger'], "\n");
         // Ist die FIBU für die Organisation abgeschaltet (Plattform-Verwaltung), wird nur der Status gesetzt.
         $fibuModus = Apps::an($org, 'fibu') ? $org['fibu_modus'] : null;
+        if ($fibuModus) {
+            RechnungGebucht::vorZahlung($this->pdo, $this->orgId, $r, $summen['brutto'], $fibuModus);
+        }
         if ($fibuModus === 'euer') {
             $euer = new Euer($this->pdo, $this->orgId);
             $konto = $this->euerKonto($euer, $euerKontoId);
@@ -655,9 +658,9 @@ final class Rechnungen
                 $betrag = $s['netto'] + $s['ust'];
                 $d = ['datum' => $datum, 'typ' => 'einnahme', 'konto_id' => (int)$konto['id'], 'kategorie_id' => $kat, 'text' => mb_substr($text, 0, 255), 'ust_satz' => $satz];
                 if ($betrag > 0) {
-                    $euer->buchen($d + ['brutto' => $betrag], $ku, $id);
+                    $euer->buchen($d + ['brutto' => $betrag], $ku, $id, $r['nummer']);
                 } elseif ($betrag < 0) {
-                    $euer->erloesminderung($d + ['brutto' => -$betrag], $ku, $id);
+                    $euer->erloesminderung($d + ['brutto' => -$betrag], $ku, $id, $r['nummer']);
                 }
             }
         } elseif ($fibuModus === 'doppik' && $summen['brutto'] !== 0) {
@@ -670,9 +673,9 @@ final class Rechnungen
             if ($r['forderung_buchung_id'] !== null) {
                 $betrag = abs($summen['brutto']);
                 $zeilen = [['konto' => Kontenrahmen::konto($rahmen, 'bank'), 'soll' => $betrag], ['konto' => Kontenrahmen::konto($rahmen, 'forderungen'), 'haben' => $betrag]];
-                $summen['brutto'] > 0 ? $dp->buchen($datum, mb_substr($text, 0, 255), $zeilen, $id) : $dp->buchenUmgekehrt($datum, mb_substr($text, 0, 255), $zeilen, $id);
+                $summen['brutto'] > 0 ? $dp->buchen($datum, mb_substr($text, 0, 255), $zeilen, $id, $r['nummer']) : $dp->buchenUmgekehrt($datum, mb_substr($text, 0, 255), $zeilen, $id, $r['nummer']);
             } else {
-                $dp->buchen($datum, mb_substr($text, 0, 255), [['konto' => Kontenrahmen::konto($rahmen, 'bank'), 'soll' => $summen['brutto']], ...$this->erloesZeilen($summen, $rahmen)], $id);
+                $dp->buchen($datum, mb_substr($text, 0, 255), [['konto' => Kontenrahmen::konto($rahmen, 'bank'), 'soll' => $summen['brutto']], ...$this->erloesZeilen($summen, $rahmen)], $id, $r['nummer']);
             }
         }
     }
@@ -695,7 +698,7 @@ final class Rechnungen
             foreach ($summen['je_satz'] as $satz => $s) {
                 if ($s['netto'] + $s['ust'] > 0) {
                     $euer->erloesminderung(['datum' => $datum, 'konto_id' => (int)$konto['id'], 'kategorie_id' => $kat, 'text' => $text,
-                        'brutto' => $s['netto'] + $s['ust'], 'ust_satz' => $satz], (int)$org['kleinunternehmer'] === 1, $id);
+                        'brutto' => $s['netto'] + $s['ust'], 'ust_satz' => $satz], (int)$org['kleinunternehmer'] === 1, $id, $r['nummer']);
                 }
             }
         } elseif ($fibuModus === 'doppik') {
@@ -707,9 +710,9 @@ final class Rechnungen
             $dp = new DpBuchungen($this->pdo, $this->orgId);
             if ($r['forderung_buchung_id'] !== null) {
                 $dp->buchen($datum, $text, [['konto' => Kontenrahmen::konto($rahmen, 'forderungen'), 'soll' => $summen['brutto']],
-                    ['konto' => Kontenrahmen::konto($rahmen, 'bank'), 'haben' => $summen['brutto']]], $id);
+                    ['konto' => Kontenrahmen::konto($rahmen, 'bank'), 'haben' => $summen['brutto']]], $id, $r['nummer']);
             } else {
-                $dp->buchenUmgekehrt($datum, $text, [['konto' => Kontenrahmen::konto($rahmen, 'bank'), 'soll' => $summen['brutto']], ...$this->erloesZeilen($summen, $rahmen)], $id);
+                $dp->buchenUmgekehrt($datum, $text, [['konto' => Kontenrahmen::konto($rahmen, 'bank'), 'soll' => $summen['brutto']], ...$this->erloesZeilen($summen, $rahmen)], $id, $r['nummer']);
             }
         }
     }
@@ -775,7 +778,7 @@ final class Rechnungen
             $w[$f] = $r[$f];
         }
         $w = ['art' => 'storno', 'status' => 'storniert', 'bezug_id' => (int)$r['id'],
-            'nummer' => sprintf('RE-%04d-%d', Zaehler::naechste($this->pdo, $this->orgId, 'rechnung', (int)date('Y')), (int)date('Y')),
+            'nummer' => sprintf('RE-%05d-%d', Zaehler::naechste($this->pdo, $this->orgId, 'rechnung', (int)date('Y')), (int)date('Y')),
             'datum' => $heute, 'faellig_am' => $heute, 'betreff' => 'Stornorechnung zur Rechnung ' . $r['nummer'] . ' vom ' . datumDe($r['datum']),
             'einleitung' => '', 'schluss' => '', 'netto' => $gegen($r['netto']), 'ust' => $gegen($r['ust']), 'brutto' => $gegen($r['brutto'])] + $w;
         // Ohne eigene Leistungsangabe gilt die der Ursprungsrechnung, also deren Datum
@@ -888,6 +891,12 @@ final class Rechnungen
         ];
     }
 
+    /** Darf das Dokument per E-Mail an den Kunden? Bezahlte Rechnungen nicht mehr; Gutschriften und Stornorechnungen schon. */
+    public static function versendbar(array $r): bool
+    {
+        return $r['art'] === 'storno' || $r['status'] === 'offen' || ($r['status'] === 'bezahlt' && $r['art'] === 'gutschrift');
+    }
+
     /**
      * Sendet eine gestellte Rechnung mit PDF-Anhang über das Postfach der Organisation, vermerkt Zeitpunkt und
      * Empfänger und legt bei einer Verkaufschance eine CRM-Aktivität an. Der Platzhalter [Rechnungsnummer] in Betreff
@@ -898,6 +907,9 @@ final class Rechnungen
         $r = $this->nachId($id) ?? throw new EingabeFehler('Rechnung nicht gefunden.');
         if (!in_array($r['status'], ['offen', 'bezahlt'], true) && $r['art'] !== 'storno') {
             throw new EingabeFehler('Nur gestellte Rechnungen können per E-Mail versendet werden.');
+        }
+        if (!self::versendbar($r)) {
+            throw new EingabeFehler('Die Rechnung ' . $r['nummer'] . ' ist bezahlt und wird nicht mehr per E-Mail gesendet.');
         }
         $an = trim($an);
         if (!filter_var($an, FILTER_VALIDATE_EMAIL)) {
@@ -1073,7 +1085,7 @@ final class Rechnungen
         $position = fn(int $pos, string $text, string $menge, string $einheit, string $preis): array =>
             ['pos' => $pos, 'text' => $text, 'menge' => $menge, 'einheit' => $einheit, 'einzelpreis' => $preis, 'ust_satz' => $satz];
         return $this->zeichnen([
-            'art' => 'rechnung', 'status' => 'offen', 'nummer' => 'RE-0001-' . date('Y'), 'bezug_id' => null,
+            'art' => 'rechnung', 'status' => 'offen', 'nummer' => 'RE-00001-' . date('Y'), 'bezug_id' => null,
             'datum' => date('Y-m-d'), 'faellig_am' => date('Y-m-d', strtotime('+14 days')), 'leistungsdatum' => '',
             'empfaenger' => "Beispiel AG\nMusterstraße 1\n12345 Musterstadt", 'betreff' => 'Rechnung', 'einleitung' => '', 'schluss' => '',
             'positionen' => [$position(1, 'Beratung', '3.00', 'Std.', '120.00'), $position(2, 'Schulungsunterlagen', '2.00', 'Stk.', '45.50')],
@@ -1360,9 +1372,15 @@ final class Rechnungen
             }
             foreach ($mitFuss ? $fuss : [] as $sp => $zeilen) {
                 $yy = $papier === null ? 80.0 : $unten + 36;
-                foreach (array_filter($zeilen, fn($z) => trim((string)$z) !== '') as $z) {
-                    $pdf->text((string)$z, $links + $sp * 165, $yy, $g(7.5));
-                    $yy -= $g(10);
+                $umbrochen = [];
+                foreach (array_filter($zeilen, fn($z) => trim((string)$z) !== '') as $angabe) {
+                    array_push($umbrochen, ...$pdf->umbrechenAdresse((string)$angabe, 155, $g(7.5)));
+                }
+                // Mehr als vier Zeilen rücken enger, damit sie nicht in den freien Rand des Briefpapiers laufen
+                $abstand = count($umbrochen) > 4 ? $g(9) : $g(10);
+                foreach ($umbrochen as $z) {
+                    $pdf->text($z, $links + $sp * 165, $yy, $g(7.5));
+                    $yy -= $abstand;
                 }
             }
             if ($pdf->seitenAnzahl() > 1) {

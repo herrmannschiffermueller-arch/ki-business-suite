@@ -61,7 +61,16 @@ try {
             throw new EingabeFehler('Für eure Organisation ist kein KI-Zugang eingerichtet.');
         }
         session_write_close();
-        antwort(['text' => Kommunikation::entwurf(db(), $ich['org'], (string)($_POST['stichworte'] ?? ''), (string)($_POST['text'] ?? ''), $original)]);
+        $entwurf = Kommunikation::entwurf(db(), $ich['org'], (string)($_POST['stichworte'] ?? ''), (string)($_POST['text'] ?? ''), $original);
+        // Neu formulierte Bestellmail: die Positionen dürfen dabei nicht verloren gehen
+        if ($art === 'neu' && (int)($_POST['bestellung'] ?? 0) > 0 && appAn('bestellungen')) {
+            $best = new Bestellungen(db(), $ich['org_id']);
+            $b = $best->nachId((int)$_POST['bestellung']);
+            if ($b !== null && in_array($b['status'], Bestellungen::MAIL_STATUS, true)) {
+                $entwurf = Bestellungen::versandText($b, $best->positionen((int)$b['id']), $entwurf);
+            }
+        }
+        antwort(['text' => $entwurf]);
     }
     if (!in_array($aktion, ['vorschau', 'senden'], true)) {
         throw new EingabeFehler('Unbekannte Aktion.');
@@ -89,6 +98,9 @@ try {
         // Über die Sitzung statt in der Adresse: Empfänger und Betreff gehören nicht in Verlauf und Serverprotokoll
         $_SESSION['kbs_rechnungsmail'] = ['org_id' => $ich['org_id'], 'an' => $nachricht['mail']['an'], 'betreff' => $nachricht['mail']['betreff']];
         antwort(['ziel' => url('rechnungen/bearbeiten.php', ['aus' => 'mail'])]);
+    }
+    if ($art === 'neu' && (int)($_POST['bestellung'] ?? 0) > 0 && appAn('bestellungen')) { // zurück zur Bestellung, dort folgt „Als bestellt vermerken“
+        antwort(['ziel' => url('bestellungen/ansehen.php', ['id' => (int)$_POST['bestellung']])]);
     }
     antwort(['ziel' => url('kommunikation/index.php', ['konto' => $kontoWahl])]);
 } catch (EingabeFehler $ex) {

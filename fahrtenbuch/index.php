@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// App „Fahrtenbuch“: Fahrten eines Jahres mit Filtern, Kennzahlen (km dienstlich/privat, Kilometergeld, Verpflegung) und CSV-Export.
+// App „Fahrtenbuch“: Fahrten eines Jahres mit Filtern, Kennzahlen (km dienstlich/privat) und CSV-Export.
 require __DIR__ . '/_fahrtenbuch.php';
 $jahr = max(2000, min(2100, (int)($_GET['jahr'] ?? date('Y'))));
 $monat = max(0, min(12, (int)($_GET['monat'] ?? 0)));
@@ -11,7 +11,7 @@ $liste = $fb->liste($jahr, $monat, $fahrzeugId, $fahrerId, $art);
 $s = Fahrtenbuch::summen($liste);
 $fahrzeuge = $fb->fahrzeuge();
 $fahrer = $fb->fahrerListe();
-$e = $fb->einstellungen();
+$altbetraege = $s['fahrtkosten'] + $s['verpflegung'] > 0;
 $filter = ['jahr' => $jahr, 'monat' => $monat, 'fahrzeug' => $fahrzeugId, 'fahrer' => $fahrerId, 'art' => $art];
 
 $titel = 'Fahrtenbuch';
@@ -28,7 +28,7 @@ $kmText = fn(int $km) => number_format($km, 0, ',', '.') . ' km';
     <?= $istAdmin ? 'Legt sie unter <a class="font-medium underline" href="' . e(url('fahrtenbuch/fahrzeuge.php')) . '">Fahrzeuge</a> und <a class="font-medium underline" href="' . e(url('fahrtenbuch/fahrer.php')) . '">Fahrer</a> an.' : 'Bitte einen Administrator, sie anzulegen.' ?>
   </div>
 <?php endif; ?>
-<section class="karte mb-5 grid sm:grid-cols-2 lg:grid-cols-4">
+<section class="karte mb-5 grid sm:grid-cols-3">
   <div class="p-5">
     <p class="text-sm text-leise">Dienstlich</p>
     <p class="mt-1 font-kopf text-[1.7rem] font-semibold leading-tight text-tinte"><?= e($kmText($s['km_dienst'])) ?></p>
@@ -37,17 +37,12 @@ $kmText = fn(int $km) => number_format($km, 0, ',', '.') . ' km';
   <div class="border-t border-linie p-5 sm:border-l sm:border-t-0">
     <p class="text-sm text-leise">Privat</p>
     <p class="mt-1 font-kopf text-[1.7rem] font-semibold leading-tight text-tinte"><?= e($kmText($s['km_privat'])) ?></p>
-    <p class="mt-1 text-xs text-leise">ohne Kosten und Buchung</p>
+    <p class="mt-1 text-xs text-leise">ohne Kosten</p>
   </div>
-  <div class="border-t border-linie p-5 lg:border-l lg:border-t-0">
-    <p class="text-sm text-leise">Kilometergeld</p>
-    <p class="mt-1 font-kopf text-[1.7rem] font-semibold leading-tight text-tinte"><?= geld($s['fahrtkosten']) ?></p>
-    <p class="mt-1 text-xs text-leise">aktuell <?= e(Fahrtenbuch::satzText($e['km_satz'])) ?> je km</p>
-  </div>
-  <div class="border-t border-linie p-5 sm:border-l lg:border-t-0">
-    <p class="text-sm text-leise">Verpflegungspauschalen</p>
-    <p class="mt-1 font-kopf text-[1.7rem] font-semibold leading-tight text-tinte"><?= geld($s['verpflegung']) ?></p>
-    <p class="mt-1 text-xs text-leise"><?= (int)$s['anzahl'] ?> <?= $s['anzahl'] === 1 ? 'Fahrt' : 'Fahrten' ?> im Zeitraum</p>
+  <div class="border-t border-linie p-5 sm:border-l sm:border-t-0">
+    <p class="text-sm text-leise">Fahrten im Zeitraum</p>
+    <p class="mt-1 font-kopf text-[1.7rem] font-semibold leading-tight text-tinte"><?= (int)$s['anzahl'] ?></p>
+    <p class="mt-1 text-xs text-leise"><?= appAn('reisekosten') ? 'Kilometergeld rechnet ihr in <a class="underline" href="' . e(url('reisekosten/index.php')) . '">Reisekosten</a> ab' : 'Kilometergeld rechnet die App „Reisekosten“ ab' ?></p>
   </div>
 </section>
 <form method="get" class="mb-4 flex flex-wrap items-end gap-3">
@@ -63,7 +58,7 @@ $kmText = fn(int $km) => number_format($km, 0, ',', '.') . ' km';
     <div class="p-5"><div class="leer">Keine Fahrten im gewählten Zeitraum.</div></div>
   <?php else: ?>
     <div class="overflow-x-auto"><table class="tabelle">
-      <thead><tr><th>Datum</th><th>Fahrzeug</th><th>Fahrer</th><th>Art</th><th>Ziel und Zweck</th><th class="text-right">km</th><th class="text-right">Kilometergeld</th><th class="text-right">Verpflegung</th><th>FIBU</th></tr></thead>
+      <thead><tr><th>Datum</th><th>Fahrzeug</th><th>Fahrer</th><th>Art</th><th>Ziel und Zweck</th><th class="text-right">km</th><?php if ($altbetraege): ?><th class="text-right">Früheres Kilometergeld</th><th class="text-right">Frühere Verpflegung</th><th>FIBU</th><?php endif; ?></tr></thead>
       <tbody>
       <?php foreach ($liste as $t): $link = url('fahrtenbuch/fahrt.php', ['id' => $t['id']]); $km = (int)$t['km_ende'] - (int)$t['km_start']; ?>
         <tr data-href="<?= e($link) ?>" class="cursor-pointer">
@@ -76,9 +71,11 @@ $kmText = fn(int $km) => number_format($km, 0, ',', '.') . ' km';
             <?php if ($t['zweck'] !== ''): ?><span class="block text-xs text-leise"><?= e($t['zweck']) ?><?= $t['partner'] !== '' ? ' · ' . e($t['partner']) : '' ?></span><?php endif; ?>
           </td>
           <td class="whitespace-nowrap text-right tabular-nums"><?= e(number_format($km, 0, ',', '.')) ?></td>
+          <?php if ($altbetraege): ?>
           <td class="whitespace-nowrap text-right tabular-nums"><?= (int)$t['fahrtkosten'] > 0 ? geld((int)$t['fahrtkosten']) : '<span class="text-leise">–</span>' ?></td>
           <td class="whitespace-nowrap text-right tabular-nums"><?= $t['reisekosten'] === 'pauschal' && (int)$t['verpflegung'] > 0 ? geld((int)$t['verpflegung']) : ($t['reisekosten'] === 'einzeln' ? '<span class="text-xs text-leise">Einzelnachweis</span>' : '<span class="text-leise">–</span>') ?></td>
           <td class="whitespace-nowrap"><?= $t['buchungen'] !== '' ? '<span class="badge badge-plus">gebucht</span>' : '<span class="text-leise">–</span>' ?></td>
+          <?php endif; ?>
         </tr>
       <?php endforeach; ?>
       </tbody>

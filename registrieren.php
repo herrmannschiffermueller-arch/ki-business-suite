@@ -108,9 +108,9 @@ eingangKopf('Organisation registrieren', array_key_exists($w['thema'], Themen::T
 <div class="mx-auto max-w-4xl rounded-2xl border border-linie bg-flaeche px-4 pb-20 pt-10 sm:px-8" style="width:calc(100% - 1.5rem);margin-block:1.5rem">
   <div class="mx-auto max-w-3xl text-center">
     <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[#085ec6]">Intelligente und automatisierte Lösungen für Unternehmen</p>
-    <h1 class="mt-3 text-[2.2rem] font-bold leading-tight tracking-tight sm:text-[2.6rem]">Organisation registrieren</h1>
+    <h1 class="mt-3 text-[2.2rem] font-bold leading-tight tracking-tight sm:text-[2.6rem]">Organisation registrieren<img src="<?= e(asset('img/kbs-zeichen.webp')) ?>" width="228" height="251" alt="" style="display:inline-block;height:1.5em;width:auto;margin-left:.35em;vertical-align:-.45em"></h1>
     <p class="mt-3 text-justify text-[15px] leading-relaxed text-leise hyphens-auto">Legen Sie Ihre Organisation an, wobei man die meisten der Daten per Sprache eingeben kann. Sie werden ihr erster Administrator und können danach weitere Benutzer einladen. Nach dem Absenden wird die Registrierung geprüft und freigeschaltet; Sie bekommen dann eine <span class="whitespace-nowrap">E-Mail</span>. Alle Angaben lassen sich später unter „Einstellungen“ ändern.</p>
-    <p class="mt-3 text-justify text-[15px] leading-relaxed text-leise hyphens-auto">Gerne unterstütze ich Sie bei Bedarf (auch schon während der <?= Apps::TEST_TAGE ?>-tägigen Testphase) zu den Grundeinstellungen, damit Sie alle Möglichkeiten der KI Business Suite umfangreich kennen lernen und später nutzen können.</p>
+    <p class="mt-3 text-justify text-[15px] leading-relaxed text-leise hyphens-auto">Gerne unterstütze ich Sie bei Bedarf (auch schon während der kostenlosen <?= Apps::TEST_TAGE ?>-tägigen Testphase) zu den Grundeinstellungen, damit Sie alle Möglichkeiten der KI Business Suite umfangreich kennen lernen und später nutzen können.</p>
   </div>
 
   <?php if ($eingegangen !== null): ?>
@@ -161,7 +161,7 @@ eingangKopf('Organisation registrieren', array_key_exists($w['thema'], Themen::T
           <label class="label" for="f-rechtsform">Rechtsform</label>
           <select class="select" id="f-rechtsform" name="rechtsform"><option value="">– bitte wählen –</option><?= optionen(array_combine(Organisationen::RECHTSFORMEN, Organisationen::RECHTSFORMEN), $w['rechtsform']) ?></select>
         </div>
-        <?= feld($w, 'branche', 'Branche', 'text', 'maxlength="100" placeholder="z. B. Unternehmensberatung"') ?>
+        <div><label class="label" for="f-branche">Branche</label><?= Branchen::auswahl((string)$w['branche']) ?></div>
         <?= feld($w, 'email', 'E-Mail der Organisation', 'email', 'autocomplete="email" maxlength="190"') ?>
         <?= feld($w, 'telefon', 'Telefon', 'tel', 'autocomplete="tel" maxlength="40"') ?>
         <div class="sm:col-span-2"><?= feld($w, 'website', 'Website', 'text', 'inputmode="url" maxlength="190" placeholder="www.beispiel.de"') ?></div>
@@ -174,7 +174,7 @@ eingangKopf('Organisation registrieren', array_key_exists($w['thema'], Themen::T
         <div class="sm:col-span-2"><?= feld($w, 'plz', 'PLZ', 'text', 'autocomplete="postal-code" inputmode="numeric" maxlength="10"') ?></div>
         <div class="sm:col-span-4"><?= feld($w, 'ort', 'Ort', 'text', 'autocomplete="address-level2" maxlength="100"') ?></div>
         <div class="sm:col-span-3"><div><label class="label" for="f-land">Land</label><?= Laender::auswahl((string)$w['land']) ?></div></div>
-        <div class="sm:col-span-3"><?= feld($w, 'handelsregister', 'Handelsregister', 'text', 'maxlength="100" placeholder="z. B. HRB 1234, AG Ansbach"') ?></div>
+        <div class="sm:col-span-3"><?= feld($w, 'handelsregister', Organisationen::registerBezeichnung($w['rechtsform']), 'text', 'maxlength="100" placeholder="z. B. ' . ($w['rechtsform'] === Apps::VEREIN_RECHTSFORM ? 'VR' : 'HRB') . ' 1234, AG Ansbach"') ?></div>
         <div class="sm:col-span-3"><?= feld($w, 'steuernummer', 'Steuernummer', 'text', 'maxlength="30"') ?></div>
         <div class="sm:col-span-3"><?= feld($w, 'ust_id', 'USt-IdNr.', 'text', 'maxlength="20" placeholder="DE123456789"') ?></div>
         <div class="sm:col-span-6">
@@ -267,4 +267,4 @@ eingangKopf('Organisation registrieren', array_key_exists($w['thema'], Themen::T
     </div>
   </form>
 </div>
-<?php eingangFuss(['js/captcha.js', 'js/registrierung.js', 'js/app-auswahl.js', 'js/passwort-auge.js', 'js/spracheingabe.js']);
+<?php eingangFuss(['js/captcha.js', 'js/registrierung.js', 'js/branche.js', 'js/app-auswahl.js', 'js/passwort-auge.js', 'js/spracheingabe.js']);

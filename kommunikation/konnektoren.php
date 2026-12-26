@@ -10,6 +10,26 @@ require_once __DIR__ . '/../includes/bootstrap.php';
 $ich = anmeldungPflicht();
 $wahl = Konnektoren::wahl($_GET['app'] ?? null);
 
+// Briefdienste: Zugang der Organisation (Briefdienste prüft die Administratorrolle selbst)
+if (istPost() && ($briefDienst = Briefdienste::dienst($_POST['briefdienst'] ?? null)) !== null) {
+    csrfPruefen();
+    adminPflicht();
+    try {
+        $was = (string)($_POST['aktion'] ?? '');
+        if ($was === 'entfernen') {
+            Briefdienste::entfernen(db(), $ich['org_id'], $ich['benutzer_id'], $briefDienst);
+            flash('Der Zugang zu ' . Briefdienste::DIENSTE[$briefDienst] . ' ist gelöscht.');
+        } else {
+            Briefdienste::speichern(db(), $ich['org_id'], $ich['benutzer_id'], $briefDienst, $_POST);
+            flash($was === 'pruefen' ? Briefdienste::fuer(db(), $ich['org_id'], $briefDienst)->pruefen() : 'Gespeichert.');
+        }
+    } catch (EingabeFehler $ex) {
+        flash($ex->getMessage(), 'fehler');
+    }
+    header('Location: ' . url('kommunikation/konnektoren.php', ['dienst' => $briefDienst]) . '#briefdienste', true, 303);
+    exit;
+}
+
 // Konnektoren mit eigener Verbindung je Benutzer: Trennen darf jeder für sich, alles andere prüft Konnektor (Administrator)
 if (istPost() && ($postDienst = Konnektor::dienst($_POST['dienst'] ?? null)) !== null) {
     csrfPruefen();
@@ -188,6 +208,7 @@ require __DIR__ . '/../includes/kopf.php';
   <button class="btn btn-rand" name="freigabe" value="weitere"><?= $an ? 'Sperren' : 'Freigeben' ?><span class="sr-only">: Aufgaben, Kontakte und Formulare</span></button>
 </form>
 <?php endif; ?>
+<?php if ($ich['benutzer']['rolle'] === 'admin') { require __DIR__ . '/_briefdienste.php'; } ?>
 <?php elseif ($wahl === 'gmail'): ?>
 <section class="karte max-w-3xl">
   <div class="karte-kopf"><h2 class="karte-titel flex items-center gap-3"><?= Konnektoren::symbol('gmail', 'size-7') ?><span>Verbindung <span class="font-normal text-leise">(persönlich)</span></span></h2><?= $status('gmail') ?></div>

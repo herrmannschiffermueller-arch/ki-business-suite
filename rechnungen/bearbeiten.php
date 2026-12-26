@@ -128,7 +128,7 @@ if (istPost() && $vorlageAktion === '' && $_POST !== []) {
 
 $titel = $r ? 'Rechnungsentwurf bearbeiten' : 'Neue Rechnung';
 $app = 'rechnungen';
-$zusatzSkripte = ['js/rechnung.js', 'js/rechnung-anhang.js', 'js/rechnung-ki.js'];
+$zusatzSkripte = ['js/rechnung.js', 'js/rechnung-anhang.js', 'js/rechnung-ki.js', 'js/spracheingabe.js', 'js/briefpapier.js']; // Mikrofon-Knöpfe an den Feldern mit data-sprache
 require __DIR__ . '/../includes/kopf.php';
 $saetze = $ku ? ['0' => '0 %'] : ['19' => '19 %', '7' => '7 %', '0' => '0 %'];
 // Leistungszeitraum: Datumsfelder; ein alter, nicht lesbarer Text bleibt erhalten, bis Datumswerte gewählt sind
@@ -157,26 +157,26 @@ $mitNull = !$ku && in_array('0', array_map(static fn($p) => (string)($p['ust_sat
     </div>
     <div><label class="label" for="datum">Rechnungsdatum</label><input class="input" type="date" id="datum" name="datum" value="<?= e($w['datum']) ?>" required></div>
     <div><label class="label" for="faellig">Fällig am</label><input class="input" type="date" id="faellig" name="faellig_am" value="<?= e($w['faellig_am']) ?>"></div>
-    <div class="md:col-span-2"><label class="label" for="betreff">Betreff</label><input class="input" id="betreff" name="betreff" value="<?= e($w['betreff']) ?>" maxlength="190"></div>
+    <div class="md:col-span-2"><label class="label" for="betreff">Betreff</label><input class="input" id="betreff" name="betreff" data-sprache="text" value="<?= e($w['betreff']) ?>" maxlength="190"></div>
     <div><label class="label" for="leistung-von">Leistung von</label><input class="input" type="date" id="leistung-von" name="leistung_von" value="<?= e((string)$w['leistung_von']) ?>"></div>
     <div><label class="label" for="leistung-bis">bis (bei Zeitraum)</label><input class="input" type="date" id="leistung-bis" name="leistung_bis" value="<?= e((string)$w['leistung_bis']) ?>"></div>
     <div class="md:col-span-4 -mt-2">
       <input type="hidden" name="leistungsdatum" value="<?= e($leistungText) ?>">
       <p class="hilfe mt-0"><?= $leistungText !== '' ? 'Bisherige Angabe: „' . e($leistungText) . '“ – bitte als Datum wählen.' : 'Ohne Angabe gilt das Rechnungsdatum als Leistungsdatum.' ?></p>
     </div>
-    <div class="md:col-span-2"><label class="label" for="referenz">Bestellnummer / Referenz</label><input class="input" id="referenz" name="referenz" value="<?= e((string)$w['referenz']) ?>" maxlength="100" placeholder="freiwillig, steht auf der Rechnung"></div>
+    <div class="md:col-span-2"><label class="label" for="referenz">Bestellnummer / Referenz</label><input class="input" id="referenz" name="referenz" data-sprache="text" value="<?= e((string)$w['referenz']) ?>" maxlength="100" placeholder="freiwillig, steht auf der Rechnung"></div>
     <div class="md:col-span-4">
       <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <label class="label mb-0" for="einleitung">Einleitung</label>
         <?php if ($kiDa): ?><button type="button" class="btn btn-rand btn-klein" id="ki-oeffnen" aria-expanded="false" aria-controls="ki-einleitung">Mit KI formulieren</button><?php endif; ?>
       </div>
-      <textarea class="textarea min-h-16" id="einleitung" name="einleitung" maxlength="3000" placeholder="vielen Dank für Ihren Auftrag. Wir berechnen Ihnen folgende Leistungen:"><?= e((string)$w['einleitung']) ?></textarea>
+      <textarea class="textarea min-h-16" id="einleitung" name="einleitung" data-sprache="brieftext" maxlength="3000" placeholder="vielen Dank für Ihren Auftrag. Wir berechnen Ihnen folgende Leistungen:"><?= e((string)$w['einleitung']) ?></textarea>
       <?php if ($kiDa): ?>
         <div id="ki-einleitung" class="mt-3 space-y-3 rounded-lg bg-papier p-4" data-api="<?= e(url('rechnungen/ki-einleitung.php')) ?>" hidden>
           <div>
             <label class="label" for="ki-stichworte">Stichworte für die KI</label>
             <div class="flex flex-wrap gap-2">
-              <input class="input min-w-56 flex-1" id="ki-stichworte" maxlength="1000" placeholder="z. B. Workshop im November, gute Zusammenarbeit">
+              <div class="min-w-56 flex-1"><input class="input" id="ki-stichworte" data-sprache="text" maxlength="1000" placeholder="z. B. Workshop im November, gute Zusammenarbeit"></div>
               <button type="button" class="btn btn-rand" data-ki-erzeugen>Vorschlag erstellen</button>
             </div>
             <p class="hilfe">An die KI gehen Stichworte, Betreff, Leistungszeitraum, Positionsbezeichnungen und der bisherige Text, keine Preise und keine Anschrift.</p>
@@ -199,7 +199,7 @@ $mitNull = !$ku && in_array('0', array_map(static fn($p) => (string)($p['ust_sat
       <tbody id="positionen">
         <?php foreach ($positionen as $i => $p): ?>
           <tr data-pos>
-            <td><input class="input" name="pos[<?= $i ?>][text]" value="<?= e($p['text']) ?>" maxlength="255" aria-label="Bezeichnung"></td>
+            <td><input class="input" name="pos[<?= $i ?>][text]" data-sprache="text" value="<?= e($p['text']) ?>" maxlength="255" aria-label="Bezeichnung"></td>
             <td><input class="input zahl" name="pos[<?= $i ?>][menge]" value="<?= e((string)$p['menge']) ?>" inputmode="decimal" aria-label="Menge" data-menge></td>
             <td><input class="input" name="pos[<?= $i ?>][einheit]" value="<?= e($p['einheit']) ?>" maxlength="20" aria-label="Einheit" list="einheiten"></td>
             <td><input class="input zahl" name="pos[<?= $i ?>][einzelpreis]" value="<?= e((string)$p['einzelpreis']) ?>" inputmode="decimal" aria-label="Einzelpreis" data-preis></td>
@@ -216,13 +216,13 @@ $mitNull = !$ku && in_array('0', array_map(static fn($p) => (string)($p['ust_sat
     <div class="grid gap-4 border-b border-linie p-5 md:grid-cols-4" data-ust0 <?= $mitNull ? '' : 'hidden' ?>>
       <div class="md:col-span-2"><label class="label" for="ust0-grund">Grund für 0 % Umsatzsteuer</label><select class="select" id="ust0-grund" name="ust0_grund"><?= optionen(Rechnungen::UST0_GRUENDE, (string)$w['ust0_grund']) ?></select>
         <p class="hilfe">Steht auf der Rechnung und ist für die E-Rechnung Pflicht.</p></div>
-      <div><label class="label" for="ust0-paragraf">Nummer zu § 4 UStG</label><input class="input" id="ust0-paragraf" name="ust0_paragraf" value="<?= e((string)$w['ust0_paragraf']) ?>" maxlength="40" placeholder="z. B. 21"></div>
+      <div><label class="label" for="ust0-paragraf">Nummer zu § 4 UStG</label><input class="input" id="ust0-paragraf" name="ust0_paragraf" data-sprache="text" value="<?= e((string)$w['ust0_paragraf']) ?>" maxlength="40" placeholder="z. B. 21"></div>
     </div>
   <?php endif; ?>
   <div class="grid gap-6 p-5 md:grid-cols-[1fr_320px]">
     <div class="space-y-4">
       <button type="button" class="btn btn-rand btn-klein" id="pos-dazu">Position hinzufügen</button>
-      <div><label class="label" for="schluss">Schlusstext</label><textarea class="textarea min-h-16" id="schluss" name="schluss" maxlength="3000" placeholder="Leer lassen für den Standardtext mit Zahlungsziel und Bankverbindung."><?= e((string)$w['schluss']) ?></textarea></div>
+      <div><label class="label" for="schluss">Schlusstext</label><textarea class="textarea min-h-16" id="schluss" name="schluss" data-sprache="brieftext" maxlength="3000" placeholder="Leer lassen für den Standardtext mit Zahlungsziel und Bankverbindung."><?= e((string)$w['schluss']) ?></textarea></div>
     </div>
     <dl class="space-y-2 self-start rounded-lg bg-papier p-4 text-sm" id="summen">
       <div class="flex justify-between"><dt>Summe netto</dt><dd class="zahl" id="s-netto">0,00 €</dd></div>

@@ -2,7 +2,7 @@
 // Neuer Lieferant aus einer Rechnung: Auslesen der Stammdaten mit der KI (Attrappe), Bereinigen, Dublettenhinweis
 $pdo = Db::get();
 [$org] = testOrg($pdo, 'liefre', 'euer');
-Agent::schluesselSpeichern($pdo, $org, 'anthropic', 'test-schluessel-123', 'claude-opus-5-5');
+Agent::schluesselSpeichern($pdo, $org, 'anthropic', 'test-schluessel-123', 'claude-opus-5-5', bestaetigtVon: 1);
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->execute([$org]);
 // Der Schlüssel gilt als geprüft: kein Aufruf beim Anbieter im Test
 $pdo->prepare("UPDATE kbs_agent_zugaenge SET abgelehnt = 0, pruefen_ab = DATE_ADD(NOW(), INTERVAL 1 DAY) WHERE org_id = ?")->execute([$org]);

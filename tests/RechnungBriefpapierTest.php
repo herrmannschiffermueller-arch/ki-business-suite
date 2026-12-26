@@ -23,6 +23,13 @@ erwarteFehler(fn() => $hoch('quer.jpg'), 'Hochformat', 'Querformat abgelehnt');
 erwarteFehler(fn() => $hoch('klein.jpg'), '1240 × 1754', 'Zu klein abgelehnt');
 erwarteFehler(fn() => $hoch('letter.jpg'), '210 × 297', 'US Letter abgelehnt: nur A4 hoch');
 erwarteFehler(fn() => $hoch('cmyk.jpg'), 'RGB', 'CMYK abgelehnt');
+foreach (['Papier.PDF', 'papier.docx'] as $original) {
+    erwarteFehler(fn() => $bp->speichern(['name' => $original] + $datei("$bilder/gueltig.jpg"), false), 'wandelt der Browser', "$original ohne Umwandlung im Browser: Hinweis statt Ablage");
+}
+foreach (['einstellungen/rechnungsvorlage.php', 'einstellungen/briefvorlage.php', 'rechnungen/_vorlage.php'] as $seite) {
+    $quelltext = (string)file_get_contents(KBS_WURZEL . '/' . $seite) . ($seite === 'rechnungen/_vorlage.php' ? file_get_contents(KBS_WURZEL . '/rechnungen/bearbeiten.php') : '');
+    pruefe(str_contains($quelltext, '.pdf,.docx" data-briefpapier') && str_contains($quelltext, "'js/briefpapier.js'"), "$seite: PDF und DOCX wählbar, Umwandlung eingebunden");
+}
 $gross = tempnam(sys_get_temp_dir(), 'kbs');
 file_put_contents($gross, file_get_contents("$bilder/gueltig.jpg") . str_repeat("\0", 3 * 1024 * 1024));
 erwarteFehler(fn() => $bp->speichern($datei($gross), false), '3 MB', 'Größer als 3 MB abgelehnt');

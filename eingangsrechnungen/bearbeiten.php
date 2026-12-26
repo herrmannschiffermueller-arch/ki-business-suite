@@ -132,7 +132,7 @@ if (istPost()) {
                 }
                 throw $ex;
             }
-            flash('Rechnung gespeichert.');
+            flash('Rechnung ' . $er->nachId($neu)['er_nummer'] . ' gespeichert.');
             // Die Datei geht als Buchungsbeleg ins Archiv. Die Rechnung ist schon gespeichert: Ein Fehler hier darf nicht
             // zum erneuten Speichern führen.
             if ($datei !== null) {
@@ -180,7 +180,7 @@ if ((int)$w['kontakt_id'] > 0 && appAn('bestellungen')) {
 }
 $doppelt = null;
 $lieferantId = (int)$w['kontakt_id'] ?: $treffer;
-if ($rechnung !== null && $lieferantId > 0) {
+if ($rechnung !== null && $lieferantId > 0 && Tresor::normal((string)$w['rechnungsnummer']) !== '') {
     foreach ($er->liste() as $x) {
         if ((int)$x['kontakt_id'] === $lieferantId && Tresor::normal((string)$x['rechnungsnummer']) === Tresor::normal((string)$w['rechnungsnummer'])) {
             $doppelt = $x;
@@ -215,7 +215,8 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
     </div>
     <div class="sm:col-span-3"><label class="label" for="f-kontakt">Lieferant *</label><select class="select" id="f-kontakt" name="kontakt_id"<?= $neuerLieferant === null ? ' required' : '' ?>><option value="">– wählen –</option><?= optionen($auswahl, (int)$w['kontakt_id']) ?></select>
       <?php if ($auswahl === [] && $neuerLieferant === null): ?><p class="hilfe mt-1">Es gibt noch keine Lieferanten. <a href="<?= e(url('lieferanten/bearbeiten.php')) ?>">Lieferant anlegen</a></p><?php endif; ?></div>
-    <div class="sm:col-span-3"><?= $feld('rechnungsnummer', 'Rechnungsnummer *', 'required maxlength="60"') ?></div>
+    <div class="sm:col-span-3"><?= $feld('rechnungsnummer', 'Rechnungsnummer des Lieferanten', 'maxlength="60" aria-describedby="nummer-hilfe"') ?>
+      <p class="hilfe mt-1" id="nummer-hilfe"><?= $r ? 'Eure Nummer: ' . e((string)$r['er_nummer']) . '.' : 'Eure eigene Nummer (ER-00001-Jahr) wird beim Speichern automatisch vergeben.' ?> An der Nummer des Lieferanten erkennt die Suite doppelte Rechnungen.</p></div>
     <?php if ($neuerLieferant !== null): ?>
       <div class="rounded-md border border-linie bg-papier p-3 text-sm sm:col-span-6">
         <label class="flex items-center gap-2 py-2 font-medium text-tinte"><input type="checkbox" name="lieferant_neu" value="1" class="size-4" aria-describedby="lieferant-neu-hilfe"<?= (istPost() ? isset($_POST['lieferant_neu']) : $vettern === []) ? ' checked' : '' ?>>

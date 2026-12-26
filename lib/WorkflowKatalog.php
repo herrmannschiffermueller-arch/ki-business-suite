@@ -203,7 +203,7 @@ final class WorkflowKatalog
         'vertrag' => ['{titel}' => 'Titel des Vertrags', '{lieferant}' => 'Lieferant', '{kuendigen_bis}' => 'Kündigen bis'],
         'bestellung' => ['{anrede}' => 'Briefanrede', '{nummer}' => 'Bestellnummer', '{lieferant}' => 'Lieferant', '{liefertermin}' => 'Liefertermin', '{verzug_tage}' => 'Tage Verzug',
             '{positionen}' => 'Positionen (Liste)', '{summe}' => 'Nettosumme'],
-        'eingangsrechnung' => ['{nummer}' => 'Rechnungsnummer', '{lieferant}' => 'Lieferant', '{betrag}' => 'Betrag', '{faellig}' => 'Fällig am',
+        'eingangsrechnung' => ['{nummer}' => 'Rechnungsnummer des Lieferanten', '{er_nummer}' => 'Eigene Nummer (ER-…)', '{lieferant}' => 'Lieferant', '{betrag}' => 'Betrag', '{faellig}' => 'Fällig am',
             '{skonto_bis}' => 'Skonto bis', '{skonto}' => 'Skontobetrag', '{abweichung}' => 'Abweichung im Abgleich'],
         'aufgabe' => ['{titel}' => 'Titel der Aufgabe', '{projekt}' => 'Projekt', '{faellig}' => 'Fällig am', '{zustaendig}' => 'Zuständig'],
         'projekt' => ['{name}' => 'Projektname', '{kontakt}' => 'Kontakt (Auftraggeber)', '{ende}' => 'Projektende', '{ampel}' => 'Ampel auf Rot (z. B. Kosten)'],
@@ -295,8 +295,9 @@ final class WorkflowKatalog
                         }
                     }
                 }
-                return $e === null ? null : ['titel' => 'Eingangsrechnung ' . $e['rechnungsnummer'],
-                    'werte' => ['{nummer}' => (string)$e['rechnungsnummer'], '{lieferant}' => (string)$e['firmenname'], '{betrag}' => Geld::format((int)$e['brutto_cent'], true),
+                return $e === null ? null : ['titel' => 'Eingangsrechnung ' . $e['er_nummer'],
+                    // {nummer} steht auch in Mails an den Lieferanten: seine Nummer, nur ersatzweise die eigene
+                    'werte' => ['{nummer}' => (string)($e['rechnungsnummer'] !== '' ? $e['rechnungsnummer'] : $e['er_nummer']), '{er_nummer}' => (string)$e['er_nummer'], '{lieferant}' => (string)$e['firmenname'], '{betrag}' => Geld::format((int)$e['brutto_cent'], true),
                         '{faellig}' => $datum($e['faellig']), '{skonto_bis}' => $datum($skontoAnlass !== '' ? $skontoAnlass : $bis), '{skonto}' => $bis === null ? '' : Geld::format(Eingangsrechnungen::skonto($e, $bis), true), '{abweichung}' => $abweichung],
                     'kontakt_id' => $kontakt($e['kontakt_id']), 'link' => url('eingangsrechnungen/ansehen.php', ['id' => $id])];
             case 'aufgabe':

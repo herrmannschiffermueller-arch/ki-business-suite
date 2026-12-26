@@ -167,11 +167,11 @@ $formular = static function () use ($angebot, $einstellung): void {
 </ol>
 <?php endif; ?>
 <?php if ($einstellung === null): ?>
-  <div class="mt-4 border-t border-linie pt-4">
-    <h3 class="mb-1 font-medium text-tinte">Kalender einrichten</h3>
-    <p class="mb-3 text-sm text-leise">Wähle, aus welchem Kalender deine Termine der Woche hier stehen sollen. Nur du siehst sie.</p>
+  <details class="mt-4 border-t border-linie pt-4 text-sm">
+    <summary class="cursor-pointer font-medium text-akzent-lesbar">Externen Kalender zusätzlich anzeigen</summary>
+    <p class="mb-3 mt-2 text-leise">Deine Termine aus dem <a href="<?= e(url('kalender/index.php')) ?>">Kalender der Suite</a> stehen schon hier. Zusätzlich kannst du einen anderen Kalender lesen lassen; nur du siehst ihn.</p>
     <?php $formular(); ?>
-  </div>
+  </details>
 <?php else: ?>
   <details class="mt-3 text-sm">
     <summary class="cursor-pointer text-akzent-lesbar">Kalender ändern oder trennen</summary>

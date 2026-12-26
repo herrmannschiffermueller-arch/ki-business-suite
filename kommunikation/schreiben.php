@@ -34,19 +34,33 @@ if ($art === 'neu' && ($anfrageId = (int)($_GET['anfrage'] ?? 0)) > 0 && appAn('
         $sofort = $w['an'] !== '' && $w['betreff'] !== '' && $text !== '';
     }
 }
+// Aus einer Bestellung (Einkauf): ebenso mit der gespeicherten Bestell- oder Verzugsmail
+$bestellung = $art === 'neu' && (int)($_GET['bestellung'] ?? 0) > 0 && appAn('bestellungen')
+    ? (new Bestellungen(db(), $ich['org_id']))->nachId((int)$_GET['bestellung']) : null;
+if ($bestellung !== null && in_array($bestellung['status'], Bestellungen::MAIL_STATUS, true)) {
+    // Auch leere, ältere oder von Hand geänderte Entwürfe gehen nie ohne die bestellten Positionen raus
+    $positionen = (new Bestellungen(db(), $ich['org_id']))->positionen((int)$bestellung['id']);
+    $mail = Bestellungen::versandMail($bestellung, $positionen, (string)$ich['benutzer']['name']);
+    $w = ['an' => (string)$bestellung['email'], 'cc' => '', 'betreff' => $mail['betreff']];
+    $text = Anfragen::ohneGruss($mail['text']);
+    $sofort = $w['an'] !== '' && $w['betreff'] !== '' && $text !== '';
+} else {
+    $bestellung = null;
+}
 $kiAn = Kommunikation::kiVerfuegbar($ich['org']);
 $mitKontakten = appAn('kontakte');
-$mitMailart = $art === 'neu' && appAn('rechnungen');
+$mitMailart = $art === 'neu' && $bestellung === null && appAn('rechnungen');
 
 $titel = Kommunikation::ARTEN[$art];
 $zusatzSkripte = ['js/formateditor.js', 'js/kommunikation.js'];
 require __DIR__ . '/../includes/kopf.php';
 ?>
-<p class="mb-4 text-sm"><a class="text-akzent-lesbar underline" href="<?= e($original !== null ? url('kommunikation/ansehen.php', ['konto' => $kontoWahl, 'ordner' => $ordner, 'uid' => $uid]) : url('kommunikation/index.php', ['konto' => $kontoWahl])) ?>">← Zurück</a></p>
+<p class="mb-4 text-sm"><a class="text-akzent-lesbar underline" href="<?= e($bestellung !== null ? url('bestellungen/ansehen.php', ['id' => $bestellung['id']]) : ($original !== null ? url('kommunikation/ansehen.php', ['konto' => $kontoWahl, 'ordner' => $ordner, 'uid' => $uid]) : url('kommunikation/index.php', ['konto' => $kontoWahl]))) ?>">← Zurück</a></p>
 <noscript><div class="hinweis hinweis-fehler mb-5 max-w-3xl">Zum Schreiben und Senden muss JavaScript eingeschaltet sein.</div></noscript>
 <form id="schreiben" class="max-w-3xl space-y-5" method="post" action="<?= e(url('kommunikation/api.php')) ?>" enctype="multipart/form-data"<?= $sofort ? ' data-vorschau-sofort' : '' ?>>
   <?= csrfFeld() ?>
   <input type="hidden" name="art" value="<?= e($art) ?>"><input type="hidden" name="ordner" value="<?= e($ordner) ?>"><input type="hidden" name="uid" value="<?= $uid ?>">
+  <?php if ($bestellung !== null): ?><input type="hidden" name="bestellung" value="<?= (int)$bestellung['id'] ?>"><?php endif; ?>
   <section class="karte">
     <div class="karte-inhalt grid gap-4">
       <div>

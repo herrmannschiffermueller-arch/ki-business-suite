@@ -13,15 +13,15 @@ declare(strict_types=1);
  */
 final class Agent
 {
-    public const SCHREIBEND = ['aufgabe_anlegen', 'todo_anlegen', 'notiz_anlegen', 'workflow_vorschlagen', 'mail_senden', 'mail_papierkorb', 'google_aendern', 'slack_senden', 'zoom_aendern', 'ms_aendern', 'linkedin_posten', 'fb_schreiben', 'notion_aendern', 'supabase_aendern'];
-    public const WERKZEUG_NAMEN = ['organisation_durchsuchen' => 'Suche', 'suite_hilfe' => 'Hilfe zur Suite', 'rechtstexte' => 'AGB und AVV', 'kontakte_suchen' => 'Kontakte', 'wissen_suchen' => 'Wissen', 'notizen_suchen' => 'Notizblock', 'todos_suchen' => 'To-Do-Liste', 'todo_anlegen' => 'Auf die To-Do-Liste', 'crm_uebersicht' => 'CRM', 'rechnungen_liste' => 'Rechnungen',
+    public const SCHREIBEND = ['aufgabe_anlegen', 'todo_anlegen', 'notiz_anlegen', 'workflow_vorschlagen', 'termin_anlegen', 'termin_aendern', 'termin_loeschen', 'termin_ausfallen', 'mail_senden', 'mail_papierkorb', 'google_aendern', 'slack_senden', 'zoom_aendern', 'ms_aendern', 'linkedin_posten', 'fb_schreiben', 'notion_aendern', 'supabase_aendern'];
+    public const WERKZEUG_NAMEN = ['organisation_durchsuchen' => 'Suche', 'suite_hilfe' => 'Hilfe zur Suite', 'rechtstexte' => 'AGB und AVV', 'kontakte_suchen' => 'Kontakte', 'wissen_suchen' => 'Wissen', 'notizen_suchen' => 'Notizblock', 'todos_suchen' => 'To-Do-Liste', 'todo_anlegen' => 'Auf die To-Do-Liste', ...AgentTermine::NAMEN, 'crm_uebersicht' => 'CRM', 'rechnungen_liste' => 'Rechnungen',
         'projekte_uebersicht' => 'Projekte', 'fibu_kennzahlen' => 'FIBU', 'controlling_auskunft' => 'Controlling', 'aufgabe_anlegen' => 'Aufgabe anlegen', 'notiz_anlegen' => 'Notiz anlegen',
         'workflow_vorschlagen' => 'Workflow vorschlagen', ...AgentMail::NAMEN, ...AgentGoogle::NAMEN, ...AgentSlack::NAMEN, ...AgentZoom::NAMEN, ...AgentMicrosoft::NAMEN, ...AgentLinkedIn::NAMEN, ...AgentNotion::NAMEN, ...AgentSupabase::NAMEN, ...AgentWeb::NAMEN];
     /** Werkzeuge, die nur mit freigeschalteter App angeboten und ausgeführt werden (Plattform-Verwaltung). */
     public const WERKZEUG_APP = ['kontakte_suchen' => 'kontakte', 'notiz_anlegen' => 'kontakte', 'crm_uebersicht' => 'crm', 'rechnungen_liste' => 'rechnungen',
         'projekte_uebersicht' => 'projekte', 'aufgabe_anlegen' => 'projekte', 'fibu_kennzahlen' => 'fibu', 'wissen_suchen' => 'wissen'];
     /** Themen der eingebauten Hilfe je App. */
-    private const HILFE_APP = ['FIBU' => 'fibu', 'Archiv' => 'archiv', 'Kontakte' => 'kontakte', 'CRM' => 'crm', 'Rechnungen' => 'rechnungen', 'Projekte' => 'projekte', 'Marketing' => 'marketing', 'Mitglieder' => 'mitglieder', 'Fahrtenbuch' => 'fahrtenbuch', 'Personal' => 'personal', 'Einkauf' => 'lieferanten', 'Wissensdatenbank' => 'wissen'];
+    private const HILFE_APP = ['FIBU' => 'fibu', 'Archiv' => 'archiv', 'Kontakte' => 'kontakte', 'CRM' => 'crm', 'Rechnungen' => 'rechnungen', 'Projekte' => 'projekte', 'Marketing' => 'marketing', 'Mitglieder' => 'mitglieder', 'Fahrtenbuch' => 'fahrtenbuch', 'Reisekosten' => 'reisekosten', 'Personal' => 'personal', 'Einkauf' => 'lieferanten', 'Wissensdatenbank' => 'wissen'];
     private const MAX_RUNDEN = 8;
     private const KEIN_POSTFACH = 'Die Postfächer sind für diesen Benutzer nicht eingerichtet.';
     private const KEIN_GOOGLE = 'Google ist für diesen Benutzer nicht eingerichtet oder nicht verbunden.';
@@ -103,11 +103,11 @@ final class Agent
      * Richtet den Zugang zu einem Anbieter ein (siehe KiModelle::zugangSpeichern) und gibt dabei – falls angegeben – ein
      * Modell frei, das zugleich Standardmodell wird. Kurzform für Tests und Skripte; die Einstellungsseite nutzt KiModelle.
      */
-    public static function schluesselSpeichern(PDO $pdo, int $orgId, string $anbieter, string $schluessel, string $modell, string $url = ''): void
+    public static function schluesselSpeichern(PDO $pdo, int $orgId, string $anbieter, string $schluessel, string $modell, string $url = '', ?int $bestaetigtVon = null): void
     {
         $modell = trim($modell);
         $bisher = KiModelle::zugaenge($orgId, $pdo)[$anbieter]['modelle'] ?? [];
-        KiModelle::zugangSpeichern($pdo, $orgId, $anbieter, $schluessel, $modell !== '' ? array_values(array_unique([...$bisher, $modell])) : $bisher, $url);
+        KiModelle::zugangSpeichern($pdo, $orgId, $anbieter, $schluessel, $modell !== '' ? array_values(array_unique([...$bisher, $modell])) : $bisher, $url, null, null, $bestaetigtVon);
         if ($modell !== '' && !KiAnbieter::nurChat($anbieter, $modell)) {
             KiModelle::standardSetzen($pdo, $orgId, KiModelle::id($anbieter, $modell));
         }
@@ -361,6 +361,11 @@ final class Agent
         return ((new Benutzer($this->pdo, $this->orgId))->nachId($this->benutzerId)['rolle'] ?? '') === 'admin';
     }
 
+    private function termine(): AgentTermine
+    {
+        return new AgentTermine($this->pdo, $this->orgId, $this->benutzerId);
+    }
+
     /** Rollenabhängige Werkzeuge (workflow_vorschlagen) nur für Administratoren anbieten. */
     private function werkzeugeFuerRolle(array $werkzeuge): array
     {
@@ -467,6 +472,7 @@ final class Agent
                     }
                     try {
                         $beschreibung = match (true) {
+                            isset(AgentTermine::NAMEN[$name]) => $this->termine()->beschreibung($name, $eingabe),
                             isset(AgentMail::NAMEN[$name]) => ($mail ?? throw new EingabeFehler(self::KEIN_POSTFACH))->beschreibung($name, $eingabe),
                             isset(AgentGoogle::NAMEN[$name]) => ($google ?? throw new EingabeFehler(self::KEIN_GOOGLE))->beschreibung($name, $eingabe),
                             isset(AgentSlack::NAMEN[$name]) => ($slack ?? throw new EingabeFehler(self::KEIN_SLACK))->beschreibung($name, $eingabe),
@@ -649,7 +655,7 @@ final class Agent
                 . "sondern sagst freundlich in einem Satz, dass du nur bei der KI Business Suite und den Daten von „{$org['name']}“ hilfst.\n";
         $prompt = "Du bist der KI-Assistent in der KI Business Suite der Organisation „{$org['name']}“ ({$org['rechtsform']}, {$org['branche']}). "
             . "Du hilfst den Mitarbeitenden bei Fragen zu Kontakten, Vertrieb (CRM), Rechnungen, Projekten und Buchhaltung (FIBU: {$modus}) "
-            . "sowie zur Bedienung der Suite. Stammdaten der Organisation: {$stammdaten}. Heute ist " . date('d.m.Y') . ".\n"
+            . "sowie zur Bedienung der Suite. Stammdaten der Organisation: {$stammdaten}. Heute ist " . Termine::WOCHENTAGE[(int)date('N') - 1] . ', ' . date('d.m.Y') . ".\n"
             . "Freigeschaltete Apps dieser Organisation: " . Apps::verfuegbarText(Apps::freigeschaltet($org)) . ". "
             . "Andere Apps sind für sie nicht verfügbar – dazu hast du keine Daten; sage das, wenn danach gefragt wird.\n\n"
             . $rahmen
@@ -659,7 +665,7 @@ final class Agent
             . "Arbeitsweise:\n"
             . "- Antworte auf Deutsch, knapp und konkret, in ganzen Sätzen, die sich auch gut vorlesen lassen (Antworten können per Sprachausgabe vorgelesen werden). "
             . "Tabellen nur, wenn ausdrücklich eine Übersicht gewünscht ist. Beträge in Euro mit deutschem Format (1.234,56 €), Datumsangaben als TT.MM.JJJJ.\n"
-            . "- Du kannst Daten nur lesen. Ausnahme: Aufgaben in Projekten oder auf der persönlichen To-Do-Liste anlegen und Notizen an Kontakte hängen. Diese Aktionen führt die Suite erst aus, "
+            . "- Du kannst Daten nur lesen. Ausnahme: Aufgaben in Projekten oder auf der persönlichen To-Do-Liste anlegen, Notizen an Kontakte hängen sowie eigene Termine im Kalender der Suite anlegen, ändern, löschen oder an einem Tag ausfallen lassen. Diese Aktionen führt die Suite erst aus, "
             . "nachdem der Benutzer im Browser zugestimmt hat – kündige sie kurz an.\n"
             . "- Buchungen, Rechnungen und Stammdaten kannst du nicht ändern; verweise dafür auf die jeweilige App.\n"
             . "- Steuer- und Rechtsfragen nur, soweit sie die Daten oder Funktionen der Suite betreffen; sonst verweise auf die Steuerberatung.\n"
@@ -721,6 +727,7 @@ final class Agent
                 'input_schema' => $objekt(['begriff' => ['type' => 'string', 'description' => 'Suchbegriff, leer für alle offenen; mehrere Wörter müssen alle vorkommen']], ['begriff'])],
             ['name' => 'todo_anlegen', 'description' => 'Setzt eine Aufgabe auf die persönliche To-Do-Liste des Benutzers (nicht in ein Projekt, dafür aufgabe_anlegen). Wird erst nach Zustimmung des Benutzers ausgeführt. Ändern und Löschen ist nicht möglich.',
                 'input_schema' => $objekt(['titel' => ['type' => 'string'], 'faellig_am' => ['type' => 'string', 'description' => 'JJJJ-MM-TT oder leer'], 'wichtig' => ['type' => 'boolean']], ['titel', 'faellig_am', 'wichtig'])],
+            ...AgentTermine::werkzeuge(),
             ['name' => 'crm_uebersicht', 'description' => 'Verkaufschancen im CRM mit Phase, Wert, Wahrscheinlichkeit, Kontakt, Startdatum des Projekts und nächstem Schritt, dazu die Pipeline-Summen je Phase. Optional nach Phase filtern.',
                 'input_schema' => $objekt(['phase' => ['type' => 'string', 'enum' => ['alle', 'offen', 'neu', 'qualifiziert', 'angebot', 'verhandlung', 'bestaetigt', 'gewonnen', 'verloren']]], ['phase']), 'strict' => true],
             ['name' => 'rechnungen_liste', 'description' => 'Rechnungen mit Nummer, Empfänger, Datum, Fälligkeit, Bruttobetrag und Status sowie Kennzahlen (offene und überfällige Summen, Jahresumsatz).',
@@ -898,6 +905,9 @@ final class Agent
         $org = $this->org();
         if (isset(self::WERKZEUG_APP[$name]) && !Apps::an($org, self::WERKZEUG_APP[$name])) {
             throw new EingabeFehler('Die App „' . Apps::SCHALTBAR[self::WERKZEUG_APP[$name]][0] . '“ ist für die Organisation nicht freigeschaltet.');
+        }
+        if (isset(AgentTermine::NAMEN[$name])) {
+            return $this->termine()->ausfuehren($name, $e);
         }
         if (isset(AgentMail::NAMEN[$name])) {
             return ($this->mailWerkzeuge($org) ?? throw new EingabeFehler(self::KEIN_POSTFACH))->ausfuehren($name, $e);

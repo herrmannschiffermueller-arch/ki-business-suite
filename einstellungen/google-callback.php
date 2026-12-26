@@ -10,4 +10,4 @@ try {
 } catch (EingabeFehler $ex) {
     flash($ex->getMessage(), 'fehler');
 }
-header('Location: ' . url('kommunikation/konnektoren.php', ['app' => Konnektoren::wahl($_SESSION['kbs_konnektor'] ?? null) ?? 'drive']), true, 303);
+header('Location: ' . Einrichtung::ruecksprungZiel($_SESSION, url('kommunikation/konnektoren.php', ['app' => Konnektoren::wahl($_SESSION['kbs_konnektor'] ?? null) ?? 'drive'])), true, 303);

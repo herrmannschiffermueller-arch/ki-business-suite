@@ -643,6 +643,12 @@ final class PlattformAbrechnung
         if (!in_array($r['status'], ['offen', 'bezahlt'], true)) {
             throw new RuntimeException('Die Rechnung ' . ($r['nummer'] ?? '') . ' ist ' . (Rechnungen::STATUS[$r['status']] ?? $r['status']) . '.');
         }
+        if (!Rechnungen::versendbar($r)) {
+            // Bezahlt, bevor die Mail rausging: Zeile abschließen (sonst bliebe sie für immer im Fehler), mit Vermerk statt Versanddatum
+            $this->pdo->prepare("UPDATE kbs_plattform_abrechnungen SET status = 'versendet', fehlermeldung = 'Nicht per E-Mail gesendet: Die Rechnung war schon bezahlt.' WHERE id = ?")
+                ->execute([(int)$z['id']]);
+            return;
+        }
         $admin = KundeWerden::admin($this->pdo, (int)$z['kunde_org_id'])
             ?? throw new RuntimeException('Die Organisation ' . $z['org_kennung'] . ' hat keinen aktiven Administrator.');
         $stmt = $this->pdo->prepare('SELECT name FROM kbs_organisationen WHERE id = ?');

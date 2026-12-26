@@ -114,6 +114,7 @@ final class Kalender
             }
         }
 
+        $this->lokaleVerteilen($ergebnis['tage']);
         $this->aufgabenVerteilen($ergebnis['tage']);
         return $ergebnis;
     }
@@ -150,8 +151,29 @@ final class Kalender
                 $ergebnis['fehler'] = 'Der Kalender ist gerade nicht erreichbar.';
             }
         }
+        $this->lokaleVerteilen($ergebnis['tage']);
         $this->aufgabenVerteilen($ergebnis['tage']);
         return $ergebnis;
+    }
+
+    /**
+     * Die Termine der Suite (lib/Termine.php) zwischen die des externen Kalenders mischen. Sie kommen immer frisch aus der
+     * Datenbank und stehen nie im Zwischenspeicher. Danach fällt der Sortierschlüssel weg.
+     */
+    private function lokaleVerteilen(array &$tage): void
+    {
+        $daten = array_keys($tage);
+        $termine = new Termine($this->pdo, (int)$this->org['id'], $this->benutzerId, $this->istAdmin);
+        $lokal = self::verteilen(array_map(static fn(array $v): array => ['titel' => $v['titel'], 'ort' => $v['ort'], 'start' => $v['start'], 'ende' => $v['ende'], 'ganztags' => (int)$v['ganztags'] === 1],
+            $termine->zeitraum(new DateTimeImmutable($daten[0]), (new DateTimeImmutable(end($daten)))->modify('+1 day'))), $daten);
+        foreach ($tage as $datum => $tag) {
+            $liste = [...$tag['termine'], ...$lokal[$datum]];
+            usort($liste, static fn(array $a, array $b): int => ($a['sort'] ?? 1) <=> ($b['sort'] ?? 1));
+            $tage[$datum]['termine'] = array_map(static function (array $t): array {
+                unset($t['sort']);
+                return $t;
+            }, $liste);
+        }
     }
 
     /** Offene To-Dos und eigene Projektaufgaben: am geplanten Tag, sonst am Fälligkeitstag (nur Tage, die im Raster stehen). */
@@ -290,7 +312,7 @@ final class Kalender
      * Ordnet die Termine den Tagen zu: mehrtägige stehen an jedem Tag; ganztägige zuerst, dann nach Uhrzeit.
      *
      * @param list<string> $tage
-     * @return array<string, list<array{titel:string, ort:string, zeit:string}>>
+     * @return array<string, list<array{titel:string, ort:string, zeit:string, sort:int}>>
      */
     private static function verteilen(array $termine, array $tage): array
     {
@@ -312,10 +334,10 @@ final class Kalender
                     $t['ende'] <= $t['start'] => $t['start']->format('H:i'),
                     default => $t['start']->format('H:i') . '–' . ($t['ende'] == $schluss ? '24:00' : $t['ende']->format('H:i')),
                 };
-                $liste[] = [$zeit === '' ? 0 : 1 + max(0, $t['start']->getTimestamp() - $anfang->getTimestamp()), ['titel' => $t['titel'], 'ort' => $t['ort'], 'zeit' => $zeit]];
+                $liste[] = ['titel' => $t['titel'], 'ort' => $t['ort'], 'zeit' => $zeit, 'sort' => $zeit === '' ? 0 : 1 + max(0, $t['start']->getTimestamp() - $anfang->getTimestamp())];
             }
-            usort($liste, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
-            $ergebnis[$datum] = array_column($liste, 1);
+            usort($liste, static fn(array $a, array $b): int => $a['sort'] <=> $b['sort']);
+            $ergebnis[$datum] = $liste;
         }
         return $ergebnis;
     }

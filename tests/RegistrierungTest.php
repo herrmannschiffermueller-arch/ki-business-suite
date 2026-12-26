@@ -12,6 +12,10 @@ $k = $pdo->prepare('SELECT COUNT(*) FROM kbs_euer_kategorien WHERE org_id = ?');
 $k->execute([$orgA]);
 pruefe((int)$k->fetchColumn() === count(Fibu::EUER_KATEGORIEN['einnahme']) + count(Fibu::EUER_KATEGORIEN['ausgabe']), 'EÜR-Kategorien angelegt');
 
+// Registerfeld: Vereine stehen im Vereinsregister
+pruefe(Organisationen::registerBezeichnung('e. V.') === 'Vereinsregister', 'e. V.: Vereinsregister');
+pruefe(Organisationen::registerBezeichnung('GmbH') === 'Handelsregister' && Organisationen::registerBezeichnung('') === 'Handelsregister', 'Sonst: Handelsregister');
+
 // Benutzernamen sind je Organisation eindeutig: Eine andere Organisation darf denselben Namen vergeben.
 [$orgA2, $adminA2] = testOrg($pdo, 'reg-a');
 pruefe($orgA2 !== $orgA && $adminA2 !== $adminA, 'Gleicher Benutzername in einer anderen Organisation erlaubt');

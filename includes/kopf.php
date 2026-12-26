@@ -83,6 +83,9 @@ require_once __DIR__ . '/seitenleiste.php';
                   <?php foreach (Konnektoren::APPS as $kopfKennung => $kopfKonnektor): ?>
                     <a href="<?= e(url($kopfEintrag[1], ['app' => $kopfKennung])) ?>" class="flex items-center gap-2 rounded-md py-2 pl-8 pr-3 text-sm no-underline hover:bg-papier<?= $kopfKennung === $kopfWahl ? ' bg-papier font-semibold text-tinte" aria-current="page' : (in_array($kopfKennung, $kopfVerbunden, true) ? ' font-semibold text-tinte' : ' text-leise') ?>"><?= Konnektoren::symbol($kopfKennung, 'size-[18px]' . (in_array($kopfKennung, $kopfVerbunden, true) ? '' : ' opacity-60 grayscale')) ?><?= e($kopfKonnektor['name']) ?><?= in_array($kopfKennung, $kopfVerbunden, true) ? '' : '<span class="sr-only"> (nicht verbunden)</span>' ?></a>
                   <?php endforeach; ?>
+                  <?php if ($kopfBenutzer['rolle'] === 'admin'): ?>
+                    <a href="<?= e(url($kopfEintrag[1])) ?>#briefdienste" class="block rounded-md py-2 pl-8 pr-3 text-sm no-underline hover:bg-papier">Briefdienste</a>
+                  <?php endif; ?>
                 </details>
               <?php else: ?>
                 <a href="<?= e(url($kopfEintrag[1])) ?>" class="block rounded-md py-2 pl-5 pr-3 text-sm no-underline hover:bg-papier<?= $kopfAn ? ' bg-papier font-semibold text-tinte" aria-current="page' : '' ?>"><?= e($kopfEintrag[0]) ?></a>
@@ -101,7 +104,7 @@ require_once __DIR__ . '/seitenleiste.php';
 
 <div class="lg:flex">
 <aside class="nicht-drucken sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 overflow-y-auto border-r border-linie bg-flaeche px-3 py-4 lg:block">
-  <?= seitenleisteHtml($kopfMenue, $app, seitenleisteZaehler($ich), $kopfVerbunden) ?>
+  <?= seitenleisteHtml($kopfMenue, $app, seitenleisteZaehler($ich), $kopfVerbunden, $kopfBenutzer['rolle'] === 'admin') ?>
 </aside>
 <div class="min-w-0 flex-1">
 <?php if (!$kopfOhneTitel): ?>

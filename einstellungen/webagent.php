@@ -105,7 +105,7 @@ if (istPost()) {
                     $aws = ['kennung' => (string)($_POST['aws_kennung'] ?? ''), 'geheim' => (string)($_POST['aws_geheim'] ?? '')];
                 }
             }
-            KiModelle::zugangSpeichern(db(), $ich['org_id'], $anbieter, (string)($_POST['schluessel'] ?? ''), $modelle, $ziel, null, $aws);
+            KiModelle::zugangSpeichern(db(), $ich['org_id'], $anbieter, (string)($_POST['schluessel'] ?? ''), $modelle, $ziel, null, $aws, !empty($_POST['bestaetigt']) ? $ich['benutzer_id'] : null);
             KiPruefung::pruefen(db(), $ich['org_id'], null, $anbieter);
             $jetztBereit = KiModelle::bereit($ich['org_id']);
             if (($_SESSION['kbs_ki_einschalten'] ?? null) === $ich['org_id'] && $jetztBereit) {
@@ -202,7 +202,7 @@ $eigeneOrg = AgentBausteine::eigeneOrg($org);
 <section class="karte max-w-3xl scroll-mt-24" id="ki-anbieter">
   <div class="karte-kopf"><h2 class="karte-titel">KI-Anbieter <span class="font-normal text-leise">(nur für „Mit KI-Modell“)</span></h2><?= $bereit ? '<span class="badge badge-plus">' . count($eingerichtet) . ' eingerichtet</span>' : '<span class="badge badge-warn">fehlt</span>' ?></div>
   <div class="karte-inhalt space-y-4">
-    <p class="text-sm text-leise">Ihr könnt mehrere Anbieter gleichzeitig einrichten; im KI-Assistenten stehen nur die angekreuzten Modelle der Anbieter zur Auswahl, deren API-Schlüssel gilt. Zugelassen sind nur Modelle, die <strong class="font-medium text-text">Open-Weight</strong> sind oder <strong class="font-medium text-text">in der EU betrieben</strong> werden – Ausnahmen mit Verarbeitung in den USA, freiwillig und auf eigene Verantwortung beim Datenschutz: Claude direkt bei Anthropic, GPT direkt bei OpenAI sowie Bilder über Stability AI auf Amazon Bedrock. Die Anfragen laufen mit den Schlüsseln deiner Organisation, die Kosten über euer Konto beim jeweiligen Anbieter. Schlüssel werden verschlüsselt gespeichert und nie wieder vollständig angezeigt.</p>
+    <p class="text-sm text-leise">Ihr könnt mehrere Anbieter gleichzeitig einrichten; im KI-Assistenten stehen nur die angekreuzten Modelle der Anbieter zur Auswahl, deren API-Schlüssel gilt. <strong class="font-medium text-text">In der EU</strong> laufen die Modelle über Amazon Bedrock und Mistral über den EU-Endpunkt. <strong class="font-medium text-text">In den USA</strong> laufen Claude direkt bei Anthropic und GPT direkt bei OpenAI; beides nutzt ihr auf eigene Verantwortung beim Datenschutz und bestätigt das beim Einrichten. Auch die Bildmodelle von Stability AI auf Amazon Bedrock laufen in den USA. Wo ein eigener Server steht, bestimmt ihr. Die Anfragen laufen mit den Schlüsseln deiner Organisation, die Kosten über euer Konto beim jeweiligen Anbieter. Schlüssel werden verschlüsselt gespeichert und nie wieder vollständig angezeigt.</p>
     <?php if ($altClaude): ?>
       <div class="hinweis hinweis-fehler" role="alert">Der bisher hinterlegte direkte Claude-Zugang wird nicht übernommen. Bitte den Schlüssel unten unter „Claude direkt bei Anthropic“ neu eintragen.</div>
     <?php endif; ?>
@@ -285,6 +285,13 @@ $eigeneOrg = AgentBausteine::eigeneOrg($org);
             <?php endif; ?>
             <p class="hilfe"><?= $kennung === 'bedrock' ? 'Die offenen Modelle (gpt-oss, Qwen3, Nemotron, DeepSeek) sind nicht in jeder Region verfügbar. Die Bildmodelle von Stability AI (Region Oregon, USA) erzeugen Bilder; jedes kostet einige Cent auf eurer AWS-Rechnung. Für den Chat bitte Claude-Modelle wählen, die Werkzeugaufrufe (Function Calling) beherrschen.' : 'Bitte Chat-Modelle wählen, die Werkzeugaufrufe (Function Calling) beherrschen.' ?><?= !$katalog ? ($mitSchluessel ? ' Mit „Verfügbare Modelle laden“ holst du die aktuelle Liste beim Anbieter.' : ' Nach dem ersten Speichern lässt sich die Liste der Modelle beim Anbieter laden.') : '' ?></p>
           </fieldset>
+          <?php if (KiAnbieter::eigeneVerantwortung($kennung)): $bestaetigt = KiModelle::bestaetigung(db(), $ich['org_id'], $z); ?>
+            <?php if ($bestaetigt !== ''): ?>
+              <p class="text-sm text-text"><?= e(KiAnbieter::BESTAETIGUNG) ?> <span class="text-leise">(<?= e($bestaetigt) ?>)</span></p>
+            <?php else: ?>
+              <label class="flex cursor-pointer items-start gap-3 text-sm text-text"><input type="checkbox" name="bestaetigt" value="1" required class="mt-0.5 size-4 shrink-0 accent-[var(--kbs-akzent)]"> <span><?= e(KiAnbieter::BESTAETIGUNG) ?></span></label>
+            <?php endif; ?>
+          <?php endif; ?>
           <div class="flex flex-wrap justify-between gap-2">
             <div class="flex flex-wrap gap-2">
               <?php if ($mitSchluessel): ?>
@@ -365,7 +372,7 @@ $persoenlich = $meine ? AgentBausteine::zugaenge($org) : []; ?>
     <li>ElevenLabs (nur für den Besitzer der Zugänge): Antworten mit ElevenLabs-Stimmen vorlesen; der Text geht dafür an ElevenLabs.</li>
     <?php if ($mitSuche): ?><li>Websuche (für alle Benutzer, mit KI-Modell): im Internet suchen und öffentliche Webseiten lesen; Adressen, die weder aus der Suche noch aus der Frage stammen, nur nach Freigabe.</li><?php endif; ?>
     <li>Keine Buchungen, keine Rechnungen, keine Änderungen an Stammdaten<?= $mitSuche ? '' : ', keine Websuche' ?>.</li>
-    <li>KI-Modelle nur von Anbietern mit Open-Weight-Modellen oder Betrieb in der EU – Ausnahme, optional und auf eigene Verantwortung beim Datenschutz: Claude direkt bei Anthropic (USA), GPT direkt bei OpenAI (USA) und die Bildmodelle von Stability AI über Amazon Bedrock (USA, nur die Bildbeschreibung, ohne eure Daten). Jeder Benutzer wählt sein Modell im Chat und hat seinen eigenen Gesprächsverlauf.</li>
+    <li>KI-Modelle nur von den oben eingerichteten Anbietern: Amazon Bedrock und Mistral (EU), ein eigener Server sowie auf eigene Verantwortung beim Datenschutz Claude direkt bei Anthropic und GPT direkt bei OpenAI (USA). An die Bildmodelle von Stability AI (USA) geht nur die Bildbeschreibung, ohne eure Daten. Jeder Benutzer wählt sein Modell im Chat und hat seinen eigenen Gesprächsverlauf.</li>
   </ul>
 </section>
 <?php require __DIR__ . '/../includes/fuss.php';

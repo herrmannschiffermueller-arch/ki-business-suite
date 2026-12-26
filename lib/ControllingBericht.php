@@ -240,14 +240,14 @@ final class ControllingBericht
         }
         $s = $n['summe'];
         $warnungen = array_values(array_filter($p['zeilen'], fn($z) => $z['warnung']));
-        $d['kennzahlen'][] = self::kennzahl('Erlöse aller Projekte', self::euro($s['erloes']), 'Kosten ' . self::euro($s['stundenkosten'] + $s['sachkosten']));
+        $d['kennzahlen'][] = self::kennzahl('Erlöse aller Projekte', self::euro($s['erloes']), 'Kosten ' . self::euro($s['stundenkosten'] + $s['sachkosten'] + $s['reisekosten']));
         $d['kennzahlen'][] = self::kennzahl('Deckungsbeitrag', self::euro($s['db']), $s['erloes'] > 0 ? 'Marge ' . self::prozent(round($s['db'] * 100 / $s['erloes'], 1)) : '', $s['db'] < 0 ? 'rot' : 'gruen');
         $d['kennzahlen'][] = self::kennzahl('Kostenwarnungen', (string)count($warnungen), 'von ' . count($p['zeilen']) . ' Projekten mit Prognose', $warnungen === [] ? 'gruen' : 'rot');
         $d['kennzahlen'][] = self::kennzahl('Nicht abgerechnet', self::euro($o['summe']), self::stunden($o['stunden']) . ' Stunden', $o['summe'] > 0 ? 'gelb' : 'gruen');
 
         if ($n['zeilen'] !== []) {
             $d['tabellen'][] = self::tabelle('Nachkalkulation', ['Projekt', 'Erlös', 'Stunden', 'Kosten', 'Deckungsbeitrag'],
-                array_map(fn($z) => [$label($z), self::euro($z['erloes']), self::stunden((float)$z['stunden']), self::euro($z['stundenkosten'] + $z['sachkosten']), self::euro($z['db'])], $n['zeilen']), 'projekt');
+                array_map(fn($z) => [$label($z), self::euro($z['erloes']), self::stunden((float)$z['stunden']), self::euro($z['stundenkosten'] + $z['sachkosten'] + $z['reisekosten']), self::euro($z['db'])], $n['zeilen']), 'projekt');
         }
         if ($p['zeilen'] !== []) {
             $d['tabellen'][] = self::tabelle('Endkostenprognose', ['Projekt', 'Fortschritt', 'Plankosten', 'Ist-Kosten', 'Endkosten erwartet'],
@@ -266,7 +266,7 @@ final class ControllingBericht
         usort($gross, fn($x, $y) => $y['erloes'] <=> $x['erloes']);
         if ($gross !== []) {
             $d['diagramme'][] = ['titel' => 'Erlös und Kosten der größten Projekte', 'serien' => ['Erlös', 'Kosten'],
-                'gruppen' => array_map(fn($z) => [mb_substr($z['kuerzel'] !== '' && $z['kuerzel'] !== null ? $z['kuerzel'] : $z['name'], 0, 9), $z['erloes'], $z['stundenkosten'] + $z['sachkosten']], array_slice($gross, 0, 8))];
+                'gruppen' => array_map(fn($z) => [mb_substr($z['kuerzel'] !== '' && $z['kuerzel'] !== null ? $z['kuerzel'] : $z['name'], 0, 9), $z['erloes'], $z['stundenkosten'] + $z['sachkosten'] + $z['reisekosten']], array_slice($gross, 0, 8))];
         }
 
         foreach (array_slice($warnungen, 0, 5) as $z) {

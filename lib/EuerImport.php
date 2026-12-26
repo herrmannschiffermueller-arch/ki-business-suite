@@ -254,6 +254,11 @@ final class EuerImport
                 $z['hinweis'] = $z['fehler'];
                 continue;
             }
+            if (mb_strtolower(trim($z['kategorie'])) === mb_strtolower(Fibu::UMBUCHUNG_KATEGORIE)) {
+                $z['status'] = 'fehler';
+                $z['hinweis'] = 'Umbuchung zwischen eigenen Konten: bitte unter „Umbuchen“ erfassen.';
+                continue;
+            }
             // Text: Originalbeleg anhängen, damit er nach dem Umstieg auffindbar bleibt
             $text = trim($z['text']) !== '' ? trim($z['text']) : ($z['sachkonto'] !== '' ? ($namen[$z['sachkonto']] ?? 'Import') : 'Import');
             if (trim($z['beleg']) !== '' && !str_contains($text, trim($z['beleg']))) {
@@ -269,7 +274,9 @@ final class EuerImport
                 }
             }
             if ($kat === null && $z['sachkonto'] !== '') {
-                $std = array_search($z['sachkonto'], array_map(fn($p) => $p[$rahmen === 'skr03' ? 0 : 1], Kontenrahmen::EUER_KONTEN), true);
+                // Nur Kategorien der passenden Art: Umsatzsteuer-Zahlung und -Erstattung teilen sich ein Sachkonto
+                $passend = array_intersect_key(Kontenrahmen::EUER_KONTEN, array_flip(Fibu::EUER_KATEGORIEN[$z['typ']]));
+                $std = array_search($z['sachkonto'], array_map(fn($p) => $p[$rahmen === 'skr03' ? 0 : 1], $passend), true);
                 $z['kategorie'] = $z['kategorie'] !== '' ? $z['kategorie'] : ($std !== false ? (string)$std : '');
             }
             if ($kat === null && $z['kategorie'] !== '') {
@@ -311,6 +318,12 @@ final class EuerImport
             if (isset($vorhanden[$fp])) {
                 $z['status'] = 'doppelt';
                 $z['hinweis'] = 'Schon gebucht – wird übersprungen.';
+            } elseif ($z['typ'] === 'einnahme' && ($doppelt = RechnungGebucht::euerDoppelt($pdo, $orgId, $z['text'], $z['brutto'])) !== null) {
+                $z['status'] = 'doppelt';
+                $z['hinweis'] = $doppelt;
+            } elseif (($doppelt = ReiseGebucht::doppelt($pdo, $orgId, $z['text'], $z['brutto'])) !== null) {
+                $z['status'] = 'doppelt';
+                $z['hinweis'] = $doppelt;
             } elseif (isset($gesehen[$fp])) {
                 $z['hinweis'] = 'Gleiche Buchung steht mehrfach in der Datei.';
             }

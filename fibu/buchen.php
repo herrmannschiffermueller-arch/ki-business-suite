@@ -34,6 +34,7 @@ $zusatzSkripte = ['js/euer-buchen.js', 'js/spracheingabe.js'];
 require __DIR__ . '/../includes/kopf.php';
 ?>
 <?php if ($fehler !== ''): ?><div class="hinweis hinweis-fehler mb-5 max-w-3xl" role="alert"><?= e($fehler) ?></div><?php endif; ?>
+<p class="mb-4 text-sm text-leise">Geld zwischen Bank und Kasse verschieben? <a class="text-akzent-lesbar underline" href="<?= e(url('fibu/umbuchen.php')) ?>">Umbuchen</a></p>
 <form method="post" class="karte max-w-3xl" id="euer-buchen" enctype="multipart/form-data">
   <?= csrfFeld() ?>
   <div class="karte-inhalt grid gap-5 sm:grid-cols-2">

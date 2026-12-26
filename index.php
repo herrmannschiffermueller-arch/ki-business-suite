@@ -59,15 +59,6 @@ if (isset($an['wissen'])) {
     $wissenZahlen = (new Wissen(db(), $orgId, (int)$ich['benutzer_id']))->zaehler();
 }
 
-// Erste Schritte für neue Organisationen (nur zu freigeschalteten Apps)
-$schritteStart = array_values(array_filter([
-    ['Angaben der Organisation vervollständigen', 'einstellungen/organisation.php', $rech->fehlendeAngaben() === [] && $org['iban'] !== '', 'start'],
-    ['Buchführung wählen (EÜR oder doppelt)', 'fibu/index.php', $org['fibu_modus'] !== null, 'fibu'],
-    ['Ersten Kontakt anlegen', 'kontakte/bearbeiten.php?typ=firma', $kontakte['person'] + $kontakte['firma'] > 0, 'kontakte'],
-    ['KI-Assistent ausprobieren (lokal, ohne KI-Modell)', 'webagent/index.php', Agent::bereit($org), 'webagent'],
-], fn($s) => $s[3] === 'start' || isset($an[$s[3]])));
-$offeneStartSchritte = count(array_filter($schritteStart, fn($s) => !$s[2]));
-
 // „Heute wichtig“: was auf eine Handlung wartet (Reihenfolge nach Dringlichkeit)
 $heute = date('Y-m-d');
 $wichtig = [];
@@ -133,6 +124,7 @@ $schnell = array_values(array_filter([
     isset($an['fibu']) && $org['fibu_modus'] !== null ? ['Buchung erfassen', url($org['fibu_modus'] === 'doppik' ? 'fibu/dp-buchen.php' : 'fibu/buchen.php')] : null,
     isset($an['kontakte']) ? ['Kontakt anlegen', url('kontakte/bearbeiten.php', ['typ' => 'firma'])] : null,
     isset($an['fahrtenbuch']) ? ['Fahrt eintragen', url('fahrtenbuch/fahrt.php')] : null,
+    isset($an['reisekosten']) ? ['Reise abrechnen', url('reisekosten/reise.php')] : null,
 ]));
 
 $stunde = (int)date('G');
@@ -185,22 +177,6 @@ $zahl = fn(?int $c) => $c === null ? '–' : geld($c);
   <div class="karte-kopf"><h2 class="karte-titel" id="woche-titel">Meine Woche</h2></div>
   <div class="karte-inhalt" data-woche-inhalt><p class="text-sm text-leise">Die Woche wird geladen …</p></div>
 </section>
-<?php if ($offeneStartSchritte > 0): ?>
-  <section class="mb-6 rounded-xl border border-akzent/40 bg-akzent-hauch/60 p-5">
-    <h2 class="font-kopf text-lg font-semibold">Erste Schritte</h2>
-    <ol class="mt-3 grid gap-2 sm:grid-cols-2 <?= ['', 'xl:grid-cols-1', 'xl:grid-cols-2', 'xl:grid-cols-3'][count($schritteStart)] ?? 'xl:grid-cols-4' ?>">
-      <?php foreach ($schritteStart as $i => [$text, $pfad, $erledigt]): ?>
-        <li>
-          <a href="<?= e(url($pfad)) ?>" class="flex h-full items-center gap-3 rounded-lg bg-flaeche px-3 py-2.5 text-sm no-underline ring-1 ring-linie hover:ring-akzent/60 <?= $erledigt ? 'text-leise' : 'text-tinte' ?>">
-            <span class="grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold <?= $erledigt ? 'bg-plus text-white' : 'bg-primaer text-primaer-text' ?>"><?= $erledigt ? '✓' : $i + 1 ?></span>
-            <span class="<?= $erledigt ? 'line-through' : '' ?>"><?= e($text) ?></span>
-          </a>
-        </li>
-      <?php endforeach; ?>
-    </ol>
-  </section>
-<?php endif; ?>
-
 <?php
 $kacheln = array_values(array_filter(['fibu', 'rechnungen', 'crm', 'projekte'], fn($k) => isset($an[$k])));
 $n = count($kacheln);

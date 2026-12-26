@@ -11,6 +11,8 @@ DirectoryIndex index.php
 
 RewriteEngine On
 RewriteRule ^(lib|includes|bin|tests|daten|db-sql-exports|src|node_modules|\.claude)(/|$) - [F,L]
+# Git-Verzeichnis (ganze Historie) nie ausliefern, falls es mit hochgeladen wird
+RewriteRule (^|/)\.git(/|$) - [F,L]
 # Teilvorlagen (_name.php) nie direkt aufrufbar
 RewriteRule (^|/)_[^/]*\.php$ - [F,L]
 

@@ -10,7 +10,13 @@ if ($brief === null) {
     exit('Der Brief wurde nicht gefunden.');
 }
 try {
-    $pdf = isset($_GET['versendet']) ? $briefe->versandPdf($brief['id']) : BriefPdf::erzeugen(db(), $ich['org'], $brief, $ich['benutzer_id']);
+    if (isset($_GET['auftrag'])) {
+        $online = new BriefOnline(db(), $ich['org_id'], $ich['benutzer_id'], $ich['benutzer']['rolle'] === 'admin');
+        $gehoert = in_array((int)$_GET['auftrag'], array_map('intval', array_column($online->auftraege($brief['id']), 'id')), true);
+        $pdf = $gehoert ? $online->pdf((int)$_GET['auftrag']) : null;
+    } else {
+        $pdf = isset($_GET['versendet']) ? $briefe->versandPdf($brief['id']) : BriefPdf::erzeugen(db(), $ich['org'], $brief, $ich['benutzer_id']);
+    }
 } catch (EingabeFehler $ex) {
     http_response_code(404);
     exit($ex->getMessage());

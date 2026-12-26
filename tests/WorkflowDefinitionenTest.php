@@ -14,7 +14,7 @@ pruefe(array_keys(WorkflowKatalog::AUSLOESER) === ['chance_gewonnen', 'rechnung_
     && array_keys(WorkflowKatalog::platzhalter('chance')) === ['{titel}', '{firma}', '{wert}', '{naechster_schritt}', '{termin}', '{phase}', '{tage}']
     && array_keys(WorkflowKatalog::platzhalter('vertrag')) === ['{titel}', '{lieferant}', '{kuendigen_bis}']
     && array_keys(WorkflowKatalog::platzhalter('bestellung')) === ['{anrede}', '{nummer}', '{lieferant}', '{liefertermin}', '{verzug_tage}', '{positionen}', '{summe}']
-    && array_keys(WorkflowKatalog::platzhalter('eingangsrechnung')) === ['{nummer}', '{lieferant}', '{betrag}', '{faellig}', '{skonto_bis}', '{skonto}', '{abweichung}'],
+    && array_keys(WorkflowKatalog::platzhalter('eingangsrechnung')) === ['{nummer}', '{er_nummer}', '{lieferant}', '{betrag}', '{faellig}', '{skonto_bis}', '{skonto}', '{abweichung}'],
     'Katalog: Auslöser und Platzhalter je Bezug');
 pruefe(WorkflowKatalog::AUSLOESER['vertrag_kuendigungsfrist']['parameter']['tage'] === [30, 1, 365] && WorkflowKatalog::AUSLOESER['eingangsrechnung_faellig']['parameter']['tage'] === [3, 0, 60]
     && WorkflowKatalog::SCHRITTE['hinweis']['felder'] === ['text'], 'Katalog: Parameter und Schritt hinweis');

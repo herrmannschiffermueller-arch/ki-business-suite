@@ -200,8 +200,8 @@ if (method_exists($rechnungen, 'musterPdf')) {
     $muster = $rechnungen->musterPdf($texte);
     $t = vorlagePdfText($muster);
     pruefe($zahl() === $vorher, 'Muster-PDF speichert nichts');
-    pruefe(str_contains($t, '|Beispiel AG|') && str_contains($t, '|RE-0001-' . date('Y') . '|') && !str_contains($t, 'ENTWURF')
-        && str_contains($t, '|Rechnung RE-0001-' . date('Y') . ' an Beispiel AG über '), 'Muster: Empfänger, Nummer, Vorlagentexte');
+    pruefe(str_contains($t, '|Beispiel AG|') && str_contains($t, '|RE-00001-' . date('Y') . '|') && !str_contains($t, 'ENTWURF')
+        && str_contains($t, '|Rechnung RE-00001-' . date('Y') . ' an Beispiel AG über '), 'Muster: Empfänger, Nummer, Vorlagentexte');
     pruefe(vorlagePdfElement($muster, '1') !== null && vorlagePdfElement($muster, '2') !== null && vorlagePdfElement($muster, '3') === null, 'Muster: zwei Positionen');
     pruefe($logoX($rechnungen->musterPdf($mit(['logo' => 'links']))) === 56.0, 'Muster folgt der übergebenen Vorlage');
     // Unbekannte Platzhalter nennt nur das Muster, auch viele lange bleiben auf der Seite
@@ -289,6 +289,8 @@ $basisL = ['kontakt_id' => $firmaL, 'datum' => '2026-03-02', 'faellig_am' => '20
 $betreffL = 'Leistungen für die Teilprojekte Einkauf und Logistik, Stufe 1 (März 26)';
 $id17 = $rl->entwurfSpeichern(null, $basisL + ['betreff' => $betreffL], array_slice($viele, 0, 17));
 $rl->stellen($id17);
+// Das Vergleichs-PDF trägt eine vierstellige Nummer aus der Zeit vor RE-00001: Solche Rechnungen bleiben unverändert
+$pdo->exec("UPDATE kbs_rechnungen SET nummer = 'RE-0001-2026' WHERE id = $id17");
 $vergleich17 = __DIR__ . '/dateien/rechnung-17-positionen.pdf';
 pruefe(is_file($vergleich17), 'Vergleichs-PDF mit 17 Positionen vorhanden');
 pruefe(is_file($vergleich17) && $rl->pdf($id17) === file_get_contents($vergleich17), '17 Positionen, langer Betreff: byte-gleich mit dem alten Stand');

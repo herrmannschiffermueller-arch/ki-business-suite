@@ -717,6 +717,11 @@ final class WorkflowEngine
                 // Nur ein Entwurf als Schrittmeldung (Betreff, Leerzeile, Text); es wird nichts gesendet.
                 return ['meldung' => $this->vorschau($schritt, $bezug), 'verweis_typ' => null, 'verweis_id' => null];
             case 'mail_senden':
+                if ($bezug['typ'] === 'rechnung' && ($def['ausloeser'] ?? '') !== 'rechnung_bezahlt'
+                    && ((new Rechnungen($this->pdo, $this->orgId))->nachId((int)$bezug['id'])['status'] ?? '') === 'bezahlt') {
+                    // Zwischen Auslösen und Ausführen bezahlt (z. B. Zahlungserinnerung); nur der Dank für die Zahlung geht noch raus
+                    return ['meldung' => 'Nicht gesendet: Die Rechnung ist inzwischen bezahlt.', 'verweis_typ' => 'rechnung', 'verweis_id' => (int)$bezug['id'], 'status' => 'uebersprungen'];
+                }
                 return $this->mailSenden($laufId, $nr, $eingabe ?? [], $bezug, $benutzer, $absender);
             case 'benachrichtigung':
                 return $this->benachrichtigung($laufId, $def, $schritt, $bezug);
@@ -754,6 +759,9 @@ final class WorkflowEngine
             if ($r['versendet_am'] !== null) {
                 return ['meldung' => 'Die Rechnung wurde schon am ' . date('d.m.Y', strtotime((string)$r['versendet_am'])) . ' an ' . $r['versendet_an'] . ' gesendet.', 'verweis_typ' => 'rechnung', 'verweis_id' => (int)$r['id']];
             }
+        }
+        if ($r !== null && $r['status'] === 'bezahlt') {
+            return ['meldung' => 'Nicht gesendet: Die Rechnung ist schon bezahlt.', 'verweis_typ' => 'rechnung', 'verweis_id' => (int)$r['id'], 'status' => 'uebersprungen'];
         }
         if (empty($eingabe['senden'])) {
             $grund = isset($eingabe['unklar']) ? 'Nicht erneut gesendet: Beim letzten Versuch blieb offen, ob die Mail schon rausging. Bitte im Postfach prüfen.' : 'Nicht gesendet (Häkchen entfernt).';

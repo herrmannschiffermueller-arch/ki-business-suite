@@ -36,6 +36,11 @@ require __DIR__ . '/../includes/kopf.php';
         <tr><td>− Gezahlte Vorsteuer</td><td class="zahl"><?= geld($a['vorsteuer']) ?></td></tr>
         <tr class="summe"><td>Umsatzsteuer-Zahllast</td><td class="zahl"><?= geld($a['zahllast']) ?></td></tr>
       <?php endif; ?>
+      <?php if ($a['ust_gezahlt'] !== 0 || $a['ust_erstattet'] !== 0): ?>
+        <tr><td>An das Finanzamt gezahlte Umsatzsteuer</td><td class="zahl"><?= geld($a['ust_gezahlt']) ?></td></tr>
+        <tr><td>Vom Finanzamt erstattete Umsatzsteuer</td><td class="zahl"><?= geld($a['ust_erstattet']) ?></td></tr>
+      <?php endif; ?>
+      <?php if ($a['anschaffungen'] !== 0): ?><tr><td>Anschaffungen Anlagevermögen (netto, keine Betriebsausgabe)</td><td class="zahl"><?= geld($a['anschaffungen']) ?></td></tr><?php endif; ?>
     </tbody>
   </table>
   <p class="px-5 py-3 text-xs text-leise">Vereinfachte Darstellung nach dem Zufluss-/Abflussprinzip, Gewinn auf Nettobasis. Die Umsatzsteuer wird getrennt ausgewiesen; für die Anlage EÜR beim Finanzamt gelten die amtlichen Zeilen.</p>

@@ -14,6 +14,7 @@ if ($b === null) {
 $orgApps = Apps::freigeschaltet($ich['org']);
 $gesperrt = [...Apps::aus($b['apps_gesperrt'] ?? ''), ...array_diff(Apps::NUR_FREIGABE, Apps::aus($b['apps_frei'] ?? ''))];
 $w = ['name' => $b['name'], 'email' => $b['email'], 'benutzername' => $b['benutzername'], 'rolle' => $b['rolle'], 'aktiv' => (int)$b['aktiv'] === 1, 'postfach_org' => (int)$b['postfach_org'] === 1,
+    'brief_online' => (int)$b['brief_online'] === 1,
     'apps' => array_values(array_diff($orgApps, $gesperrt))];
 $fehler = '';
 
@@ -35,10 +36,12 @@ if (istPost() && isset($_POST['loeschen'])) {
         'benutzername' => trim((string)($_POST['benutzername'] ?? '')), 'rolle' => (string)($_POST['rolle'] ?? 'mitglied'),
         'aktiv' => !empty($_POST['aktiv']), 'apps' => array_values(array_filter((array)($_POST['apps'] ?? []), 'is_string')),
         'postfach_org' => !empty($_POST['postfach_org']),
+        'brief_online' => !empty($_POST['brief_online']),
     ];
     try {
         $ben->aendern($id, $w, $orgApps);
         $ben->postfachOrgSetzen($id, $w['postfach_org']);
+        $ben->briefOnlineSetzen($id, $w['brief_online']);
         $neuerName = Benutzer::normalisiereName($w['benutzername']);
         flash('Die Angaben von „' . $w['name'] . '“ sind gespeichert.'
             . ($neuerName !== $b['benutzername'] ? ' Neuer Benutzername für die Anmeldung: ' . $neuerName . ' – bitte der Person mitteilen.' : ''));
@@ -122,6 +125,8 @@ require __DIR__ . '/../includes/kopf.php';
     <div class="karte-inhalt">
       <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="postfach_org" value="1" class="mt-0.5 size-4 accent-[var(--kbs-akzent)]"<?= $w['postfach_org'] ? ' checked' : '' ?>> Darf das Postfach der Organisation lesen und daraus senden</label>
       <p class="hilfe">Das eigene Firmenpostfach nutzt jede Person immer selbst. Administratoren haben das Postfach der Organisation auch ohne Haken.</p>
+      <label class="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" name="brief_online" value="1" class="mt-0.5 size-4 accent-[var(--kbs-akzent)]"<?= $w['brief_online'] ? ' checked' : '' ?>> Darf Geschäftsbriefe über einen Briefdienst verschicken (kostenpflichtig)</label>
+      <p class="hilfe">Administratoren dürfen das immer.</p>
     </div>
   </section>
 

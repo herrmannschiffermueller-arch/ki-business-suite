@@ -22,7 +22,7 @@ final class BedrockClaude implements KiModell
     private $transport;
 
     /** @param array{kennung:string,geheim:string}|null $aws IAM-Zugang: dann InvokeModel mit Signatur statt Messages-API mit Schlüssel */
-    public function __construct(private string $region, private string $schluessel, ?callable $transport = null, private ?array $aws = null)
+    public function __construct(private string $region, private string $schluessel, ?callable $transport = null, private ?array $aws = null, private int $frist = 170)
     {
         if (!isset(KiAnbieter::BEDROCK_REGIONEN[$region])) {
             throw new EingabeFehler('Bitte eine der angebotenen EU-Regionen für Amazon Bedrock wählen.');
@@ -107,7 +107,7 @@ final class BedrockClaude implements KiModell
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_TIMEOUT => 170,
+            CURLOPT_TIMEOUT => $this->frist,
             CURLOPT_CONNECTTIMEOUT => 15,
         ]);
         $body = curl_exec($ch);

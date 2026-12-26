@@ -292,6 +292,9 @@ function menueGruppen(array $org): array
         $fibu[] = ['Bilanz', 'fibu/bilanz.php', 'fibu', 'fibu/bilanz.php'];
         $fibu[] = ['GuV', 'fibu/guv.php', 'fibu', 'fibu/guv.php'];
     }
+    if ($modus !== null) {
+        $fibu[] = ['Kassenbuch', 'fibu/kassenbuch.php', 'fibu', 'fibu/kassenbuch.php'];
+    }
     $app = fn(string $schluessel, string $text) => [$text, $schluessel . '/index.php', $schluessel, null];
     $verein = Apps::hatPaket($org['paket'] ?? null, 'verein');
     if ($verein) {
@@ -309,7 +312,7 @@ function menueGruppen(array $org): array
             ['finanzen', 'Finanzen', null, [...$fibu, $app('rechnungen', 'Rechnungen'), ['Einkauf', null, '', null], $app('lieferanten', 'Lieferanten'), $app('anfragen', 'Anfragen'), $app('ausschreibungen', 'Ausschreibungen'), $app('bestellungen', 'Bestellungen'), $app('eingangsrechnungen', 'Eingangsrechnungen'), $app('vertraege', 'Verträge'), $app('ausgaben', 'Ausgaben')]],
             // Gruppen nach Fachbereich: Finanzen, Vertrieb, Arbeit (agile Projekte liegen unter Projekte)
             ['vertrieb', 'Vertrieb', null, [$app('crm', 'CRM'), $app('marketing', 'Marketing')]],
-            ['arbeit', 'Arbeit', null, [$app('projekte', 'Projekte'), $app('fahrtenbuch', 'Fahrtenbuch'), $app('personal', 'Personal')]],
+            ['arbeit', 'Arbeit', null, [$app('projekte', 'Projekte'), $app('fahrtenbuch', 'Fahrtenbuch'), $app('reisekosten', 'Reisekosten'), $app('personal', 'Personal')]],
         ];
     }
     // Kontakte (Kunden, Lieferanten, Partner) gehört zu keinem Fachbereich und steht eigenständig direkt nach der Übersicht
@@ -320,7 +323,7 @@ function menueGruppen(array $org): array
     // Controlling ist eine eigene Kategorie
     $gruppen[] = ['controlling', 'Controlling', null, array_map(fn($a) => $app($a, Apps::SCHALTBAR[$a][0]), Apps::NUR_FREIGABE)];
     // Werkzeuge: kleine Hilfsmittel, die in jeder Organisation enthalten sind (Apps::IMMER)
-    $gruppen[] = ['werkzeuge', 'Werkzeuge', null, [['Taschenrechner', 'werkzeuge/taschenrechner.php', 'taschenrechner', 'werkzeuge/taschenrechner.php'], ['Tabellenkalkulation', 'tabellen/index.php', 'tabellen', 'tabellen/index.php'], ['Notizblock', 'notizen/index.php', 'notizen', 'notizen/index.php'], ['To-Do-Liste', 'todos/index.php', 'todos', 'todos/index.php']]];
+    $gruppen[] = ['werkzeuge', 'Werkzeuge', null, [['Taschenrechner', 'werkzeuge/taschenrechner.php', 'taschenrechner', 'werkzeuge/taschenrechner.php'], ['Tabellenkalkulation', 'tabellen/index.php', 'tabellen', 'tabellen/index.php'], ['Notizblock', 'notizen/index.php', 'notizen', 'notizen/index.php'], ['To-Do-Liste', 'todos/index.php', 'todos', 'todos/index.php'], ['Kalender', 'kalender/index.php', 'kalender', 'kalender/index.php']]];
     $gruppen[] = ['workflows', 'Workflows', 'workflows/index.php', []];
     // Kommunikation ist immer freigeschaltet (Schlüssel „kommunikation“ für alle Einträge); Apps per MCP/API kommen unter Konnektoren dazu
     $gruppen[] = ['kommunikation', 'Kommunikation', null, [
@@ -337,13 +340,16 @@ function menueAktiv(array $eintrag, string $app): bool
 {
     $seite = ltrim(substr((string)realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')), strlen((string)realpath(KBS_WURZEL))), '\\/');
     $seite = str_replace('\\', '/', $seite);
+    if ($eintrag[3] === 'kalender/index.php') {
+        return in_array($seite, ['kalender/index.php', 'kalender/termin.php'], true);
+    }
     if ($eintrag[3] === 'kommunikation/briefe.php') {
         return in_array($seite, ['kommunikation/briefe.php', 'kommunikation/brief.php'], true);
     }
     if ($eintrag[3] !== null && $eintrag[3] !== 'fibu/index.php') {
         return $seite === $eintrag[3];
     }
-    $andere = ['fibu/bilanz.php', 'fibu/guv.php', 'kommunikation/konnektoren.php', 'kommunikation/briefe.php', 'kommunikation/brief.php'];
+    $andere = ['fibu/bilanz.php', 'fibu/guv.php', 'fibu/kassenbuch.php', 'kommunikation/konnektoren.php', 'kommunikation/briefe.php', 'kommunikation/brief.php'];
     return $eintrag[2] === $app && !in_array($seite, $andere, true);
 }
 

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Client für OpenAI-kompatible Chat-Completions-Schnittstellen (offene Modelle bei Amazon Bedrock über bedrock-mantle,
+ * Client für OpenAI-kompatible Chat-Completions-Schnittstellen (OpenAI, Mistral, offene Modelle bei Amazon Bedrock über bedrock-mantle,
  * eigener Server mit Ollama/vLLM). Übersetzt das interne Format des Agents (KiModell) in Nachrichten mit
  * tool_calls und zurück. curl ohne Composer; der Transport ist austauschbar, damit Tests ohne Netz laufen.
  */
@@ -23,7 +23,7 @@ final class KiClient implements KiModell
     private $transport;
 
     public function __construct(private string $anbieter, private string $basisUrl, private string $schluessel, ?callable $transport = null,
-        private ?string $festeIp = null)
+        private ?string $festeIp = null, private int $frist = 170)
     {
         $this->transport = $transport ?? [$this, 'senden'];
     }
@@ -33,9 +33,12 @@ final class KiClient implements KiModell
         $koerper = [
             'model' => (string)$anfrage['model'],
             'messages' => self::nachrichten((string)($anfrage['system'] ?? ''), $anfrage['messages'] ?? []),
-            'tools' => self::werkzeuge($anfrage['tools'] ?? []),
-            'tool_choice' => 'auto',
         ];
+        // Ohne Werkzeuge (Entwürfe, Test des Zugangs) beide Felder weglassen: Nicht jeder Anbieter nimmt eine leere Liste an
+        if (!empty($anfrage['tools'])) {
+            $koerper['tools'] = self::werkzeuge($anfrage['tools']);
+            $koerper['tool_choice'] = 'auto';
+        }
         if ($this->anbieter === 'openai') {
             // Die neuen GPT-Modelle kennen nur max_completion_tokens
             $koerper['max_completion_tokens'] = self::MAX_TOKENS_OPENAI;
@@ -55,13 +58,15 @@ final class KiClient implements KiModell
         return $antwort;
     }
 
-    /** Aktuelle Modellnamen des Anbieters (GET /models), sortiert; bei OpenRouter nur Open-Weight-Modelle mit Werkzeugaufrufen. */
+    /** Aktuelle Modellnamen des Anbieters (GET /models), sortiert; bei OpenRouter nur Open-Weight-Modelle, bei Mistral nur Chat-Modelle, jeweils mit Werkzeugaufrufen. */
     public function modelle(): array
     {
         $daten = $this->aufruf('GET', '/models', null);
         $liste = array_filter($daten['data'] ?? [], 'is_array');
         if ($this->anbieter === 'openrouter') {
             $liste = array_filter($liste, [self::class, 'openWeightMitWerkzeugen']);
+        } elseif ($this->anbieter === 'mistral') {
+            $liste = array_filter($liste, [self::class, 'mistralChat']);
         }
         $namen = array_values(array_filter(array_map(fn($m) => (string)($m['id'] ?? ''), $liste), fn($n) => $n !== ''));
         sort($namen, SORT_NATURAL | SORT_FLAG_CASE);
@@ -79,9 +84,16 @@ final class KiClient implements KiModell
             && !str_ends_with((string)($m['id'] ?? ''), ':free');
     }
 
+    /** Eintrag der Modellliste von Mistral: Chat mit Werkzeugaufrufen (fehlende Angaben gelten als geeignet), keine Labs-Modelle. */
+    public static function mistralChat(array $m): bool
+    {
+        $kann = (array)($m['capabilities'] ?? []);
+        return ($kann['completion_chat'] ?? true) && ($kann['function_calling'] ?? true) && !KiAnbieter::mistralLabs((string)($m['id'] ?? ''));
+    }
+
     // ---------- Übersetzung ----------
 
-    /** Werkzeug-IDs auf 9 Zeichen [a-z0-9] bringen (manche Anbieter verlangen dieses Format; einheitlich für alle Anbieter). */
+    /** Werkzeug-IDs auf 9 Zeichen [a-z0-9] bringen (das Format von Mistral; einheitlich für alle Anbieter). */
     private static function id(string $id): string
     {
         return substr(hash('sha256', $id), 0, 9);
@@ -184,7 +196,9 @@ final class KiClient implements KiModell
         $antwort = json_decode($ergebnis['body'], true);
         if ($ergebnis['status'] !== 200 || !is_array($antwort)) {
             $name = KiAnbieter::name($this->anbieter);
-            $text = is_array($antwort) ? (string)($antwort['error']['message'] ?? $antwort['message'] ?? $antwort['detail'] ?? '') : '';
+            $text = is_array($antwort) ? ($antwort['error']['message'] ?? $antwort['message'] ?? $antwort['detail'] ?? '') : '';
+            // Mistral meldet Eingabefehler als Liste
+            $text = is_string($text) ? $text : (string)json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             throw new EingabeFehler(match (true) {
                 in_array($ergebnis['status'], [401, 403], true) => "Der hinterlegte Schlüssel für {$name} wird abgelehnt. Bitte unter Einstellungen → KI-Assistent prüfen.",
                 $ergebnis['status'] === 402 => "{$name}: Das Guthaben ist aufgebraucht oder das Ausgabenlimit des Schlüssels ist erreicht.",
@@ -208,7 +222,7 @@ final class KiClient implements KiModell
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_TIMEOUT => 170,
+            CURLOPT_TIMEOUT => $this->frist,
             CURLOPT_CONNECTTIMEOUT => 15,
         ];
         if ($daten !== null) {

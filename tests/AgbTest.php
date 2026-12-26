@@ -37,7 +37,7 @@ $p4 = implode(' ', $agbP['§ 4 Kostenloser Testzeitraum']);
 pruefe(str_contains($p4, 'ohne weitere Frist löschen') && str_contains($p4, 'über die Exportfunktion'), 'AGB § 4: Export selbst, Löschung ohne Frist');
 pruefe(str_contains(implode(' ', $agbP['§ 12 Daten des Kunden, Export und Löschung']), '§ 4 Abs. 2'), 'AGB § 12 verweist auf die Ausnahme');
 pruefe(str_contains(implode(' ', Avv::abschnitte()['§ 10 Rückgabe und Löschung']), 'ohne weitere Frist löschen'), 'AVV § 10 nennt die Ausnahme');
-pruefe(Agb::STAND === '14. Dezember 2026' && Avv::STAND === '21. Dezember 2026', 'Stand der Vertragstexte angehoben');
+pruefe(Agb::STAND === '25. Dezember 2026' && Avv::STAND === '25. Dezember 2026', 'Stand der Vertragstexte angehoben');
 
 // Verbundene Dienste und Websuche: eigener Zugang des Kunden bzw. Übermittlung auf Weisung, keine Unterauftragsverarbeiter
 $p5 = implode(' ', Avv::abschnitte()['§ 5 Unterauftragsverarbeiter']);
@@ -77,3 +77,11 @@ pruefe(str_contains($anlage1, 'Firmenpostfächer') && str_contains($anlage1, 'Zu
 pruefe(str_contains($anlage1, 'gelesene Mailinhalte an das gewählte KI-Modell'), 'AVV Anlage 1: Mailinhalte gehen an das KI-Modell');
 $hilfe = SuiteHilfe::suchen('Firmenpostfach einrichten');
 pruefe(($hilfe[0]['thema'] ?? '') === 'Firmenpostfach' && str_contains($hilfe[0]['text'], 'Mein Profil') && str_contains($hilfe[0]['text'], 'Benutzer-Postfächer'), 'Hilfe erklärt das Firmenpostfach');
+
+// App „Reisekosten“: in beiden Paketen der AGB und in den Anlagen der AVV
+$agbText = implode("\n", array_merge(...array_values(Agb::paragraphen())));
+$avvText = implode("\n", array_merge(...array_values(Avv::abschnitte())));
+pruefe(substr_count($agbText, 'Reisekosten') === 2, 'AGB nennen die Reisekosten in beiden Paketen');
+foreach (['Reisekostendaten:', 'Fahrer, Reisende', 'Fahrtenbuch und Reisekosten', 'nur ihre eigenen Abrechnungen', 'sichtbar; Belege werden verschlüsselt'] as $teil) {
+    pruefe(str_contains($avvText, $teil), "AVV enthält: $teil");
+}

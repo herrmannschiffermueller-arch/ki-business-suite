@@ -4,17 +4,22 @@ declare(strict_types=1);
 /**
  * Geschäftsbrief als PDF nach DIN 5008 Form B (passend für das Fensterkuvert). Maße in mm ab Blattoberkante bzw.
  * linker Kante. Aussehen und Fußzeile kommen aus der Briefvorlage, die Unterschrift nur beim Verfasser selbst.
+ *
+ * Die Versandfassung für die Briefdienste ($versand) bettet die Schriften ein und hält die Sperrzonen von Pingen ein
+ * (die strengeren der beiden Dienste): Seite 1 bleibt zwischen 20/40 und 109,5/87,5 mm bis auf die Anschrift frei,
+ * ringsum 5 mm und unten links 15 mm. Deshalb ohne Kopfband, Absenderzeile und Faltmarken; Briefpapier wird beschnitten.
  */
 final class BriefPdf
 {
     private const PT = 2.834645; // 1 mm in PDF-Punkten
+    public const SCHRIFTEN = 'assets/fonts/pdf';
 
     public static function dateiname(array $brief): string
     {
         return Archiv::sichererDateiname('Brief-' . $brief['datum'] . '-' . (trim($brief['betreff']) !== '' ? trim($brief['betreff']) : 'ohne Betreff') . '.pdf');
     }
 
-    public static function erzeugen(PDO $pdo, array $org, array $brief, int $handelnder): string
+    public static function erzeugen(PDO $pdo, array $org, array $brief, int $handelnder, bool $versand = false): string
     {
         $verfasser = (int)($brief['benutzer_id'] ?? 0);
         $name = '';
@@ -24,7 +29,7 @@ final class BriefPdf
             $name = (string)$stmt->fetchColumn();
         }
         $bild = !empty($brief['unterschrift']) && $verfasser === $handelnder ? Unterschrift::tempPfad($pdo, (int)$org['id'], $verfasser) : null;
-        return self::zeichnen($pdo, $org, $brief, (new BriefVorlage($pdo, (int)$org['id']))->laden(), $name, $bild);
+        return self::zeichnen($pdo, $org, $brief, (new BriefVorlage($pdo, (int)$org['id']))->laden(), $name, $bild, $versand);
     }
 
     /** Musterbrief für die Vorschau der Briefvorlage, ohne Unterschriftbild. */
@@ -39,7 +44,7 @@ final class BriefPdf
         ], array_replace(BriefVorlage::standard(), $vorlage), 'Max Beispiel', null);
     }
 
-    private static function zeichnen(PDO $pdo, array $org, array $brief, array $v, string $verfasser, ?string $unterschrift): string
+    private static function zeichnen(PDO $pdo, array $org, array $brief, array $v, string $verfasser, ?string $unterschrift, bool $versand = false): string
     {
         $mm = fn(float $wert): float => $wert * self::PT;
         $oben = fn(float $wert): float => 842 - $wert * self::PT;
@@ -57,11 +62,28 @@ final class BriefPdf
         $breite = $rechts - $links;
 
         $pdf = new MinimalPdf();
+        if ($versand) {
+            $pdf->schriftenEinbetten(KBS_WURZEL . '/' . self::SCHRIFTEN);
+        }
         $pdf->addPage();
+        // Versandfassung: Briefpapier nur innerhalb der Ränder, auf Seite 1 nicht in der Sperrzone
+        $blatt = function (string $bild, bool $erste) use ($pdf, $versand, $mm, $oben): void {
+            if ($versand) {
+                $pdf->beschneidenBeginn([
+                    [$mm(5), $mm(5), 595 - $mm(10), 842 - $mm(10)],
+                    [$mm(5), $mm(5), $mm(10), $mm(10)],
+                    ...($erste ? [[$mm(20), $oben(87.5), $mm(89.5), $mm(47.5)]] : []),
+                ]);
+            }
+            $pdf->bild($bild, 0, 0, 595, 842);
+            if ($versand) {
+                $pdf->beschneidenEnde();
+            }
+        };
         if ($papier !== null) {
-            $pdf->bild($papier, 0, 0, 595, 842);
+            $blatt($papier, true);
         } else {
-            if ($v['kopfband']) {
+            if ($v['kopfband'] && !$versand) {
                 $pdf->farbFlaeche(0, 806, 595, 36, $farben['primaer']);
                 $pdf->farbFlaeche(0, 803, 595, 3, $farben['akzent']);
             }
@@ -79,12 +101,13 @@ final class BriefPdf
                 }
             }
             if ($v['kopfband']) {
-                $pdf->textFarbe(Themen::textFarbe($farben['primaer']));
-                $logoLinks ? $pdf->textRechts((string)$org['name'], $rechts, 819, $g(12), true) : $pdf->text((string)$org['name'], $links, 819, $g(12), true);
+                $pdf->textFarbe($versand ? '#1f2430' : Themen::textFarbe($farben['primaer']));
+                $hoehe = $versand ? 808 : 819;
+                $logoLinks ? $pdf->textRechts((string)$org['name'], $rechts, $hoehe, $g(12), true) : $pdf->text((string)$org['name'], $links, $hoehe, $g(12), true);
             }
         }
 
-        if ($v['absenderzeile']) {
+        if ($v['absenderzeile'] && !$versand) {
             $pdf->textFarbe('#6b7280');
             // Passt die Zeile nicht ins Fenster: kleiner setzen, notfalls kürzen
             $absender = implode(' · ', array_filter([$org['name'], $org['strasse'], trim($org['plz'] . ' ' . $org['ort'])]));
@@ -97,7 +120,8 @@ final class BriefPdf
         }
         $pdf->textFarbe('#1f2430');
         foreach (explode("\n", (string)$brief['empfaenger']) as $i => $zeile) {
-            $pdf->text($zeile, $links, $oben(66.5 + 4.23 * $i), Briefe::ANSCHRIFT_GROESSE);
+            // In der Versandfassung höher: sechs Zeilen müssen über 85,5 mm enden
+            $pdf->text($zeile, $links, $oben(($versand ? 63.5 : 66.5) + 4.23 * $i), Briefe::ANSCHRIFT_GROESSE);
         }
 
         $yInfo = $oben(53);
@@ -113,10 +137,10 @@ final class BriefPdf
         }
 
         $y = $oben(103.5);
-        $neueSeite = function () use ($pdf, &$y, $papierFolge, $oben, $v): void {
+        $neueSeite = function () use ($pdf, &$y, $papierFolge, $oben, $v, $blatt): void {
             $pdf->addPage();
             if ($papierFolge !== null) {
-                $pdf->bild($papierFolge, 0, 0, 595, 842);
+                $blatt($papierFolge, false);
             }
             $pdf->textFarbe('#1f2430');
             $y = $oben($v['rand_oben']);
@@ -192,7 +216,7 @@ final class BriefPdf
         for ($s = 0; $s < $pdf->seitenAnzahl(); $s++) {
             $pdf->waehleSeite($s);
             $pdf->textFarbe('#6b7280');
-            foreach ([105, 148.5, 210] as $marke) {
+            foreach ($versand ? [] : [105, 148.5, 210] as $marke) {
                 $pdf->linie($mm(3), $oben($marke), $mm(7), $oben($marke));
             }
             if ($mitFuss) {
@@ -200,7 +224,7 @@ final class BriefPdf
                 foreach ($fuss as $sp => $zeilen) {
                     $yy = $linienY - 12;
                     foreach (array_filter($zeilen, fn($z) => trim((string)$z) !== '') as $angabe) {
-                        foreach ($pdf->umbrechen((string)$angabe, $sp < 2 ? 150 : 145, $g(7.5)) as $z) {
+                        foreach ($pdf->umbrechenAdresse((string)$angabe, $sp < 2 ? 150 : 145, $g(7.5)) as $z) {
                             $pdf->text($z, $links + $sp * 160, $yy, $g(7.5));
                             $yy -= $g(9);
                         }

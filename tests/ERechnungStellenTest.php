@@ -21,15 +21,15 @@ pruefe($archiv->zuBezug('rechnung', $id) === [], 'Nichts archiviert');
 $daten['strasse'] = 'Platz 2';
 $kon->speichern($firma, $daten);
 $id = $neu($firma); // Empfängerzeilen der Rechnung mit der nachgetragenen Anschrift
-pruefe($rech->stellen($id) === 'RE-0001-' . date('Y'), 'Erste Nummer noch frei');
+pruefe($rech->stellen($id) === 'RE-00001-' . date('Y'), 'Erste Nummer noch frei');
 $r = $rech->nachId($id);
 pruefe((string)$r['e_xml'] !== '' && (string)$r['e_stand'] !== '', 'XML und Stammdatenstand gespeichert');
 $x = $e->xml($id);
-pruefe(str_contains($x, '<ram:ID>RE-0001-' . date('Y') . '</ram:ID>') && str_contains($x, '<ram:GrandTotalAmount>238.00</ram:GrandTotalAmount>'), 'XML mit Nummer und Betrag');
+pruefe(str_contains($x, '<ram:ID>RE-00001-' . date('Y') . '</ram:ID>') && str_contains($x, '<ram:GrandTotalAmount>238.00</ram:GrandTotalAmount>'), 'XML mit Nummer und Betrag');
 $roh = (string)hex2bin((string)$pdo->query("SELECT HEX(e_xml) FROM kbs_rechnungen WHERE id = $id")->fetchColumn());
 pruefe(str_starts_with($roh, 'kbs1:'), 'XML liegt verschlüsselt in der Datenbank');
 pruefe($xmlDateien($id) === 1 && count($archiv->zuBezug('rechnung', $id)) === 2, 'PDF und XML im Archiv');
-pruefe($e->dateiname($r) === 'RE-0001-' . date('Y') . '.xml', 'Dateiname');
+pruefe($e->dateiname($r) === 'RE-00001-' . date('Y') . '.xml', 'Dateiname');
 $kon->speichern($firma, ['ort' => 'Anderswo'] + $daten);
 pruefe($e->xml($id) === $x, 'XML bleibt unverändert');
 pruefe($xmlDateien($id) === 1, 'Wiederholter Abruf archiviert nicht erneut');
@@ -57,7 +57,7 @@ $g = $rech->gutschriftAnlegen($id, 5000, 'Nachlass', date('Y-m-d'));
 $rech->stellen($g);
 $gx = $e->xml($g);
 pruefe(str_contains($gx, '<ram:TypeCode>381</ram:TypeCode>') && str_contains($gx, '<ram:GrandTotalAmount>59.50</ram:GrandTotalAmount>')
-    && str_contains($gx, 'RE-0001-' . date('Y')), 'Gutschrift als 381 mit positivem Betrag und Bezug');
+    && str_contains($gx, 'RE-00001-' . date('Y')), 'Gutschrift als 381 mit positivem Betrag und Bezug');
 
 // Vor dem Umstieg gestellte Rechnung (ohne Stand)
 $id3 = $neu($firma);

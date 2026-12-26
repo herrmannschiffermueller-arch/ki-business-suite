@@ -59,6 +59,7 @@ if (istPost() && $_POST === [] && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
 
 $titel = 'Briefvorlage';
 $unter = 'briefvorlage';
+$zusatzSkripte = ['js/briefpapier.js'];
 require __DIR__ . '/../includes/kopf.php';
 
 // Ein Schalter sendet immer einen Wert: erst „0“, das angehakte Kästchen überschreibt ihn mit „1“
@@ -68,7 +69,7 @@ $haken = function (string $name, string $label) use ($w): string {
 };
 ?>
 <?php if ($fehler !== ''): ?><div class="hinweis hinweis-fehler mb-5 max-w-4xl" role="alert"><?= e($fehler) ?></div><?php endif; ?>
-<p class="mb-5 max-w-[62ch] text-pretty text-leise">So sehen eure Geschäftsbriefe aus (Anschrift passend für das Fensterkuvert). Änderungen gelten für alle neu erzeugten PDFs; versendete Fassungen bleiben, wie sie waren.</p>
+<p class="mb-5 text-pretty text-justify hyphens-auto text-leise min-[1640px]:[text-align-last:justify]">So sehen eure Geschäftsbriefe aus (Anschrift passend für das Fensterkuvert). Änderungen gelten für alle neu erzeugten PDFs; versendete Fassungen bleiben, wie sie waren.</p>
 <form method="post" enctype="multipart/form-data" class="max-w-4xl space-y-6">
   <?= csrfFeld() ?>
   <input type="hidden" name="MAX_FILE_SIZE" value="<?= BriefPapier::MAX_BYTES ?>">
@@ -100,7 +101,7 @@ $haken = function (string $name, string $label) use ($w): string {
   <section class="karte">
     <div class="karte-kopf"><h2 class="karte-titel">Briefpapier</h2></div>
     <div class="karte-inhalt space-y-5">
-      <p class="max-w-[62ch] text-pretty text-sm text-leise">Nur JPG (RGB) im Format A4 hoch, mindestens <?= BriefPapier::MIN_BREITE ?> × <?= BriefPapier::MIN_HOEHE ?> Pixel, höchstens 3 MB je Datei und <?= BriefPapier::MAX_JE_TAG ?> neue Dateien innerhalb von 24 Stunden. Mit Briefpapier entfallen Kopfband und Logo.</p>
+      <p class="text-pretty text-justify hyphens-auto text-sm text-leise min-[1640px]:[text-align-last:justify]">JPG, PDF oder Word (DOCX) im Format A4 hoch. Aus PDF und Word wird die erste Seite in deinem Browser in ein Bild umgewandelt. JPG in RGB, mindestens <?= BriefPapier::MIN_BREITE ?> × <?= BriefPapier::MIN_HOEHE ?> Pixel, höchstens 3 MB; höchstens <?= BriefPapier::MAX_JE_TAG ?> neue Dateien innerhalb von 24 Stunden. Mit Briefpapier entfallen Kopfband und Logo.</p>
       <div class="grid gap-x-8 gap-y-5 sm:grid-cols-2">
         <?php foreach ($blaetter as $schluessel => [$bezeichnung, $feld]): $id = $w[$schluessel]; $pfad = $papier->pfad($id); ?>
           <fieldset class="min-w-0">
@@ -114,7 +115,7 @@ $haken = function (string $name, string $label) use ($w): string {
               <p class="py-1.5 text-sm"><?= $schluessel === 'briefpapier_seite1' ? 'Kein Briefpapier.' : 'Kein Briefpapier, Folgeseiten bleiben weiß.' ?></p>
             <?php endif; ?>
             <label class="label mt-2" for="f-<?= $feld ?>"><?= $id !== null ? 'Durch neue Datei ersetzen' : 'Datei hochladen' ?><span class="sr-only"> (<?= e($bezeichnung) ?>)</span></label>
-            <input class="input h-auto py-2" id="f-<?= $feld ?>" type="file" name="<?= $feld ?>" accept="image/jpeg">
+            <input class="input h-auto py-2" id="f-<?= $feld ?>" type="file" name="<?= $feld ?>" accept="image/jpeg,.jpg,.jpeg,application/pdf,.pdf,.docx" data-briefpapier>
           </fieldset>
         <?php endforeach; ?>
       </div>

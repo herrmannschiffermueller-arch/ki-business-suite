@@ -100,7 +100,7 @@ $wfA->ausfuehren($lid, ['mit_mail' => true] + $p['mail'], $adminA, 'Admin wf-a')
 $l = $wfA->lauf($lid);
 $r = $rech->nachId($rid);
 pruefe($l['status'] === 'fehler' && $l['schritte']['mail']['status'] === 'fehler' && str_contains((string)$l['schritte']['mail']['meldung'], 'SMTP'), 'Versandfehler hält den Lauf mit Meldung an');
-pruefe($r['status'] === 'offen' && preg_match('/^RE-0001-\d{4}$/', (string)$r['nummer']) === 1 && $l['schritte']['stellen']['status'] === 'erledigt'
+pruefe($r['status'] === 'offen' && preg_match('/^RE-00001-\d{4}$/', (string)$r['nummer']) === 1 && $l['schritte']['stellen']['status'] === 'erledigt'
     && $l['schritte']['buchen']['status'] === 'erledigt' && $l['schritte']['archiv']['status'] === 'erledigt', 'Gestellt, gebucht und archiviert trotz Versandfehler');
 $fb = $dp->buchung((int)$r['forderung_buchung_id']);
 $nr = array_column($fb['zeilen'], 'nummer');
@@ -121,7 +121,7 @@ pruefe(count($mails) === 1 && $mails[0]['an'] === 'eva@kunde.test' && $mails[0][
     'Mail an die Ansprechpartnerin mit Nummer, ohne Abmeldelink');
 pruefe(($mails[0]['anhaenge'][0]['name'] ?? '') === $r['nummer'] . '.pdf' && str_starts_with((string)$mails[0]['anhaenge'][0]['inhalt'], '%PDF'), 'Rechnungs-PDF als Anhang');
 pruefe($r['versendet_an'] === 'eva@kunde.test' && $r['versendet_am'] !== null, 'Versand an der Rechnung vermerkt');
-pruefe((int)$pdo->query("SELECT COUNT(*) FROM kbs_dp_buchungen WHERE org_id = $a")->fetchColumn() === 1 && $r['nummer'] === 'RE-0001-' . substr($r['datum'], 0, 4),
+pruefe((int)$pdo->query("SELECT COUNT(*) FROM kbs_dp_buchungen WHERE org_id = $a")->fetchColumn() === 1 && $r['nummer'] === 'RE-00001-' . substr($r['datum'], 0, 4),
     'Wiederholung stellt und bucht nicht noch einmal');
 pruefe(count(array_filter($crmA->aktivitaeten($ch), fn($x) => $x['art'] === 'mail')) === 1, 'CRM-Verlauf vermerkt den Versand');
 pruefe((int)$pdo->query("SELECT COUNT(*) FROM kbs_archiv WHERE org_id = $a")->fetchColumn() === $archivVorher + 1

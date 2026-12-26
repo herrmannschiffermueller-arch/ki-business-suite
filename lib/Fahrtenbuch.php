@@ -33,58 +33,6 @@ final class Fahrtenbuch
 
     // ---------- Einstellungen ----------
 
-    /** @return array{km_satz:int, vma_8h:int, vma_24h:int, reisekosten:string, euer_konto_id:?int} */
-    public function einstellungen(): array
-    {
-        $stmt = $this->pdo->prepare('SELECT km_satz, vma_8h, vma_24h, reisekosten, euer_konto_id FROM kbs_fahrt_einstellungen WHERE org_id = ?');
-        $stmt->execute([$this->orgId]);
-        $z = $stmt->fetch();
-        if (!$z) {
-            return self::STANDARD;
-        }
-        return ['km_satz' => (int)$z['km_satz'], 'vma_8h' => (int)$z['vma_8h'], 'vma_24h' => (int)$z['vma_24h'], 'reisekosten' => (string)$z['reisekosten'],
-            'euer_konto_id' => $z['euer_konto_id'] !== null ? (int)$z['euer_konto_id'] : null];
-    }
-
-    /** Speichert Kilometersatz („0,38“), Pauschalen („14,00“, „28,00“), Standard der Reisekosten und das EÜR-Konto. */
-    public function einstellungenSpeichern(array $d): void
-    {
-        $betrag = function (string $feld, string $name, int $max) use ($d): int {
-            $text = trim((string)($d[$feld] ?? ''));
-            try {
-                $cent = Geld::parse($text === '' ? 'x' : $text);
-            } catch (EingabeFehler) {
-                throw new EingabeFehler("Bitte bei „{$name}“ einen Betrag angeben, z. B. " . ($feld === 'km_satz' ? '0,38' : '14,00') . '.');
-            }
-            if ($cent < 0 || $cent > $max) {
-                throw new EingabeFehler("„{$name}“ muss zwischen 0,00 und " . Geld::format($max) . ' € liegen.');
-            }
-            return $cent;
-        };
-        $km = $betrag('km_satz', 'Kosten je km', 500);
-        $v8 = $betrag('vma_8h', 'Pauschale ab 8 Stunden', 20000);
-        $v24 = $betrag('vma_24h', 'Pauschale für 24 Stunden', 20000);
-        $modus = (string)($d['reisekosten'] ?? 'pauschal');
-        if (!in_array($modus, ['pauschal', 'einzeln'], true)) {
-            throw new EingabeFehler('Bitte wählen, wie Reisekosten standardmäßig abgerechnet werden.');
-        }
-        $konto = (int)($d['euer_konto_id'] ?? 0);
-        if ($konto > 0 && (new Euer($this->pdo, $this->orgId))->konto($konto) === null) {
-            throw new EingabeFehler('Das gewählte Konto der EÜR gibt es nicht.');
-        }
-        $this->pdo->prepare('INSERT INTO kbs_fahrt_einstellungen (org_id, km_satz, vma_8h, vma_24h, reisekosten, euer_konto_id) VALUES (?, ?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE km_satz = VALUES(km_satz), vma_8h = VALUES(vma_8h), vma_24h = VALUES(vma_24h), reisekosten = VALUES(reisekosten), euer_konto_id = VALUES(euer_konto_id)')
-            ->execute([$this->orgId, $km, $v8, $v24, $modus, $konto > 0 ? $konto : null]);
-    }
-
-    /** Kilometersatz als Text, z. B. „0,38 €“. */
-    public static function satzText(int $cent): string
-    {
-        return Geld::format($cent, true);
-    }
-
-    // ---------- Fahrzeuge und Fahrer ----------
-
     public function fahrzeuge(bool $nurAktive = false): array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM kbs_fahrzeuge WHERE org_id = ?' . ($nurAktive ? ' AND aktiv = 1' : ''));
@@ -342,7 +290,7 @@ final class Fahrtenbuch
 
     /**
      * Prüft und berechnet eine Fahrt (ohne Datenbank-Schreiben). $d: datum, fahrzeug_id, fahrer_id, art, km_start, km_ende,
-     * start_ort, ziel, zweck, partner, abfahrt, rueckkehr, ohne_uebernachtung, fruehstueck, mittag, abend, reisekosten.
+     * start_ort, ziel, zweck, partner.
      */
     public function pruefen(array $d, ?array $alt = null): array
     {
@@ -380,195 +328,60 @@ final class Fahrtenbuch
         }
         $w = ['datum' => $datum, 'fahrzeug_id' => (int)$fz['id'], 'fahrer_id' => (int)$fa['id'], 'art' => $art, 'km_start' => $kmStart, 'km_ende' => $kmEnde]
             + $texte + ['abfahrt' => null, 'rueckkehr' => null, 'ohne_uebernachtung' => 0, 'fruehstueck' => 0, 'mittag' => 0, 'abend' => 0,
-                'reisekosten' => 'keine', 'fahrtkosten' => 0, 'verpflegung' => 0];
-        $e = $this->einstellungen();
-        $w['km_satz'] = $alt !== null ? (int)$alt['km_satz'] : $e['km_satz'];
-        if ($art === 'privat') {
-            return $w + ['fahrer_art' => $fa['art']];
-        }
-        if ($texte['ziel'] === '' || $texte['zweck'] === '') {
+                'reisekosten' => 'keine', 'fahrtkosten' => 0, 'verpflegung' => 0, 'km_satz' => 0];
+        if ($art === 'dienst' && ($texte['ziel'] === '' || $texte['zweck'] === '')) {
             throw new EingabeFehler('Für eine Dienstfahrt bitte Ziel und Zweck angeben (Pflicht für das Finanzamt).');
         }
-        $w['fahrtkosten'] = $fz['halter'] === 'privat' ? ($kmEnde - $kmStart) * $w['km_satz'] : 0;
-        $reisekosten = (string)($d['reisekosten'] ?? $e['reisekosten']);
-        if (!isset(self::REISEKOSTEN[$reisekosten])) {
-            throw new EingabeFehler('Bitte wählen, wie die Reisekosten abgerechnet werden.');
-        }
-        $w['reisekosten'] = $reisekosten;
-        $w['abfahrt'] = self::zeitpunkt((string)($d['abfahrt'] ?? ''), 'die Abfahrt');
-        $w['rueckkehr'] = self::zeitpunkt((string)($d['rueckkehr'] ?? ''), 'die Rückkehr');
-        if ($reisekosten === 'pauschal' && ($w['abfahrt'] === null || $w['rueckkehr'] === null)) {
-            throw new EingabeFehler('Für die Pauschalen bitte Abfahrt und Rückkehr mit Uhrzeit angeben.');
-        }
-        if ($w['abfahrt'] !== null && $w['rueckkehr'] !== null) {
-            if ($w['rueckkehr'] <= $w['abfahrt']) {
-                throw new EingabeFehler('Die Rückkehr muss nach der Abfahrt liegen.');
+        // Altbestand: Beträge früherer Fahrten bleiben stehen, neue Fahrten haben keine (Abrechnung in „Reisekosten“)
+        if ($alt !== null && $art === 'dienst' && $alt['art'] === 'dienst') {
+            foreach (['abfahrt', 'rueckkehr', 'ohne_uebernachtung', 'fruehstueck', 'mittag', 'abend', 'reisekosten', 'fahrtkosten', 'verpflegung', 'km_satz'] as $feld) {
+                $w[$feld] = $alt[$feld];
             }
-            if (substr($w['abfahrt'], 0, 10) !== $datum) {
-                throw new EingabeFehler('Die Abfahrt muss am Tag der Fahrt liegen.');
-            }
-            if ((new DateTimeImmutable($w['rueckkehr']))->getTimestamp() - (new DateTimeImmutable($w['abfahrt']))->getTimestamp() > 92 * 86400) {
-                throw new EingabeFehler('Eine Dienstreise darf hier höchstens 3 Monate dauern.');
-            }
-        }
-        $w['ohne_uebernachtung'] = !empty($d['ohne_uebernachtung']) ? 1 : 0;
-        foreach (['fruehstueck', 'mittag', 'abend'] as $m) {
-            $n = trim((string)($d[$m] ?? '0'));
-            if (!preg_match('/^\d{1,2}$/', $n === '' ? '0' : $n)) {
-                throw new EingabeFehler('Bitte die Zahl der gestellten Mahlzeiten als ganze Zahl angeben.');
-            }
-            $w[$m] = (int)$n;
-        }
-        if ($reisekosten === 'pauschal') {
-            $w['verpflegung'] = self::verpflegung($w['abfahrt'], $w['rueckkehr'], $w['ohne_uebernachtung'] === 1, $w['fruehstueck'], $w['mittag'], $w['abend'], $e['vma_8h'], $e['vma_24h']);
         }
         return $w + ['fahrer_art' => $fa['art']];
     }
 
-    /** Legt eine Fahrt an oder ändert sie; bucht Dienstfahrten in die FIBU (bei Änderung Storno und Neubuchung). */
+    /** Warum die Fahrt nicht mehr geändert oder gelöscht werden darf, sonst null. */
+    public function gesperrt(array $fahrt): ?string
+    {
+        if ((string)$fahrt['buchungen'] !== '') {
+            return 'Diese Fahrt ist bereits abgerechnet (in der FIBU gebucht) und lässt sich nicht mehr ändern oder löschen.';
+        }
+        $stmt = $this->pdo->prepare("SELECT r.nummer FROM kbs_reise_posten p JOIN kbs_reisen r ON r.id = p.reise_id
+            WHERE p.org_id = ? AND p.fahrt_id = ? AND r.status IN ('eingereicht', 'freigegeben', 'erledigt')");
+        $stmt->execute([$this->orgId, $fahrt['id']]);
+        $nummer = $stmt->fetchColumn();
+        return $nummer === false ? null : 'Diese Fahrt ist bereits abgerechnet: Sie gehört zur Reisekostenabrechnung ' . $nummer . '.';
+    }
+
+    /** Legt eine Fahrt an oder ändert sie. Die Kosten rechnet und bucht die App „Reisekosten“. */
     public function speichern(?int $id, array $d, ?int $benutzerId = null): int
     {
         $alt = $id !== null ? ($this->fahrt($id) ?? throw new EingabeFehler('Fahrt nicht gefunden.')) : null;
+        if ($alt !== null && ($grund = $this->gesperrt($alt)) !== null) {
+            throw new EingabeFehler($grund);
+        }
         $w = $this->pruefen($d, $alt);
-        $fahrerArt = $w['fahrer_art'];
         unset($w['fahrer_art']);
-        $eigene = !$this->pdo->inTransaction();
-        if ($eigene) {
-            $this->pdo->beginTransaction();
+        $zeile = array_merge($w, Tresor::werteZu($this->orgId, 'kbs_fahrten', array_intersect_key($w, array_flip(['start_ort', 'ziel', 'zweck', 'partner']))));
+        if ($alt === null) {
+            $spalten = [...array_keys($zeile), 'erstellt_von'];
+            $this->pdo->prepare('INSERT INTO kbs_fahrten (org_id, ' . implode(', ', $spalten) . ') VALUES (?, ' . implode(', ', array_fill(0, count($spalten), '?')) . ')')
+                ->execute([$this->orgId, ...array_values($zeile), $benutzerId]);
+            return (int)$this->pdo->lastInsertId();
         }
-        try {
-            $texte = Tresor::werteZu($this->orgId, 'kbs_fahrten', array_intersect_key($w, array_flip(['start_ort', 'ziel', 'zweck', 'partner'])));
-            $zeile = array_merge($w, $texte);
-            if ($alt === null) {
-                $spalten = [...array_keys($zeile), 'erstellt_von'];
-                $this->pdo->prepare('INSERT INTO kbs_fahrten (org_id, ' . implode(', ', $spalten) . ') VALUES (?, ' . implode(', ', array_fill(0, count($spalten), '?')) . ')')
-                    ->execute([$this->orgId, ...array_values($zeile), $benutzerId]);
-                $id = (int)$this->pdo->lastInsertId();
-            } else {
-                $setze = implode(', ', array_map(fn($s) => "$s = ?", array_keys($zeile)));
-                $this->pdo->prepare("UPDATE kbs_fahrten SET $setze WHERE id = ? AND org_id = ?")->execute([...array_values($zeile), $id, $this->orgId]);
-            }
-            $neu = $this->buchungsZeilen($w, $fahrerArt);
-            $bisher = $alt !== null ? $this->buchungsZeilen($alt, $this->fahrer((int)$alt['fahrer_id'])['art'] ?? 'arbeitnehmer') : null;
-            if ($alt === null || $neu !== $bisher || $alt['buchungen'] === '' && $neu !== []) {
-                if ($alt !== null) {
-                    $this->stornieren($alt);
-                }
-                [$buchungArt, $ids] = $this->buchen((int)$id, $w, $fahrerArt, $neu);
-                $this->pdo->prepare('UPDATE kbs_fahrten SET buchung_art = ?, buchungen = ? WHERE id = ? AND org_id = ?')
-                    ->execute([$buchungArt, implode(',', $ids), $id, $this->orgId]);
-            }
-            if ($eigene) {
-                $this->pdo->commit();
-            }
-        } catch (Throwable $ex) {
-            if ($eigene && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
-            throw $ex;
-        }
-        return (int)$id;
+        $setze = implode(', ', array_map(fn($s) => "$s = ?", array_keys($zeile)));
+        $this->pdo->prepare("UPDATE kbs_fahrten SET $setze WHERE id = ? AND org_id = ?")->execute([...array_values($zeile), $id, $this->orgId]);
+        return $id;
     }
 
-    /** Löscht eine Fahrt; ihre FIBU-Buchungen werden storniert. */
     public function loeschen(int $id): void
     {
         $alt = $this->fahrt($id) ?? throw new EingabeFehler('Fahrt nicht gefunden.');
-        $this->pdo->beginTransaction();
-        try {
-            $this->stornieren($alt);
-            $this->pdo->prepare('DELETE FROM kbs_fahrten WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
-            $this->pdo->commit();
-        } catch (Throwable $ex) {
-            $this->pdo->rollBack();
-            throw $ex;
+        if (($grund = $this->gesperrt($alt)) !== null) {
+            throw new EingabeFehler($grund);
         }
-    }
-
-    /**
-     * Was gebucht wird: [['zweck' => 'fahrt'|'verpflegung', 'betrag' => Cent, 'text' => …], …] – nur Dienstfahrten,
-     * Verpflegung nur bei Pauschalen. Dient auch dem Vergleich, ob sich beim Ändern etwas an der Buchung ändert.
-     */
-    private function buchungsZeilen(array $w, string $fahrerArt): array
-    {
-        if ($w['art'] !== 'dienst') {
-            return [];
-        }
-        $km = (int)$w['km_ende'] - (int)$w['km_start'];
-        $ziel = mb_substr(trim((string)$w['ziel']), 0, 120);
-        $z = [];
-        if ((int)$w['fahrtkosten'] > 0) {
-            $z[] = ['zweck' => 'fahrt', 'betrag' => (int)$w['fahrtkosten'], 'datum' => $w['datum'], 'art' => $fahrerArt,
-                'text' => "Fahrtkosten {$ziel}: {$km} km × " . Geld::format((int)$w['km_satz']) . ' €'];
-        }
-        if ($w['reisekosten'] === 'pauschal' && (int)$w['verpflegung'] > 0) {
-            $z[] = ['zweck' => 'verpflegung', 'betrag' => (int)$w['verpflegung'], 'datum' => $w['datum'], 'art' => $fahrerArt,
-                'text' => "Verpflegungsmehraufwand {$ziel} (Pauschale)"];
-        }
-        return $z;
-    }
-
-    /** Bucht die Zeilen in die FIBU der Organisation (falls freigeschaltet). @return array{0:?string, 1:list<int>} */
-    private function buchen(int $fahrtId, array $w, string $fahrerArt, array $zeilen): array
-    {
-        $org = (new Organisationen($this->pdo))->nachId($this->orgId) ?? throw new RuntimeException('Organisation fehlt.');
-        $modus = Apps::an($org, 'fibu') ? ($org['fibu_modus'] ?? null) : null;
-        if ($zeilen === [] || $modus === null) {
-            return [null, []];
-        }
-        $text = fn(string $t) => mb_substr('Fahrtenbuch: ' . $t, 0, 255);
-        if ($modus === 'euer') {
-            $euer = new Euer($this->pdo, $this->orgId);
-            $e = $this->einstellungen();
-            $konto = $e['euer_konto_id'] !== null ? $euer->konto($e['euer_konto_id']) : null;
-            if ($konto === null || (int)$konto['aktiv'] !== 1) {
-                $aktive = $euer->konten(true);
-                $konto = array_values(array_filter($aktive, fn($k) => $k['art'] === 'bank'))[0] ?? $aktive[0]
-                    ?? throw new EingabeFehler('In der EÜR gibt es kein aktives Konto für die Reisekosten. Bitte zuerst in der FIBU ein Konto anlegen.');
-            }
-            $kat = $euer->kategorieNachName('Reisekosten', 'ausgabe');
-            $ids = [];
-            foreach ($zeilen as $z) {
-                $ids[] = $euer->buchen(['datum' => $z['datum'], 'typ' => 'ausgabe', 'konto_id' => (int)$konto['id'], 'kategorie_id' => $kat,
-                    'text' => $text($z['text']), 'brutto' => $z['betrag'], 'ust_satz' => 0]);
-            }
-            return ['euer', $ids];
-        }
-        $jahre = new DpJahre($this->pdo, $this->orgId);
-        if ($jahre->fuerDatum($w['datum']) === null) {
-            $jahre->anlegen((int)substr($w['datum'], 0, 4));
-        }
-        $rahmen = Kontenrahmen::vonOrg($org);
-        $unternehmer = $fahrerArt === 'unternehmer';
-        $soll = Kontenrahmen::konto($rahmen, $unternehmer ? 'reise_unternehmer' : 'reise_arbeitnehmer');
-        $haben = Kontenrahmen::konto($rahmen, $unternehmer ? 'privateinlage' : 'verb_lohn');
-        $buchungsZeilen = array_map(fn($z) => ['konto' => $soll, 'soll' => $z['betrag']], $zeilen);
-        $buchungsZeilen[] = ['konto' => $haben, 'haben' => array_sum(array_column($zeilen, 'betrag'))];
-        $bText = implode(' + ', array_map(fn($z) => $z['zweck'] === 'fahrt' ? 'Kilometergeld' : 'Verpflegungspauschale', $zeilen)) . ' ' . mb_substr(trim((string)$w['ziel']), 0, 120);
-        $id = (new DpBuchungen($this->pdo, $this->orgId))->buchen($w['datum'], $text($bText), $buchungsZeilen);
-        return ['doppik', [$id]];
-    }
-
-    /** Storniert die FIBU-Buchungen einer Fahrt (schon von Hand stornierte werden übersprungen). */
-    private function stornieren(array $fahrt): void
-    {
-        $ids = array_filter(array_map('intval', explode(',', (string)$fahrt['buchungen'])));
-        foreach ($ids as $bid) {
-            try {
-                if ($fahrt['buchung_art'] === 'euer') {
-                    (new Euer($this->pdo, $this->orgId))->stornieren($bid);
-                } elseif ($fahrt['buchung_art'] === 'doppik') {
-                    (new DpBuchungen($this->pdo, $this->orgId))->stornieren($bid);
-                }
-            } catch (EingabeFehler $ex) {
-                if (!str_contains($ex->getMessage(), 'bereits storniert') && !str_contains($ex->getMessage(), 'nicht gefunden')) {
-                    throw $ex;
-                }
-            }
-        }
-        if ($ids !== []) {
-            $this->pdo->prepare("UPDATE kbs_fahrten SET buchung_art = NULL, buchungen = '' WHERE id = ? AND org_id = ?")->execute([$fahrt['id'], $this->orgId]);
-        }
+        $this->pdo->prepare('DELETE FROM kbs_fahrten WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
     }
 
     /** CSV für Excel/Finanzamt (Semikolon, UTF-8 mit BOM, Schutz vor Formel-Einschleusung). */

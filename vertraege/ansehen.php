@@ -11,9 +11,16 @@ if ($v === null) {
     exit('Vertrag nicht gefunden.');
 }
 $kiDa = EinkaufAgent::verfuegbar($ich['org']);
+$ablage = new VertragArchiv(db(), $orgId, (int)$ich['benutzer_id']);
+$istAdmin = $ich['benutzer']['rolle'] === 'admin';
 
 if (istPost()) {
     csrfPruefen();
+    if (isset($_POST['archiv'])) {
+        require __DIR__ . '/_archivieren.php';
+        archivAktion($ablage, $id, (string)$_POST['archiv'], (string)($_POST['stand'] ?? ''));
+        umleiten('vertraege/ansehen.php', ['id' => $id]);
+    }
     try {
         $vertraege->analyseSpeichern($id, (new EinkaufAgent(db(), $orgId))->vertragsAnalyse((string)$v['titel'], (string)$v['firmenname'], (string)$v['text']));
         flash('KI-Analyse erstellt – bitte fachlich prüfen.');
@@ -32,6 +39,37 @@ $anhaenge = (new VertragDateien(db(), $orgId))->liste($id);
 require __DIR__ . '/../includes/kopf.php';
 $zeile = fn(string $label, string $wert) => '<div class="grid grid-cols-[9rem_1fr] gap-3 py-2"><dt class="text-leise">' . e($label) . '</dt><dd class="min-w-0 text-tinte">' . $wert . '</dd></div>';
 ?>
+<?php if ($ablage->aktiv()):
+    $angefragt = $v['archiv_angefragt_am'] !== null;
+    $archiviert = $ablage->deckblattAktiv($v);
+    $geaendert = $archiviert && $ablage->geaendert($v);
+    $selbst = $ablage->darfSelbst();
+    $aktuell = $archiviert && !$geaendert; ?>
+<section class="karte mb-5">
+  <div class="karte-inhalt flex flex-wrap items-center gap-x-6 gap-y-3">
+    <div class="min-w-0 flex-1 basis-64">
+      <h2 class="mb-1 flex flex-wrap items-center gap-2 text-base font-semibold text-tinte">Archiv
+        <?php if ($geaendert): ?><span class="badge badge-warn">seit dem Archivieren geändert</span><?php elseif ($archiviert): ?><span class="badge badge-plus">archiviert</span><?php endif; ?>
+        <?php if ($angefragt): ?><span class="badge badge-warn">wartet auf Freigabe</span><?php endif; ?>
+      </h2>
+      <p class="text-sm text-leise">
+        <?php if ($archiviert): ?>Zuletzt archiviert am <?= e(date('d.m.Y', strtotime($v['archiviert_am']))) ?>.<?php if (appAn('archiv')): ?> <a class="underline" href="<?= e(url('archiv/eintrag.php', ['id' => $v['archiv_id']])) ?>">Deckblatt im Archiv ansehen</a><?php endif; ?>
+        <?php elseif ($angefragt && !$istAdmin): ?>Ein Administrator entscheidet, ob der Vertrag ins Archiv kommt.
+        <?php else: ?>Ins Archiv gehen alle Dateien des Vertrags und ein Deckblatt mit den Eckdaten. Der Vertrag bleibt hier erhalten.<?php endif; ?>
+      </p>
+    </div>
+    <?php if (($selbst && !$aktuell) || ($istAdmin && $angefragt) || (!$selbst && !$angefragt && !$aktuell)): ?>
+    <form method="post" class="flex flex-wrap gap-2">
+      <?= csrfFeld() ?><input type="hidden" name="stand" value="<?= e($ablage->stand($v)) ?>">
+      <?php if ($istAdmin && $angefragt): ?><button class="btn btn-rand" name="archiv" value="verwerfen">Anfrage verwerfen</button><?php endif; ?>
+      <?php if ($selbst && !$aktuell): ?><button class="btn btn-primaer" name="archiv" value="archivieren"><?= $archiviert ? 'Erneut archivieren' : 'Ins Archiv' ?></button>
+      <?php elseif (!$selbst && !$angefragt && !$aktuell): ?><button class="btn btn-rand" name="archiv" value="anfragen">Archivierung anfragen</button><?php endif; ?>
+    </form>
+    <?php endif; ?>
+  </div>
+</section>
+<?php endif; ?>
+
 <?php if ($anhaenge !== []): ?>
 <section class="karte mb-5">
   <div class="karte-inhalt">

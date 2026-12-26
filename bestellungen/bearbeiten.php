@@ -80,8 +80,8 @@ require __DIR__ . '/../includes/kopf.php';
       <p class="label">Positionen (Netto-Einzelpreis in €)</p>
       <div class="grid gap-2">
         <?php foreach ($w['positionen'] as $i => $p): ?>
-          <div class="grid grid-cols-[1fr_5.5rem_5rem_7rem] gap-2">
-            <input class="input" name="bezeichnung[]" value="<?= e($p['bezeichnung']) ?>" maxlength="200" placeholder="Bezeichnung" aria-label="Bezeichnung Position <?= $i + 1 ?>">
+          <div class="grid grid-cols-3 gap-2 sm:grid-cols-[1fr_5.5rem_5rem_7rem]">
+            <div class="col-span-3 sm:col-span-1"><input class="input" name="bezeichnung[]" data-sprache="text" value="<?= e($p['bezeichnung']) ?>" maxlength="200" placeholder="Bezeichnung" aria-label="Bezeichnung Position <?= $i + 1 ?>"></div>
             <input class="input" name="menge[]" value="<?= e($p['menge']) ?>" inputmode="decimal" placeholder="Menge" aria-label="Menge Position <?= $i + 1 ?>">
             <input class="input" name="einheit[]" value="<?= e($p['einheit']) ?>" maxlength="12" placeholder="Einheit" aria-label="Einheit Position <?= $i + 1 ?>">
             <input class="input" name="preis[]" value="<?= e($p['preis']) ?>" inputmode="decimal" placeholder="Preis" aria-label="Preis Position <?= $i + 1 ?>">

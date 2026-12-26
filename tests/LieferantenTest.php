@@ -6,7 +6,7 @@ $pdo = Db::get();
 pruefe(isset(Apps::SCHALTBAR['lieferanten']) && Apps::ausPfad('lieferanten/ansehen.php') === 'lieferanten', 'Lieferanten ist eine schaltbare App');
 pruefe(in_array('lieferanten', Apps::PAKETE['komplett'][2], true) && !in_array('lieferanten', Apps::PAKETE['verein'][2], true), 'Im Komplettes Paket, nicht in der Vereinsverwaltung');
 $einkaufMenue = array_column(menueGruppen(['paket' => 'komplett', 'fibu_modus' => 'euer']), 3, 0);
-pruefe(array_column(array_slice($einkaufMenue['finanzen'], 3), 0) === ['Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Verträge', 'Ausgaben'] && array_slice($einkaufMenue['finanzen'], 3)[0][2] === 'lieferanten', 'Menügruppe Einkauf mit Lieferanten');
+pruefe(array_column(array_slice($einkaufMenue['finanzen'], 4), 0) === ['Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Verträge', 'Ausgaben'] && array_slice($einkaufMenue['finanzen'], 4)[0][2] === 'lieferanten', 'Menügruppe Einkauf mit Lieferanten');
 
 // ---------- Note und Einstufung ----------
 pruefe(Lieferanten::gesamtnote(5, 5, 5) === 5.0 && Lieferanten::gesamtnote(1, 1, 1) === 1.0 && Lieferanten::gesamtnote(4, 2, 5) === 3.6, 'Gewichtete Gesamtnote (40/35/25)');

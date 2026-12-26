@@ -200,6 +200,32 @@ $w = $k->woche('2026-12-16', '2026-12-16');
 pruefe($w['tage']['2026-12-17']['termine'][0]['zeit'] === '09:00–10:30' && $w['tage']['2026-12-14']['termine'][0]['titel'] === 'Urlaub'
     && $w['tage']['2026-12-15']['termine'][0]['titel'] === 'Urlaub' && $w['tage']['2026-12-16']['termine'] === [], 'Google-Termine in Ortszeit, ganztägig über zwei Tage');
 
+// ---------- Kalender der Suite in „Meine Woche“ ----------
+[$s, $chefS] = testOrg($pdo, 'suitekal', 'euer');
+$orgS = (new Organisationen($pdo))->nachId($s);
+$annaS = (new Benutzer($pdo, $s))->einladen(['name' => 'Anna', 'email' => 'anna@suitekal.test', 'benutzername' => 'anna-suitekal'], 'mitglied', $orgS, 'u', fn() => null);
+$eintrag = static fn(string $titel, string $zeit, array $mehr = []): array => $mehr + ['titel' => $titel, 'beginn_datum' => '2026-12-16', 'beginn_zeit' => $zeit, 'ende_datum' => '2026-12-16', 'ende_zeit' => substr($zeit, 0, 2) . ':45'];
+(new Termine($pdo, $s, $chefS, true))->speichern(null, $eintrag('Suite früh', '08:00', ['ort' => 'Büro']));
+(new Termine($pdo, $s, $chefS, true))->speichern(null, $eintrag('Suite spät', '15:00'));
+(new Termine($pdo, $s, $annaS, false))->speichern(null, $eintrag('Privat von Anna', '12:00'));
+$ks = new Kalender($pdo, $orgS, $chefS, true);
+$titelAm16 = static fn(array $w): array => array_column($w['tage']['2026-12-16']['termine'], 'titel');
+$w = $ks->woche('2026-12-16', '2026-12-16');
+pruefe($titelAm16($w) === ['Suite früh', 'Suite spät'] && $w['quelle'] === null && $w['tage']['2026-12-16']['termine'][0] === ['titel' => 'Suite früh', 'ort' => 'Büro', 'zeit' => '08:00–08:45'],
+    'Ohne externen Kalender erscheinen die Termine der Suite, fremde private nicht');
+pruefe($titelAm16($ks->monat('2026-12-16', '2026-12-16')) === ['Suite früh', 'Suite spät'], 'Auch im Monat');
+$feedDa = true;
+AgentWeb::$dns = static fn(): array => ['93.184.216.34'];
+AgentWeb::$http = static function () use (&$feedDa, $ics): array {
+    return ['status' => $feedDa ? 200 : 500, 'ziel' => '', 'typ' => 'text/calendar', 'body' => $feedDa ? $ics([['UID:x', 'SUMMARY:Extern mittags', 'DTSTART:20261216T120000', 'DTEND:20261216T130000']]) : ''];
+};
+$ks->speichern(['quelle' => 'ical', 'adresse' => 'https://cal.example.com/s.ics']);
+pruefe($titelAm16($ks->woche('2026-12-16', '2026-12-16')) === ['Suite früh', 'Extern mittags', 'Suite spät'], 'Mit externem Kalender nach Uhrzeit gemischt');
+pruefe(!str_contains((string)$ks->einstellung()['zwischenspeicher'], 'Suite'), 'Termine der Suite stehen nicht im Zwischenspeicher');
+$feedDa = false;
+$w = $ks->woche('2026-12-23', '2026-12-16');
+pruefe($w['fehler'] !== '' && $titelAm16($ks->woche('2026-12-16', '2026-12-23')) === ['Suite früh', 'Suite spät'], 'Externer Kalender fällt aus: Hinweis, Termine der Suite bleiben');
+
 (new Benutzer($pdo, $o))->anlegen(['name' => 'Zwei', 'email' => 'zwei@woche.test', 'benutzername' => 'zwei-woche', 'passwort' => 'Geheim-Wort-1', 'passwort2' => 'Geheim-Wort-1'], 'admin');
 AgentWeb::$http = null;
 AgentWeb::$dns = null;

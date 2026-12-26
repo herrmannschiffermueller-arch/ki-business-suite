@@ -9,7 +9,5 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../includes/bootstrap.php';
 
-@set_time_limit(540);
-$erg = PosteingangWorkflow::lauf(Db::get());
-echo date('Y-m-d H:i') . " – Posteingang-Workflows: {$erg['regeln']} geprüft, {$erg['gesendet']} Nachricht(en) gesendet" . ($erg['fehler'] > 0 ? ", Fehler: {$erg['fehler']}" : '') . "\n";
-exit($erg['fehler'] > 0 ? 1 : 0);
+// Einzelaufruf; im Betrieb läuft die Aufgabe über bin/cron.php.
+exit(Cronlauf::aufgaben()['workflow-posteingang'](Db::get()) > 0 ? 1 : 0);

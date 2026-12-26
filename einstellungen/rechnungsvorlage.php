@@ -66,6 +66,7 @@ $unbekannt = RechnungVorlage::unbekannte($w['betreff'] . "\n" . $w['einleitung']
 
 $titel = 'Rechnungsvorlage';
 $unter = 'rechnungsvorlage';
+$zusatzSkripte = ['js/spracheingabe.js', 'js/briefpapier.js']; // Mikrofon-Knöpfe an den Feldern mit data-sprache
 require __DIR__ . '/../includes/kopf.php';
 
 // Ein Schalter sendet immer einen Wert: erst „0“, das angehakte Kästchen überschreibt ihn mit „1“
@@ -75,7 +76,7 @@ $haken = function (string $name, string $label) use ($w): string {
 };
 ?>
 <?php if ($fehler !== ''): ?><div class="hinweis hinweis-fehler mb-5 max-w-4xl" role="alert"><?= e($fehler) ?></div><?php endif; ?>
-<p class="mb-5 max-w-[62ch] text-pretty text-leise">So sehen eure Rechnungen aus. Änderungen gelten für Entwürfe und neue Rechnungen; gestellte Rechnungen behalten ihre Vorlage. Pflichtangaben werden immer gedruckt.</p>
+<p class="mb-5 text-pretty text-justify hyphens-auto text-leise min-[1640px]:[text-align-last:justify]">So sehen eure Rechnungen aus. Änderungen gelten für Entwürfe und neue Rechnungen; gestellte Rechnungen behalten ihre Vorlage. Pflichtangaben werden immer gedruckt.</p>
 <form method="post" enctype="multipart/form-data" class="max-w-4xl space-y-6">
   <?= csrfFeld() ?>
   <input type="hidden" name="MAX_FILE_SIZE" value="<?= RechnungBriefpapier::MAX_BYTES ?>">
@@ -86,11 +87,12 @@ $haken = function (string $name, string $label) use ($w): string {
     <div class="karte-kopf"><h2 class="karte-titel">Texte</h2></div>
     <div class="karte-inhalt space-y-4">
       <?php // Höchstlängen wie in RechnungVorlage::TEXTE ?>
-      <div><label class="label" for="f-betreff">Betreff</label><input class="input" id="f-betreff" name="betreff" maxlength="190" value="<?= e($w['betreff']) ?>" placeholder="Rechnung"></div>
-      <div><label class="label" for="f-einleitung">Einleitung</label><textarea class="textarea" id="f-einleitung" name="einleitung" maxlength="2000" rows="3" placeholder="vielen Dank für Ihren Auftrag. Wir berechnen Ihnen folgende Leistungen:"><?= e($w['einleitung']) ?></textarea></div>
-      <div><label class="label" for="f-schluss">Schlusstext</label><textarea class="textarea" id="f-schluss" name="schluss" maxlength="2000" rows="3" placeholder="Bitte überweisen Sie den Rechnungsbetrag bis zum …"><?= e($w['schluss']) ?></textarea></div>
+      <div><label class="label" for="f-betreff">Betreff</label><input class="input" id="f-betreff" name="betreff" data-sprache="text" maxlength="190" value="<?= e($w['betreff']) ?>" placeholder="Rechnung"></div>
+      <div><label class="label" for="f-einleitung">Einleitung</label><textarea class="textarea" id="f-einleitung" name="einleitung" data-sprache="brieftext" maxlength="2000" rows="3" placeholder="vielen Dank für Ihren Auftrag. Wir berechnen Ihnen folgende Leistungen:"><?= e($w['einleitung']) ?></textarea></div>
+      <div><label class="label" for="f-schluss">Schlusstext</label><textarea class="textarea" id="f-schluss" name="schluss" data-sprache="brieftext" maxlength="2000" rows="3" placeholder="Bitte überweisen Sie den Rechnungsbetrag bis zum …"><?= e($w['schluss']) ?></textarea></div>
+      <p class="hilfe" data-sprache-hinweis hidden>Beim Diktieren von Einleitung und Schlusstext gehen auch „neue Zeile“ und „neuer Absatz“.</p>
       <?php if ($unbekannt !== []): ?><div class="hinweis hinweis-info" role="status">Unbekannte Platzhalter: <strong><?= e(implode(', ', $unbekannt)) ?></strong>. Sie stehen unverändert auf der Rechnung.</div><?php endif; ?>
-      <p class="max-w-[62ch] text-pretty text-sm text-leise">Leer bedeutet Standardtext. Ein Text in der einzelnen Rechnung geht vor; Gutschriften behalten ihre eigenen Texte. Platzhalter:
+      <p class="text-pretty text-justify hyphens-auto text-sm text-leise min-[1640px]:[text-align-last:justify]">Leer bedeutet Standardtext. Ein Text in der einzelnen Rechnung geht vor; Gutschriften behalten ihre eigenen Texte. Platzhalter:
         <?php foreach (RechnungVorlage::PLATZHALTER as $platzhalter): ?><code class="mr-1.5 whitespace-nowrap font-mono text-tinte"><?= e($platzhalter) ?></code><?php endforeach; ?></p>
     </div>
   </section>
@@ -123,7 +125,7 @@ $haken = function (string $name, string $label) use ($w): string {
   <section class="karte">
     <div class="karte-kopf"><h2 class="karte-titel">Briefpapier</h2></div>
     <div class="karte-inhalt space-y-5">
-      <p class="max-w-[62ch] text-pretty text-sm text-leise">Nur JPG (RGB) im Format A4 hoch, mindestens <?= RechnungBriefpapier::MIN_BREITE ?> × <?= RechnungBriefpapier::MIN_HOEHE ?> Pixel, höchstens 3 MB je Datei und <?= RechnungBriefpapier::MAX_JE_TAG ?> neue Dateien innerhalb von 24 Stunden. Große Bilder machen jedes Rechnungs-PDF und jede Mail damit entsprechend groß; einige hundert KB reichen meist. Mit Briefpapier entfallen Kopfband und Logo.</p>
+      <p class="text-pretty text-justify hyphens-auto text-sm text-leise">JPG, PDF oder Word (DOCX) im Format A4 hoch. Aus PDF und Word wird die erste Seite in deinem Browser in ein Bild umgewandelt. JPG in RGB, mindestens <?= RechnungBriefpapier::MIN_BREITE ?> × <?= RechnungBriefpapier::MIN_HOEHE ?> Pixel, höchstens 3 MB; höchstens <?= RechnungBriefpapier::MAX_JE_TAG ?> neue Dateien innerhalb von 24 Stunden. Große Bilder machen jedes Rechnungs-PDF und jede Mail damit entsprechend groß; einige hundert KB reichen meist. Mit Briefpapier entfallen Kopfband und Logo.</p>
       <div class="grid gap-x-8 gap-y-5 sm:grid-cols-2">
         <?php foreach ($blaetter as $schluessel => [$bezeichnung, $feld]): $id = $w[$schluessel]; $pfad = $papier->pfad($id); $mass = $pfad === null ? false : getimagesize($pfad); ?>
           <fieldset class="min-w-0">
@@ -137,7 +139,7 @@ $haken = function (string $name, string $label) use ($w): string {
               <p class="py-1.5 text-sm"><?= $schluessel === 'briefpapier_seite1' ? 'Kein Briefpapier.' : 'Kein Briefpapier, Folgeseiten bleiben weiß.' ?></p>
             <?php endif; ?>
             <label class="label mt-2" for="f-<?= $feld ?>"><?= $id !== null ? 'Durch neue Datei ersetzen' : 'Datei hochladen' ?><span class="sr-only"> (<?= e($bezeichnung) ?>)</span></label>
-            <input class="input" id="f-<?= $feld ?>" type="file" name="<?= $feld ?>" accept="image/jpeg">
+            <input class="input" id="f-<?= $feld ?>" type="file" name="<?= $feld ?>" accept="image/jpeg,.jpg,.jpeg,application/pdf,.pdf,.docx" data-briefpapier>
           </fieldset>
         <?php endforeach; ?>
       </div>

@@ -29,6 +29,7 @@ $chancen = appAn('crm') ? $crm->liste('', '', $id) : [];
 $rechnungen = appAn('rechnungen') ? (new Rechnungen(db(), $orgId))->liste('', '', null, $id) : [];
 $projekte = appAn('projekte') ? (new Projekte(db(), $orgId))->liste('', '', $id) : [];
 $aktivitaeten = $crm->aktivitaeten(null, $id, 30);
+$termine = (new Termine(db(), $orgId, (int)$ich['benutzer_id'], $ich['benutzer']['rolle'] === 'admin'))->fuerKontakt($id);
 
 $titel = Kontakte::name($k);
 $app = 'kontakte';
@@ -115,6 +116,19 @@ $zeile = fn(string $label, string $wert) => $wert === '' ? '' : '<div class="gri
         <ul class="divide-y divide-linie">
           <?php foreach ($projekte as $p): ?>
             <li class="flex items-center justify-between px-5 py-3 text-sm"><a class="font-medium" href="<?= e(url('projekte/ansehen.php', ['id' => $p['id']])) ?>"><?= e($p['name']) ?></a><span class="badge"><?= e(Projekte::STATUS[$p['status']]) ?></span></li>
+          <?php endforeach; ?>
+        </ul>
+      </section>
+    <?php endif; ?>
+    <?php if ($termine !== []): ?>
+      <section class="karte">
+        <div class="karte-kopf"><h2 class="karte-titel">Termine</h2><a class="text-sm text-akzent-lesbar" href="<?= e(url('kalender/termin.php', ['kontakt' => $id])) ?>">Neuer Termin</a></div>
+        <ul class="divide-y divide-linie">
+          <?php foreach (array_slice($termine, 0, 8) as $t): $vorbei = $t['start'] < new DateTimeImmutable('today'); ?>
+            <li class="flex flex-wrap items-baseline justify-between gap-x-3 px-5 py-3 text-sm<?= $vorbei ? ' text-leise' : '' ?>">
+              <a class="font-medium" href="<?= e(url('kalender/termin.php', ['id' => $t['id'], 'datum' => $t['start']->format('Y-m-d')])) ?>"><?= e($t['titel']) ?></a>
+              <span class="tabular-nums text-leise"><?= e($t['start']->format((int)$t['ganztags'] === 1 ? 'd.m.Y' : 'd.m.Y, H:i')) ?><?= $t['serie'] !== '' ? ' · ' . e(Termine::SERIEN[$t['serie']]) : '' ?></span>
+            </li>
           <?php endforeach; ?>
         </ul>
       </section>

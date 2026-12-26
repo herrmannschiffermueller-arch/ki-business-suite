@@ -21,7 +21,7 @@ $pruefen = fn(int $spaeter = 0, ?string $nur = null) => KiPruefung::pruefen($pdo
 
 pruefe(KiModelle::auswahl($org, $pdo) === [], 'Ohne Schlüssel gibt es nichts zur Auswahl');
 KiModelle::zugangSpeichern($pdo, $org, 'bedrock', 'bedrock-pruefung-123', ['anthropic.claude-opus-5-5'], 'eu-west-1');
-KiModelle::zugangSpeichern($pdo, $org, 'anthropic', 'anthropic-pruefung-123', ['claude-sonnet-5-5']);
+KiModelle::zugangSpeichern($pdo, $org, 'anthropic', 'anthropic-pruefung-123', ['claude-sonnet-5-5'], bestaetigtVon: 1);
 pruefe($anbieterDa() === ['bedrock', 'anthropic'], 'Nur eingerichtete Anbieter stehen zur Auswahl, keine gesperrten Vorschläge');
 pruefe(array_column(KiModelle::auswahl($org, $pdo)[1]['modelle'], 'id') === ['anthropic:claude-sonnet-5-5'], 'Nur die freigegebenen Modelle');
 
@@ -64,7 +64,7 @@ pruefe(count($gesehen) === 1 && !str_contains(json_encode($gesehen), 'bedrock'),
 
 // ---------- Neuer Schlüssel ----------
 $status = [];
-KiModelle::zugangSpeichern($pdo, $org, 'anthropic', 'anthropic-neu-1234567', ['claude-sonnet-5-5']);
+KiModelle::zugangSpeichern($pdo, $org, 'anthropic', 'anthropic-neu-1234567', ['claude-sonnet-5-5'], bestaetigtVon: 1);
 pruefe($anbieterDa() === ['bedrock', 'anthropic'], 'Ein neu gespeicherter Schlüssel gilt wieder');
 $gesehen = [];
 $pruefen(0);

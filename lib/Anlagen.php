@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 /**
- * Anlagenverzeichnis und Abschreibungen der Doppelten Buchführung je Organisation.
+ * Anlagenverzeichnis und Abschreibungen je Organisation, für die Doppelte Buchführung und die EÜR (§ 4 Abs. 3 EStG).
+ * In der EÜR wird die AfA nicht gebucht, sondern aus dem Verzeichnis gerechnet (euerPosten()).
  *
  * Das Verzeichnis ist die Quelle für den AfA-Plan: Restbuchwerte ergeben sich aus dem Plan, nicht aus den Kontosalden.
  * Gebucht wird je Anlage und Jahr eine Buchung (Soll AfA-Konto, Haben Anlagekonto). kbs_dp_anlagen_buchungen merkt sich,
@@ -228,6 +229,126 @@ final class Anlagen
         return $aus;
     }
 
+    // ---------- EÜR ----------
+
+    private function istEuer(): bool
+    {
+        $stmt = $this->pdo->prepare('SELECT fibu_modus FROM kbs_organisationen WHERE id = ?');
+        $stmt->execute([$this->orgId]);
+        return $stmt->fetchColumn() === 'euer';
+    }
+
+    /**
+     * Gerechnete Betriebsausgaben eines Jahres in der EÜR (Cent): AfA und Restbuchwert abgegangener Anlagen, dieser auch
+     * je Abgangsmonat. In der Doppik ist beides gebucht, dort ist alles 0.
+     * @return array{afa:int, restbuchwert:int, restMonate:array<int,int>}
+     */
+    public function euerPosten(int $jahr): array
+    {
+        $aus = ['afa' => 0, 'restbuchwert' => 0, 'restMonate' => []];
+        if (!$this->istEuer()) {
+            return $aus;
+        }
+        foreach ($this->liste() as $a) {
+            $plan = self::planVon($a);
+            $aus['afa'] += $plan[$jahr] ?? 0;
+            if ($a['abgang_am'] !== null && $a['methode'] !== 'sammel' && (int)substr($a['abgang_am'], 0, 4) === $jahr) {
+                $rest = Geld::ausDb($a['betrag']) - array_sum(array_filter($plan, fn($j) => $j <= $jahr, ARRAY_FILTER_USE_KEY));
+                if ($rest > 0) {
+                    $monat = (int)substr($a['abgang_am'], 5, 2);
+                    $aus['restbuchwert'] += $rest;
+                    $aus['restMonate'][$monat] = ($aus['restMonate'][$monat] ?? 0) + $rest;
+                }
+            }
+        }
+        return $aus;
+    }
+
+    /** Jahre bis $bis, in denen das Verzeichnis die EÜR berührt (AfA oder Abgang). @return list<int> */
+    public function euerJahre(int $bis): array
+    {
+        if (!$this->istEuer()) {
+            return [];
+        }
+        $jahre = [];
+        foreach ($this->liste() as $a) {
+            $jahre += array_filter(self::planVon($a));
+            if ($a['abgang_am'] !== null) {
+                $jahre[(int)substr($a['abgang_am'], 0, 4)] = true;
+            }
+        }
+        return array_values(array_filter(array_keys($jahre), fn($j) => $j <= $bis));
+    }
+
+    /**
+     * Passen die Buchungen „Anschaffung Anlagevermögen“ eines Jahres zu den in diesem Jahr angeschafften Anlagen?
+     * Null, wenn ja oder wenn es in dem Jahr keine EÜR-Buchungen gibt (Altbestand).
+     * @return ?array{gebucht:int, erfasst:int}
+     */
+    public function abstimmung(int $jahr): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT b.netto, b.typ, c.name, b.storno_von_id, EXISTS(SELECT 1 FROM kbs_euer_buchungen s WHERE s.storno_von_id = b.id) AS storniert
+             FROM kbs_euer_buchungen b JOIN kbs_euer_kategorien c ON c.id = b.kategorie_id WHERE b.org_id = ? AND b.datum BETWEEN ? AND ?'
+        );
+        $stmt->execute([$this->orgId, "$jahr-01-01", "$jahr-12-31"]);
+        $zeilen = $stmt->fetchAll();
+        if ($zeilen === []) {
+            return null;
+        }
+        $gebucht = 0;
+        foreach ($zeilen as $z) {
+            if ($z['storno_von_id'] === null && (int)$z['storniert'] === 0 && Euer::istAnlageKategorie($z['typ'], $z['name'])) {
+                $gebucht += Geld::ausDb($z['netto']);
+            }
+        }
+        $erfasst = 0;
+        foreach ($this->liste() as $a) {
+            if ((int)substr($a['datum'], 0, 4) === $jahr) {
+                $erfasst += Geld::ausDb($a['betrag']);
+            }
+        }
+        return $gebucht === $erfasst ? null : ['gebucht' => $gebucht, 'erfasst' => $erfasst];
+    }
+
+    // ---------- Festschreiben (EÜR) ----------
+
+    /** @return list<int> */
+    public function festgeschrieben(): array
+    {
+        $stmt = $this->pdo->prepare('SELECT jahr FROM kbs_euer_anlagen_jahre WHERE org_id = ? ORDER BY jahr');
+        $stmt->execute([$this->orgId]);
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    public function festschreiben(int $jahr, ?string $heute = null): void
+    {
+        if ($jahr < 1990 || $jahr >= (int)substr($heute ?? date('Y-m-d'), 0, 4)) {
+            throw new EingabeFehler('Festschreiben lässt sich nur ein abgelaufenes Jahr.');
+        }
+        $this->pdo->prepare('INSERT IGNORE INTO kbs_euer_anlagen_jahre (org_id, jahr) VALUES (?, ?)')->execute([$this->orgId, $jahr]);
+    }
+
+    public function festschreibungAufheben(int $jahr): void
+    {
+        $this->pdo->prepare('DELETE FROM kbs_euer_anlagen_jahre WHERE org_id = ? AND jahr = ?')->execute([$this->orgId, $jahr]);
+    }
+
+    /** Lehnt ab, wenn eine Änderung eines der Jahre berührt, das festgeschrieben ist. @param list<int> $jahre */
+    private function pruefeFest(array $jahre): void
+    {
+        $betroffen = array_intersect($this->festgeschrieben(), $jahre);
+        if ($betroffen !== []) {
+            throw new EingabeFehler('Die AfA ' . implode(', ', $betroffen) . ' ist festgeschrieben. Bitte zuerst unter „Anlagen“ die Festschreibung aufheben.');
+        }
+    }
+
+    /** Ein Abgang ab $datum ändert das Abgangsjahr und alle folgenden. */
+    private function pruefeFestAb(string $datum): void
+    {
+        $this->pruefeFest(array_values(array_filter($this->festgeschrieben(), fn($j) => $j >= (int)substr($datum, 0, 4))));
+    }
+
     // ---------- Speichern ----------
 
     /** $d: bezeichnung, datum, betrag (Cent), methode, nd (Jahre), anlage_konto, afa_konto (leer = Vorschlag). */
@@ -271,6 +392,11 @@ final class Anlagen
             throw new EingabeFehler('Degressive AfA gibt es nur für bewegliche Güter, die vom 01.07.2025 bis 31.12.2027 angeschafft wurden.');
         }
         $this->pruefeWahlrecht($methode, $betrag, (int)substr($datum, 0, 4), $id);
+        $werte = ['bezeichnung' => $bezeichnung, 'datum' => $datum, 'betrag' => Geld::fuerDb($betrag), 'methode' => $methode, 'nd' => $nd];
+        if ($this->istEuer()) {
+            $this->pruefeFest(array_keys(self::plan($methode, $betrag, $datum, $nd)));
+            return $werte + ['anlage_konto' => '', 'afa_konto' => ''];
+        }
 
         $konten = new DpKonten($this->pdo, $this->orgId);
         $rahmen = Kontenrahmen::fuerOrgId($this->pdo, $this->orgId);
@@ -287,8 +413,7 @@ final class Anlagen
         if ($afa === null || (int)$afa['aktiv'] !== 1 || $afa['art'] !== 'aufwand') {
             throw new EingabeFehler('Bitte ein aktives Aufwandskonto für die AfA wählen.');
         }
-        return ['bezeichnung' => $bezeichnung, 'datum' => $datum, 'betrag' => Geld::fuerDb($betrag), 'methode' => $methode, 'nd' => $nd,
-            'anlage_konto' => $anlage['nummer'], 'afa_konto' => $afa['nummer']];
+        return $werte + ['anlage_konto' => $anlage['nummer'], 'afa_konto' => $afa['nummer']];
     }
 
     /** Je Anschaffungsjahr entweder Sammelposten oder GWG über 250 € – nicht beides. */
@@ -363,6 +488,9 @@ final class Anlagen
         if ($this->buchungen($id) !== [] || $a['abgang_am'] !== null) {
             throw new EingabeFehler('Zu dieser Anlage ist schon etwas gebucht. Bitte zuerst im Journal stornieren bzw. den Abgang zurücknehmen.');
         }
+        if ($this->istEuer()) {
+            $this->pruefeFest(array_keys(self::planVon($a)));
+        }
     }
 
     // ---------- Buchen ----------
@@ -396,6 +524,10 @@ final class Anlagen
             }
             if ($erloes < 0 || $erloes > Geld::MAX_CENT) {
                 throw new EingabeFehler('Der Verkaufserlös ist ungültig.');
+            }
+            if ($this->istEuer()) {
+                $this->abgangEuer($a, $datum, $erloes, $geldkonto);
+                return;
             }
             $jahr = (int)$t->format('Y');
             $rahmen = Kontenrahmen::fuerOrgId($this->pdo, $this->orgId);
@@ -432,6 +564,22 @@ final class Anlagen
         });
     }
 
+    /** EÜR: AfA und Restbuchwert werden gerechnet, gebucht wird nur der Erlös. $geldkonto ist die ID eines EÜR-Kontos. */
+    private function abgangEuer(array $a, string $datum, int $erloes, string $geldkonto): void
+    {
+        $this->pruefeFestAb($datum);
+        $erloesId = null;
+        if ($erloes > 0) {
+            $euer = new Euer($this->pdo, $this->orgId);
+            $erloesId = $euer->buchen(['datum' => $datum, 'typ' => 'einnahme', 'konto_id' => (int)$geldkonto,
+                'kategorie_id' => $euer->kategorieNachName(Fibu::ANLAGE_ERLOES, 'einnahme'),
+                'text' => mb_substr('Verkauf Anlage: ' . $a['bezeichnung'] . ' (' . $a['nummer'] . ')', 0, 255), 'brutto' => $erloes, 'ust_satz' => 19],
+                $this->grenzfaktor() > 1);
+        }
+        $this->pdo->prepare('UPDATE kbs_dp_anlagen SET abgang_am = ?, euer_erloes_id = ? WHERE id = ? AND org_id = ?')
+            ->execute([$datum, $erloesId, $a['id'], $this->orgId]);
+    }
+
     /** Nimmt den Abgang zurück: seine Buchungen werden storniert. */
     public function abgangZuruecknehmen(int $id): void
     {
@@ -439,6 +587,17 @@ final class Anlagen
             $a = $this->nachId($id) ?? throw new EingabeFehler('Anlage nicht gefunden.');
             if ($a['abgang_am'] === null) {
                 throw new EingabeFehler('Für diese Anlage ist kein Abgang erfasst.');
+            }
+            if ($this->istEuer()) {
+                $this->pruefeFestAb($a['abgang_am']);
+                $euer = new Euer($this->pdo, $this->orgId);
+                $erloes = $a['euer_erloes_id'] !== null ? $euer->buchung((int)$a['euer_erloes_id']) : null;
+                if ($erloes !== null && (int)$erloes['storniert'] === 0) {
+                    // zum Abgangsdatum, damit das Jahr des Verkaufs wieder stimmt
+                    $euer->stornieren((int)$erloes['id'], $a['abgang_am']);
+                }
+                $this->pdo->prepare('UPDATE kbs_dp_anlagen SET abgang_am = NULL, euer_erloes_id = NULL WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
+                return;
             }
             $jahr = (int)substr($a['abgang_am'], 0, 4);
             $buchungen = new DpBuchungen($this->pdo, $this->orgId);

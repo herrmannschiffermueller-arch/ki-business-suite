@@ -33,12 +33,14 @@ final class Archiv
         'controlling' => 'Controlling',
         'wissen' => 'Wissen',
         'tabellen' => 'Tabellenkalkulation',
+        'vertraege' => 'Verträge',
+        'reisekosten' => 'Reisekosten',
         'manuell' => 'Manuell',
     ];
 
     /** Quellen, deren Einträge nur Administratoren sehen (Gehälter, Personen- und Finanzzahlen). */
-    private const NUR_ADMIN = ['personal', 'controlling', 'wissen'];
-    private const OHNE_NUR_ADMIN = "quelle NOT IN ('personal', 'controlling', 'wissen')";
+    private const NUR_ADMIN = ['personal', 'controlling', 'wissen', 'reisekosten'];
+    private const OHNE_NUR_ADMIN = "quelle NOT IN ('personal', 'controlling', 'wissen', 'reisekosten')";
 
     /**
      * Dokumentart => Bezeichnung und Aufbewahrungsfrist in Jahren (§ 147 AO, § 257 HGB; Buchungsbelege seit 2025
@@ -67,6 +69,8 @@ final class Archiv
         'wissen_artikel' => 'Wissensartikel',
         'brief' => 'Geschäftsbrief',
         'tabelle' => 'Tabelle',
+        'vertrag' => 'Vertrag',
+        'reise' => 'Reisekostenabrechnung',
     ];
 
     /** Erlaubte Dateitypen (MIME => Endung). */
@@ -109,6 +113,9 @@ final class Archiv
     private const BESCHREIBUNG_MAX = 10000;
 
     private static ?string $basis = null;
+
+    /** @var list<string>|null während zusammen(): die schon geschriebenen Dateien */
+    private ?array $geschrieben = null;
 
     public function __construct(private PDO $pdo, private int $orgId, private ?int $benutzerId = null)
     {
@@ -367,7 +374,8 @@ final class Archiv
         }
         $name = self::sichererDateiname($originalname);
         $mime = self::mimeTyp($inhalt, $name);
-        if (!isset(self::TYPEN[$mime])) {
+        // Verträge bringen auch Präsentationen und Tabellen mit, die ihre App annimmt
+        if (!isset(($quelle === 'vertraege' ? EinkaufDateien::TYPEN : self::TYPEN)[$mime])) {
             throw new EingabeFehler('„' . $name . '“ hat ein nicht erlaubtes Format (erlaubt: PDF, JPG, PNG, WebP, Word, Excel, OpenDocument-Text, Text, CSV).');
         }
         if ($vorgaengerId !== null) {
@@ -391,6 +399,9 @@ final class Archiv
             throw new RuntimeException('Die Datei konnte nicht ins Archiv geschrieben werden.');
         }
         @chmod($abs, 0444);
+        if ($this->geschrieben !== null) {
+            $this->geschrieben[] = $abs;
+        }
 
         $text = static function (mixed $wert, int $laenge): ?string {
             $wert = is_string($wert) ? trim($wert) : '';
@@ -430,6 +441,32 @@ final class Archiv
             self::dateiEntfernen($abs);
             throw $e;
         }
+    }
+
+    /**
+     * Legt mehrere Dateien gemeinsam ab: $fn läuft in einer Transaktion und ruft ablegen() beliebig oft auf. Scheitert
+     * irgendetwas (auch der Abschluss der Transaktion), bleiben weder Einträge noch Dateien zurück.
+     */
+    public function zusammen(callable $fn): mixed
+    {
+        if ($this->pdo->inTransaction()) {
+            throw new LogicException('zusammen() braucht eine eigene Transaktion.');
+        }
+        $this->geschrieben = [];
+        try {
+            return $this->inTransaktion(fn() => $fn($this));
+        } catch (Throwable $e) {
+            array_map(self::dateiEntfernen(...), $this->geschrieben);
+            throw $e;
+        } finally {
+            $this->geschrieben = null;
+        }
+    }
+
+    /** Zu diesem Bezug legt nur die Quell-App ab (Verträge und Reisekosten: erst nach Freigabe), nicht der Upload im Archiv. */
+    public static function uploadGesperrt(?string $bezugTyp): bool
+    {
+        return in_array($bezugTyp, ['vertrag', 'reise'], true);
     }
 
     /**
@@ -478,6 +515,8 @@ final class Archiv
             'wissen_artikel' => 'kbs_wissen_artikel',
             'brief' => 'kbs_briefe',
             'tabelle' => 'kbs_tabellen',
+            'vertrag' => 'kbs_einkauf_vertraege',
+            'reise' => 'kbs_reisen',
             default => null,
         };
         if ($tabelle === null) {

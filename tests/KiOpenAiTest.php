@@ -12,7 +12,7 @@ pruefe(str_contains(KiAnbieter::LISTE['openai'][2], 'auf eigene Verantwortung') 
 pruefe(array_keys(KiAnbieter::OPENAI_MODELLE) === ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna'], 'Aktuelle GPT-Modelle im Katalog');
 erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $org, 'openai', $schluessel, ['gpt-irgendwas']), 'aus der Liste', 'Nur Modelle aus der Liste');
 erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $org, 'openai', '', ['gpt-6.2-sol']), 'Schlüssel', 'Ohne Schlüssel kein Zugang');
-KiModelle::zugangSpeichern($pdo, $org, 'openai', $schluessel, ['gpt-6.2-sol', 'gpt-6-luna']);
+KiModelle::zugangSpeichern($pdo, $org, 'openai', $schluessel, ['gpt-6.2-sol', 'gpt-6-luna'], bestaetigtVon: 1);
 pruefe(KiModelle::verfuegbareIds($org) === ['openai:gpt-6.2-sol', 'openai:gpt-6-luna'], 'Zwei Modelle freigegeben');
 pruefe(KiModelle::name('openai', 'gpt-6.2-sol') === KiAnbieter::OPENAI_MODELLE['gpt-6.2-sol'], 'Anzeigename aus dem Katalog');
 $client = KiModelle::client($org, 'openai:gpt-6.2-sol');

@@ -88,7 +88,7 @@ pruefe(str_contains($ki->anfragen[0]['messages'][0]['content'][0]['text'], 'Eva 
 $gk = MitgliederKi::ibanPruefen(MitgliederImport::pruefen($mg, $frei['zeilen']));
 pruefe($gk[0]['status'] === 'ok' && $gk[0]['werte']['beitrag'] === 250 && $gk[1]['status'] === 'fehler' && str_contains($gk[1]['grund'], 'Prüfziffer'), 'Falsch gelesene IBAN wird nicht übernommen');
 
-KiModelle::zugangSpeichern($pdo, $org, 'anthropic', 'schluessel-anthropic-1234', ['claude-sonnet-5-5']);
+KiModelle::zugangSpeichern($pdo, $org, 'anthropic', 'schluessel-anthropic-1234', ['claude-sonnet-5-5'], bestaetigtVon: 1);
 $claude = KiModelle::id('anthropic', 'claude-sonnet-5-5');
 pruefe(array_column(MitgliederKi::modelle($pdo, $org), 'dokumente', 'id') == [$mistral => false, $claude => true], 'Auswahl: alle eingerichteten Modelle');
 $ki2 = new MitgliederKiAttrappe([$antwort]);

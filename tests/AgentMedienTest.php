@@ -60,7 +60,7 @@ erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $org, 'bedrock', '', ['st
 // Bildmodelle allein reichen nicht für „Mit KI-Modell“: Jede Frage würde sonst ein bezahltes Bild erzeugen
 pruefe(!KiModelle::bereit($org, $pdo) && KiModelle::wahlFuer($laden(), $admin) === '', 'Nur Bildmodelle: nicht bereit, keine automatische Wahl');
 erwarteFehler(fn() => Agent::modusSetzen($pdo, $org, 'ki'), 'einrichten', 'Nur Bildmodelle: kein „Mit KI-Modell“');
-Agent::schluesselSpeichern($pdo, $org, 'anthropic', 'claude-neben-medien-1', 'claude-opus-5-5');
+Agent::schluesselSpeichern($pdo, $org, 'anthropic', 'claude-neben-medien-1', 'claude-opus-5-5', bestaetigtVon: 1);
 Agent::modusSetzen($pdo, $org, 'ki');
 $dateien = fn() => glob("$medienOrdner/$org/*.bin") ?: [];
 $zeilen = fn() => (int)$pdo->query("SELECT COUNT(*) FROM kbs_agent_medien WHERE org_id = $org")->fetchColumn();

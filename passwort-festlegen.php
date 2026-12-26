@@ -16,7 +16,7 @@ if (istPost()) {
         (new Benutzer(db(), $ich['org_id']))->erstesPasswortSetzen($ich['benutzer_id'], (string)($_POST['neu'] ?? ''), (string)($_POST['neu2'] ?? ''));
         session_regenerate_id(true);
         flash('Dein Passwort ist gespeichert. Willkommen in der KI Business Suite, ' . $ich['benutzer']['name'] . '!');
-        umleiten('index.php');
+        umleiten((new Einrichtung(db(), $ich['org_id']))->zielNachAnmeldung($ich['benutzer']));
     } catch (EingabeFehler $ex) {
         $fehler = $ex->getMessage();
     }

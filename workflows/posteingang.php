@@ -65,7 +65,7 @@ require __DIR__ . '/../includes/kopf.php';
   <?php if ($ich['benutzer']['rolle'] === 'admin'): ?><a class="btn btn-klein btn-rand" href="<?= e(url('workflows/definitionen.php')) ?>">Definitionen</a><?php endif; ?>
   <a class="btn btn-klein btn-primaer" href="<?= e(url('workflows/posteingang.php')) ?>" aria-current="page">Posteingang</a>
 </nav>
-<p class="mb-5 text-justify text-sm text-leise hyphens-auto">Taucht eines der Suchwörter im Betreff oder Text einer neuen Mail auf, geht <strong>ohne weitere Rückfrage</strong> eine Nachricht an die eingetragene Adresse. Geprüft wird alle 10 Minuten (Cron <code>bin/workflow-posteingang.php</code>), höchstens <?= PosteingangWorkflow::JE_TAG ?> Nachrichten je Workflow und Tag. Automatische Antworten werden übergangen.</p>
+<p class="mb-5 text-justify text-sm text-leise hyphens-auto">Taucht eines der Suchwörter im Betreff oder Text einer neuen Mail auf, geht <strong>ohne weitere Rückfrage</strong> eine Nachricht an die eingetragene Adresse. Geprüft wird alle 5 Minuten (Cron <code>bin/cron.php laufend</code>), höchstens <?= PosteingangWorkflow::JE_TAG ?> Nachrichten je Workflow und Tag. Automatische Antworten werden übergangen.</p>
 
 <?php if ($regeln !== []): ?>
 <section class="karte mb-5">

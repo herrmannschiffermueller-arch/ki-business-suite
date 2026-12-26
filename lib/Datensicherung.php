@@ -24,9 +24,10 @@ final class Datensicherung
         'kbs_ppm_ressourcen', 'kbs_agil_projekte', 'kbs_rechnungen', 'kbs_rechnung_positionen', 'kbs_rechnung_anhaenge',
         'kbs_rechnung_briefpapier', 'kbs_rechnung_vorlagen',
         'kbs_euer_konten', 'kbs_euer_kategorien', 'kbs_euer_buchungen', 'kbs_dp_konten', 'kbs_dp_jahre', 'kbs_dp_buchungen',
-        'kbs_dp_zeilen', 'kbs_dp_anlagen', 'kbs_dp_anlagen_buchungen', 'kbs_dauerbuchungen', 'kbs_dauerbuchungen_laeufe',
-        'kbs_agent_nachrichten', 'kbs_mkt_kampagnen', 'kbs_mkt_empfaenger', 'kbs_mitglieder', 'kbs_mitglieder_beitraege',
-        'kbs_fahrt_einstellungen', 'kbs_fahrzeuge', 'kbs_fahrer', 'kbs_fahrten', 'kbs_personal_einstellungen',
+        'kbs_dp_zeilen', 'kbs_dp_anlagen', 'kbs_dp_anlagen_buchungen', 'kbs_euer_anlagen_jahre', 'kbs_dauerbuchungen', 'kbs_dauerbuchungen_laeufe',
+        'kbs_agent_nachrichten', 'kbs_mkt_kampagnen', 'kbs_mkt_empfaenger', 'kbs_mkt_webseiten', 'kbs_mitglieder', 'kbs_mitglieder_beitraege',
+        'kbs_fahrt_einstellungen', 'kbs_fahrzeuge', 'kbs_fahrer', 'kbs_fahrten',
+        'kbs_reise_einstellungen', 'kbs_reisen', 'kbs_reise_posten', 'kbs_reise_belege', 'kbs_personal_einstellungen',
         'kbs_mitarbeiter', 'kbs_abwesenheiten', 'kbs_lohnlaeufe', 'kbs_personal_dokumente',
         'kbs_workflow_laeufe', 'kbs_workflow_schritte', 'kbs_workflow_definitionen', 'kbs_workflow_vorlagen_vergeben',
         'kbs_posteingang_regeln', 'kbs_lieferanten_bewertungen', 'kbs_einkauf_anfragen', 'kbs_einkauf_angebote',
@@ -38,14 +39,14 @@ final class Datensicherung
         'kbs_wissen_anhaenge', 'kbs_wissen_verweise', 'kbs_wissen_index', 'kbs_wissen_einstellungen',
         'kbs_wissen_dokumente', 'kbs_wissen_abschnitte', 'kbs_wissen_abschnitt_index', 'kbs_notizen',
         'kbs_notiz_anhaenge', 'kbs_todos', 'kbs_todo_einstellungen', 'kbs_tabellen',
-        'kbs_briefe', 'kbs_brief_versand', 'kbs_brief_vorlagen', 'kbs_brief_papier',
+        'kbs_briefe', 'kbs_brief_versand', 'kbs_brief_vorlagen', 'kbs_brief_papier', 'kbs_termine',
     ];
 
     public const GESCHUETZT = [
         'kbs_organisationen', 'kbs_benutzer', 'kbs_archiv', 'kbs_archiv_protokoll', 'kbs_archiv_kette', 'kbs_zaehler',
         'kbs_mkt_sperrliste', 'kbs_mail_zugaenge', 'kbs_agent_zugaenge', 'kbs_konnektor_apps',
         'kbs_konnektor_verbindungen', 'kbs_agent_persoenlich', 'kbs_kalender', 'kbs_agent_freigaben',
-        'kbs_agent_uploads', 'kbs_agent_medien', 'kbs_posteingang_treffer', 'kbs_wissen_protokoll', 'kbs_personal_erinnert',
+        'kbs_agent_uploads', 'kbs_agent_medien', 'kbs_posteingang_treffer', 'kbs_mkt_webanfragen', 'kbs_wissen_protokoll', 'kbs_personal_erinnert', 'kbs_termin_erinnert',
     ];
 
     /** Anzeigename eines Bereichs nach Tabellenanfang (ohne „kbs_“), längster Treffer zuerst. */
@@ -57,7 +58,7 @@ final class Datensicherung
         'fahr' => 'Fahrtenbuch', 'personal' => 'Personal', 'mitarbeiter' => 'Personal', 'abwesenheiten' => 'Personal',
         'lohnlaeufe' => 'Personal', 'workflow' => 'Workflows', 'posteingang' => 'Workflows', 'ctl' => 'Controlling',
         'wissen' => 'Wissen', 'notiz' => 'Notizen und To-dos', 'todo' => 'Notizen und To-dos', 'tabellen' => 'Tabellen',
-        'brief' => 'Geschäftsbriefe',
+        'brief' => 'Geschäftsbriefe', 'termin' => 'Kalender',
     ];
 
     /** Tabellen mit Dateien auf dem Server: Tabelle => [Ordner unter daten/, Unterordner je Organisation]. */
@@ -68,10 +69,12 @@ final class Datensicherung
         'kbs_einkauf_vertrag_dateien' => ['vertrag-dateien', true], 'kbs_personal_dokumente' => ['personal', false],
         'kbs_rechnung_briefpapier' => ['briefpapier', true],
         'kbs_brief_versand' => ['briefe', true], 'kbs_brief_papier' => ['brief-papier', true],
+        'kbs_reise_belege' => ['reise-belege', true],
     ];
 
     /** Laufende Stände der Postfachprüfung: bleiben beim Zurückspielen erhalten und zählen nicht als Änderung. */
-    private const ZEIGER = ['kbs_posteingang_regeln' => ['uid_gueltig', 'letzte_uid', 'geprueft_am']];
+    private const ZEIGER = ['kbs_posteingang_regeln' => ['uid_gueltig', 'letzte_uid', 'geprueft_am'],
+        'kbs_mkt_webseiten' => ['uid_gueltig', 'letzte_uid', 'geprueft_am']];
 
     private const KENNUNG = "KBSS1\n";
     private const SPERRE_SEKUNDEN = 900;
@@ -249,6 +252,7 @@ final class Datensicherung
             $fehlend = $this->fehlendeDateien($stand); // vor dem Einspielen: danach darf nichts mehr scheitern
             $this->sichern($wer, 'vor-zurueckspielen', null, true);
             $this->einspielen($stand);
+            Db::erNummernNachvergeben($this->pdo);
             file_put_contents("$ordner/pausiert", date('Y-m-d H:i:s'));
         } finally {
             @unlink("$ordner/sperre");
@@ -418,8 +422,10 @@ final class Datensicherung
             $this->pdo->beginTransaction();
             try {
                 $zeiger = [];
-                foreach ($this->zeilen('SELECT id, uid_gueltig, letzte_uid, geprueft_am FROM kbs_posteingang_regeln WHERE org_id = ?', [$this->orgId]) as $r) {
-                    $zeiger[(int)$r['id']] = $r;
+                foreach (array_keys(self::ZEIGER) as $tabelle) {
+                    foreach ($this->zeilen("SELECT id, uid_gueltig, letzte_uid, geprueft_am FROM `$tabelle` WHERE org_id = ?", [$this->orgId]) as $r) {
+                        $zeiger[$tabelle][(int)$r['id']] = $r;
+                    }
                 }
                 // Was inzwischen verschickt wurde, bleibt verschickt – sonst ginge dieselbe Mail ein zweites Mal raus
                 $mails = $this->zeilen("SELECT id, gesendet_am, followup_am FROM kbs_mkt_empfaenger WHERE org_id = ? AND status = 'gesendet'", [$this->orgId]);
@@ -440,14 +446,16 @@ final class Datensicherung
                             ->execute(array_merge(...$block)));
                     }
                 }
-                foreach ($this->zeilen('SELECT id FROM kbs_posteingang_regeln WHERE org_id = ?', [$this->orgId]) as $r) {
-                    $z = $zeiger[(int)$r['id']] ?? null;
-                    if ($z !== null) {
-                        $this->pdo->prepare('UPDATE kbs_posteingang_regeln SET uid_gueltig = ?, letzte_uid = ?, geprueft_am = ? WHERE id = ?')
-                            ->execute([$z['uid_gueltig'], $z['letzte_uid'], $z['geprueft_am'], $r['id']]);
-                    } else {
-                        // Wiederhergestellte Regel ohne bekannten Stand: bleibt aus, sonst verschickte sie alte Mails erneut
-                        $this->pdo->prepare('UPDATE kbs_posteingang_regeln SET aktiv = 0 WHERE id = ?')->execute([$r['id']]);
+                foreach (array_keys(self::ZEIGER) as $tabelle) {
+                    foreach ($this->zeilen("SELECT id FROM `$tabelle` WHERE org_id = ?", [$this->orgId]) as $r) {
+                        $z = $zeiger[$tabelle][(int)$r['id']] ?? null;
+                        if ($z !== null) {
+                            $this->pdo->prepare("UPDATE `$tabelle` SET uid_gueltig = ?, letzte_uid = ?, geprueft_am = ? WHERE id = ?")
+                                ->execute([$z['uid_gueltig'], $z['letzte_uid'], $z['geprueft_am'], $r['id']]);
+                        } else {
+                            // Wiederhergestellte Regel ohne bekannten Stand: bleibt aus, sonst verschickte sie alte Mails erneut
+                            $this->pdo->prepare("UPDATE `$tabelle` SET aktiv = 0 WHERE id = ?")->execute([$r['id']]);
+                        }
                     }
                 }
                 foreach ($mails as $m) {
@@ -494,6 +502,8 @@ final class Datensicherung
                 $anzahl += $stmt->rowCount();
             }
         } while ($anzahl > 0);
+        // Ein privater Termin ohne Besitzer (Benutzer inzwischen gelöscht) wäre für niemanden sichtbar oder löschbar
+        $this->pdo->prepare('DELETE FROM kbs_termine WHERE org_id = ? AND benutzer_id IS NULL AND freigegeben = 0')->execute([$this->orgId]);
     }
 
     /** @return string[] */

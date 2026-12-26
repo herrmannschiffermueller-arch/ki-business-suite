@@ -13,10 +13,10 @@ $schluessel = 'sk-ant-test-' . str_repeat('x', 20);
 pruefe(isset(KiAnbieter::LISTE['anthropic']) && isset(KiAnbieter::fuerOrg((new Organisationen($pdo))->nachId($kunde))['anthropic'])
     && in_array('anthropic', array_column(KiModelle::liste($kunde), 'anbieter'), true), 'Kundenorganisation sieht Anthropic');
 erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $org, 'anthropic', $schluessel, ['claude-irgendwas']), 'aus der Liste', 'Nur Modelle aus der Liste');
-KiModelle::zugangSpeichern($pdo, $kunde, 'anthropic', $schluessel, array_keys(KiAnbieter::ANTHROPIC_MODELLE));
+KiModelle::zugangSpeichern($pdo, $kunde, 'anthropic', $schluessel, array_keys(KiAnbieter::ANTHROPIC_MODELLE), bestaetigtVon: 1);
 pruefe(count(KiModelle::verfuegbareIds($kunde)) === count(KiAnbieter::ANTHROPIC_MODELLE) && KiModelle::client($kunde, 'anthropic:claude-opus-5-5') instanceof AnthropicClaude,
     'Kundenorganisation: alle Claude-Modelle einrichtbar, eigener Client');
-Agent::schluesselSpeichern($pdo, $org, 'anthropic', $schluessel, 'claude-opus-5-5');
+Agent::schluesselSpeichern($pdo, $org, 'anthropic', $schluessel, 'claude-opus-5-5', bestaetigtVon: 1);
 Agent::modusSetzen($pdo, $org, 'ki');
 pruefe(KiModelle::standard($laden()) === 'anthropic:claude-opus-5-5' && KiModelle::anbieterClient($org, 'anthropic') instanceof AnthropicClaude, 'Anthropic eingerichtet, eigener Client');
 

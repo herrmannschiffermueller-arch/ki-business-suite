@@ -18,6 +18,9 @@ final class Briefe
     public const ANSCHRIFT_BREITE = 226.77;
     public const ANSCHRIFT_GROESSE = 10.5;
 
+    /** Versandzeilen, die wirklich auf den Weg gegangen sind (keine Vorbereitung, kein Test, nicht storniert). */
+    public const ECHT = "test = 0 AND status IN ('uebergeben','versendet')";
+
     private static ?string $basis = null;
 
     public function __construct(private PDO $pdo, private int $orgId, private int $benutzerId, private bool $istAdmin)
@@ -120,8 +123,9 @@ final class Briefe
     public function liste(): array
     {
         $stmt = $this->pdo->prepare('SELECT b.*, u.name AS verfasser,
-                (SELECT v.versendet_am FROM kbs_brief_versand v WHERE v.brief_id = b.id ORDER BY v.id DESC LIMIT 1) AS versendet_am,
-                (SELECT v.weg FROM kbs_brief_versand v WHERE v.brief_id = b.id ORDER BY v.id DESC LIMIT 1) AS weg
+                (SELECT v.versendet_am FROM kbs_brief_versand v WHERE v.brief_id = b.id AND ' . self::ECHT . ' ORDER BY v.id DESC LIMIT 1) AS versendet_am,
+                (SELECT v.weg FROM kbs_brief_versand v WHERE v.brief_id = b.id AND ' . self::ECHT . ' ORDER BY v.id DESC LIMIT 1) AS weg,
+                (SELECT v.status FROM kbs_brief_versand v WHERE v.brief_id = b.id AND ' . self::ECHT . ' ORDER BY v.id DESC LIMIT 1) AS versand_status
             FROM kbs_briefe b LEFT JOIN kbs_benutzer u ON u.id = b.benutzer_id
             WHERE b.org_id = ?' . ($this->istAdmin ? '' : ' AND b.benutzer_id = ?') . ' ORDER BY b.datum DESC, b.id DESC');
         $stmt->execute($this->istAdmin ? [$this->orgId] : [$this->orgId, $this->benutzerId]);
@@ -140,10 +144,15 @@ final class Briefe
     public function loeschen(int $id): void
     {
         $this->pflicht($id);
-        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM kbs_brief_versand WHERE brief_id = ? AND org_id = ?');
+        $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM kbs_brief_versand WHERE brief_id = ? AND org_id = ? AND test = 0 AND status IN ('unklar','uebergeben','versendet')");
         $stmt->execute([$id, $this->orgId]);
         if ((int)$stmt->fetchColumn() > 0) {
             throw new EingabeFehler('Dieser Brief wurde versendet und lässt sich nicht löschen.');
+        }
+        $dateien = $this->pdo->prepare('SELECT datei FROM kbs_brief_versand WHERE brief_id = ? AND org_id = ?');
+        $dateien->execute([$id, $this->orgId]);
+        foreach ($dateien->fetchAll(PDO::FETCH_COLUMN) as $name) {
+            @unlink(self::ordner($this->orgId) . '/' . basename((string)$name));
         }
         $this->pdo->prepare('DELETE FROM kbs_briefe WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
         Archiv::quelleEntferntFallsAktiv($this->pdo, $this->orgId, 'brief', $id, null, 'Entwurf gelöscht');
@@ -166,17 +175,21 @@ final class Briefe
         if ($letzter !== null && $letzter['sha256'] === $sha && $letzter['versendet_am'] === $datum) {
             return;
         }
-        $ordner = self::ordner($this->orgId);
-        if (!is_dir($ordner) && !mkdir($ordner, 0775, true) && !is_dir($ordner)) {
-            throw new EingabeFehler('Die versendete Fassung konnte nicht gespeichert werden.');
-        }
-        $name = bin2hex(random_bytes(16)) . '.bin';
-        if (file_put_contents("$ordner/$name", Tresor::zu($this->orgId, $pdf)) === false) {
-            throw new EingabeFehler('Die versendete Fassung konnte nicht gespeichert werden.');
-        }
+        $name = self::dateiAblegen($this->orgId, $pdf);
         $this->pdo->prepare('INSERT INTO kbs_brief_versand (org_id, brief_id, weg, versendet_am, datei, sha256, benutzer_id, erstellt_am)
                 VALUES (?, ?, \'selbst\', ?, ?, ?, ?, NOW())')->execute([$this->orgId, $id, $datum, $name, $sha, $this->benutzerId]);
         $this->pdo->prepare("UPDATE kbs_briefe SET status = 'versendet' WHERE id = ? AND org_id = ?")->execute([$id, $this->orgId]);
+    }
+
+    /** Legt ein PDF verschlüsselt ab und gibt den Dateinamen zurück. @throws EingabeFehler */
+    public static function dateiAblegen(int $orgId, string $pdf): string
+    {
+        $ordner = self::ordner($orgId);
+        $name = bin2hex(random_bytes(16)) . '.bin';
+        if ((!is_dir($ordner) && !mkdir($ordner, 0775, true) && !is_dir($ordner)) || file_put_contents("$ordner/$name", Tresor::zu($orgId, $pdf)) === false) {
+            throw new EingabeFehler('Die versendete Fassung konnte nicht gespeichert werden.');
+        }
+        return $name;
     }
 
     /** Die zuletzt versendete Fassung oder null. @throws EingabeFehler */
@@ -218,7 +231,7 @@ final class Briefe
 
     private function letzterVersand(int $id): ?array
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM kbs_brief_versand WHERE brief_id = ? AND org_id = ? ORDER BY id DESC LIMIT 1');
+        $stmt = $this->pdo->prepare('SELECT * FROM kbs_brief_versand WHERE brief_id = ? AND org_id = ? AND ' . self::ECHT . ' ORDER BY id DESC LIMIT 1');
         $stmt->execute([$id, $this->orgId]);
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }

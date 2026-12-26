@@ -10,6 +10,5 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../includes/bootstrap.php';
 
-[$ok, $fehler] = KundeWerden::erinnern(Db::get(), absoluteUrl('einstellungen/kunde-werden.php'));
-echo date('Y-m-d H:i') . " – Erinnerungen verschickt: $ok" . ($fehler > 0 ? ", gescheitert: $fehler (siehe daten/fehler.log)" : '') . "\n";
-exit($fehler > 0 ? 1 : 0);
+// Einzelaufruf; im Betrieb läuft die Aufgabe über bin/cron.php.
+exit(Cronlauf::aufgaben()['test-erinnerung'](Db::get()) > 0 ? 1 : 0);

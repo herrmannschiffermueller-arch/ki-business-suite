@@ -14,11 +14,25 @@ final class Fibu
             : self::MODI[$modus] . ' – ' . Kontenrahmen::name(Kontenrahmen::vonOrg($org));
     }
 
+    /**
+     * Zahlungen an das Finanzamt und Erstattungen: ohne Umsatzsteuer gebucht, sie zählen nicht zum Nettoergebnis,
+     * sondern nur in der Überleitung (Euer::auswertung()) und in der Liquidität.
+     */
+    public const UST_KATEGORIEN = ['einnahme' => 'Umsatzsteuer-Erstattung', 'ausgabe' => 'Umsatzsteuer-Zahlung ans Finanzamt'];
+
+    /** Kauf von Anlagevermögen in der EÜR: netto keine Betriebsausgabe (zählt über die AfA), die Vorsteuer zählt beim Bezahlen. */
+    public const ANLAGE_KATEGORIE = 'Anschaffung Anlagevermögen';
+    public const ANLAGE_ERLOES = 'Erlöse aus Anlagenverkäufen';
+
+    /** Kategorie beider Hälften einer Umbuchung zwischen eigenen Konten (EÜR); entsteht bei der ersten Umbuchung. */
+    public const UMBUCHUNG_KATEGORIE = 'Umbuchung zwischen eigenen Konten';
+
     public const EUER_KATEGORIEN = [
-        'einnahme' => ['Umsatzerlöse', 'Sonstige Erlöse', 'Zinserträge'],
+        'einnahme' => ['Umsatzerlöse', 'Sonstige Erlöse', 'Zinserträge', self::ANLAGE_ERLOES, self::UST_KATEGORIEN['einnahme']],
         'ausgabe' => ['Wareneinkauf und Material', 'Fremdleistungen', 'Personalkosten', 'Raumkosten', 'Telefon und Internet',
             'Software und IT', 'Bürobedarf', 'Reisekosten', 'Kfz-Kosten', 'Werbung und Marketing', 'Fortbildung',
-            'Versicherungen und Beiträge', 'Rechts- und Beratungskosten', 'Bankgebühren', 'Geringwertige Wirtschaftsgüter', 'Sonstige Ausgaben'],
+            'Versicherungen und Beiträge', 'Rechts- und Beratungskosten', 'Bankgebühren', 'Geringwertige Wirtschaftsgüter', 'Sonstige Ausgaben',
+            self::ANLAGE_KATEGORIE, self::UST_KATEGORIEN['ausgabe']],
     ];
 
     // ---------- Auswertungen für Workflows ----------
@@ -34,7 +48,7 @@ final class Fibu
         $jahr = (int)substr($monat, 0, 4);
         $m = (int)substr($monat, 5, 2);
         if ($modus === 'euer') {
-            $n = $pdo->prepare('SELECT COUNT(*) FROM kbs_euer_buchungen b WHERE b.org_id = ? AND b.datum BETWEEN ? AND ? AND b.storno_von_id IS NULL
+            $n = $pdo->prepare('SELECT COUNT(*) FROM kbs_euer_buchungen b WHERE b.org_id = ? AND b.datum BETWEEN ? AND ? AND b.storno_von_id IS NULL AND b.umbuchung_id IS NULL
                 AND NOT EXISTS (SELECT 1 FROM kbs_euer_buchungen s WHERE s.storno_von_id = b.id)');
             $n->execute([$orgId, $von, $bis]);
             $e = (new Euer($pdo, $orgId))->monatsergebnisse($jahr)[$m];
@@ -123,7 +137,9 @@ final class Fibu
         if (self::anzahlBuchungen($pdo, $orgId) > 0) {
             throw new EingabeFehler('Art der Buchführung und Kontenrahmen lassen sich nur ändern, solange es noch keine Buchungen gibt.');
         }
-        if (($modus !== 'doppik' || $rahmen !== $bisher) && Anlagen::anzahl($pdo, $orgId) > 0) {
+        $alt = $pdo->prepare('SELECT fibu_modus FROM kbs_organisationen WHERE id = ?');
+        $alt->execute([$orgId]);
+        if (($modus !== $alt->fetchColumn() || $rahmen !== $bisher) && Anlagen::anzahl($pdo, $orgId) > 0) {
             throw new EingabeFehler('Im Anlagenverzeichnis sind Anlagen erfasst. Bitte zuerst dort löschen.');
         }
         $pdo->prepare('UPDATE kbs_organisationen SET fibu_modus = ?, kontenrahmen = ? WHERE id = ?')->execute([$modus, $rahmen, $orgId]);

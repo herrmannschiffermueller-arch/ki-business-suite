@@ -69,7 +69,7 @@ pruefe($zeilen($monatlich) === [], 'Angebrochener Startmonat ist gratis');
 $r = $rechnungen->nachId((int)$j['rechnung_id']);
 pruefe(Geld::ausDb($r['netto']) === 34200 && Geld::ausDb($r['brutto']) === 40698, 'Jahresrechnung: netto 342,00 €, brutto 406,98 € (5 % Rabatt, 19 % USt)');
 pruefe($r['datum'] === '2027-01-12' && $r['faellig_am'] === '2027-01-26' && $r['status'] === 'offen', 'Rechnungsdatum = Lauftag, fällig nach 14 Tagen');
-pruefe(preg_match('/^RE-\d{4}-2027$/', (string)$r['nummer']) === 1, 'Nummer aus dem Rechnungskreis des Betreibers: ' . $r['nummer']);
+pruefe(preg_match('/^RE-\d{5}-2027$/', (string)$r['nummer']) === 1, 'Nummer aus dem Rechnungskreis des Betreibers: ' . $r['nummer']);
 pruefe($r['leistungsdatum'] === '12.01.2027 – 11.01.2028', 'Leistungszeitraum in leistungsdatum');
 $pos = $r['positionen'];
 pruefe(count($pos) === 2 && (float)$pos[0]['menge'] === 12.0 && Geld::ausDb($pos[0]['einzelpreis']) === 3000
@@ -255,6 +255,12 @@ pruefe(($jz['zahlstatus'] ?? '') === 'ueberfaellig' && $jz['brutto'] === 40698, 
 $rechnungen->bezahlt((int)$j['rechnung_id'], '2027-02-01', (new Euer($pdo, $betreiber))->kontoSpeichern(null, 'Bank', 'bank', '0'));
 $jz = array_values(array_filter($a->liste(), fn($l) => (int)$l['id'] === (int)$j['id']))[0] ?? null;
 pruefe($jz['zahlstatus'] === 'bezahlt', 'Zahlstatus aus der Rechnung: bezahlt');
+// Mail war gescheitert, der Kunde hat trotzdem bezahlt: nicht mehr senden, aber auch kein Dauerfehler
+$pdo->exec("UPDATE kbs_plattform_abrechnungen SET status = 'fehler', versendet_am = NULL WHERE id = " . (int)$j['id']);
+$fertig = $a->ausfuehren((int)$j['id'], true, '2027-02-02');
+$jz = array_values(array_filter($a->liste(), fn($l) => (int)$l['id'] === (int)$j['id']))[0];
+pruefe($fertig === true && $jz['status'] === 'versendet' && $pdo->query('SELECT versendet_am FROM kbs_plattform_abrechnungen WHERE id = ' . (int)$j['id'])->fetchColumn() === null
+    && str_contains((string)$jz['fehlermeldung'], 'schon bezahlt'), 'Bezahlte Rechnung wird nicht nachgesendet, die Zeile ist mit Vermerk abgeschlossen');
 $nz = array_values(array_filter($a->liste(0, true), fn($l) => $l['schluessel'] === 'monat:2027-06-01' && (int)$l['kunde_org_id'] === $null))[0] ?? null;
 pruefe($nz !== null && $nz['nummer'] === null && $nz['zahlstatus'] === '', 'Entfallene Zeile ohne Rechnung (mit $entfallene)');
 pruefe(array_filter($a->liste(), fn($l) => $l['status'] === 'entfaellt') === [], 'Liste für die Verwaltung: entfallene Zeilen ausgeblendet');

@@ -6,6 +6,7 @@
     "build": "tailwindcss -i ./src/input.css -o ./assets/css/app.css --minify",
     "watch": "tailwindcss -i ./src/input.css -o ./assets/css/app.css --watch",
     "schriften": "node bin/schriften-kopieren.js",
+    "papier": "node bin/papier-bibliotheken.js",
     "stimme": "node bin/stimme-bereitstellen.js",
     "test:agil": "node --test \"tests/agil/*.test.js\"",
     "test:rechner": "node --test \"tests/taschenrechner/*.test.js\"",
@@ -21,7 +22,10 @@
     "@fontsource-variable/plus-jakarta-sans": "^5.2.0",
     "@fontsource-variable/space-grotesk": "^5.2.0",
     "@tailwindcss/cli": "^4.3.3",
+    "docx-preview": "0.4.1",
+    "jszip": "3.10.2",
     "onnxruntime-web": "1.18.0",
+    "pdfjs-dist": "6.5.438",
     "tailwindcss": "^4.3.3"
   }
 }

@@ -48,7 +48,7 @@ $unter = 'liste';
 $kopfAktionen = $aktiv
     ? (in_array($eintrag['mime'], Archiv::ANZEIGBAR, true) ? '<a class="btn btn-rand" href="' . e(url('archiv/datei.php', ['id' => $id])) . '" target="_blank" rel="noopener">Ansehen</a>' : '')
         . '<a class="btn btn-rand" href="' . e(url('archiv/datei.php', ['id' => $id, 'download' => 1])) . '">Herunterladen</a>'
-        . '<a class="btn btn-primaer" href="' . e(url('archiv/hochladen.php', ['version_von' => $id])) . '">Neue Version</a>'
+        . (Archiv::uploadGesperrt($eintrag['bezug_typ']) ? '' : '<a class="btn btn-primaer" href="' . e(url('archiv/hochladen.php', ['version_von' => $id])) . '">Neue Version</a>')
     : '';
 $zusatzSkripte = ['js/spracheingabe.js']; // Mikrofon-Knöpfe an den Feldern mit data-sprache
 require __DIR__ . '/../includes/kopf.php';

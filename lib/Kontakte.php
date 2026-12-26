@@ -262,7 +262,14 @@ final class Kontakte
     {
         $this->nachId($id) ?? throw new EingabeFehler('Kontakt nicht gefunden.');
         KontaktFoto::entfernen($this->pdo, $this->orgId, $id); // Foto-Datei mit löschen
+        // Seine Verträge löscht die Datenbank mit; im Archiv wird das erst nach gelungenem Löschen vermerkt
+        $vertraege = $this->pdo->prepare('SELECT id FROM kbs_einkauf_vertraege WHERE kontakt_id = ? AND org_id = ?');
+        $vertraege->execute([$id, $this->orgId]);
+        $vertraege = $vertraege->fetchAll(PDO::FETCH_COLUMN);
         $this->pdo->prepare('DELETE FROM kbs_kontakte WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
+        foreach ($vertraege as $vertragId) {
+            Archiv::quelleEntferntFallsAktiv($this->pdo, $this->orgId, 'vertrag', (int)$vertragId, null, 'Lieferant gelöscht');
+        }
     }
 
     public function anzahl(): array

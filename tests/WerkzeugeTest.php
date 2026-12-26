@@ -6,7 +6,7 @@ require_once KBS_WURZEL . '/includes/seitenleiste.php';
 foreach (['komplett', 'verein', ''] as $paket) {
     $gruppen = array_column(menueGruppen(['paket' => $paket, 'fibu_modus' => null]), null, 0);
     pruefe(isset($gruppen['werkzeuge']) && $gruppen['werkzeuge'][1] === 'Werkzeuge'
-        && array_column($gruppen['werkzeuge'][3], 1) === ['werkzeuge/taschenrechner.php', 'tabellen/index.php', 'notizen/index.php', 'todos/index.php'], "Kategorie Werkzeuge mit Paket „{$paket}“");
+        && array_column($gruppen['werkzeuge'][3], 1) === ['werkzeuge/taschenrechner.php', 'tabellen/index.php', 'notizen/index.php', 'todos/index.php', 'kalender/index.php'], "Kategorie Werkzeuge mit Paket „{$paket}“");
 }
 pruefe(isset(Apps::IMMER['taschenrechner']) && !isset(Apps::SCHALTBAR['taschenrechner']), 'Taschenrechner ist immer enthalten');
 pruefe(Apps::an(['paket' => 'verein', 'apps_aus' => '', 'benutzer_apps_aus' => 'crm,fibu'], 'taschenrechner'), 'Nicht sperrbar');

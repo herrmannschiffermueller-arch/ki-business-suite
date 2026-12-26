@@ -72,7 +72,7 @@ $verrechnet = $gutschrift ? 0 : $rech->verrechnet($id);
 $anhangListe = (new RechnungAnhaenge(db(), $orgId))->liste($id);
 $zusatzSkripte = ['js/rechnung-anhang.js'];
 $wort = $storno ? 'Stornorechnung' : ($gutschrift ? 'Gutschrift' : 'Rechnung');
-$sendbar = in_array($r['status'], ['offen', 'bezahlt'], true) || $storno;
+$sendbar = Rechnungen::versendbar($r);
 $titel = $r['nummer'] ? $wort . ' ' . $r['nummer'] : $wort . 'sentwurf';
 $app = 'rechnungen';
 $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('rechnungen/pdf.php', ['id' => $id])) . '" target="_blank" rel="noopener">PDF ansehen</a>'
@@ -148,7 +148,7 @@ $euerKonten = appAn('fibu') && $ich['org']['fibu_modus'] === 'euer' ? (new Euer(
     <section class="karte p-5">
       <p class="text-sm text-leise">Status</p>
       <p class="mt-1"><span class="badge <?= ['bezahlt' => 'badge-plus', 'storniert' => 'badge-minus', 'offen' => $ueber ? 'badge-warn' : 'badge-akzent'][$r['status']] ?? '' ?> text-sm"><?= $ueber ? 'überfällig' : e(Rechnungen::statusText($r)) ?></span><?php if ($gutschrift): ?> <span class="badge text-sm">Gutschrift</span><?php endif; ?></p>
-      <?php if ($r['status'] === 'bezahlt'): ?><p class="mt-2 text-sm text-leise"><?= $gutschrift ? Rechnungen::statusText($r) : 'Bezahlt' ?> am <?= datumDe($r['bezahlt_am']) ?></p><?php endif; ?>
+      <?php if ($r['status'] === 'bezahlt'): ?><p class="mt-2 text-sm text-leise"><?= $gutschrift ? Rechnungen::statusText($r) : 'Bezahlt' ?> am <?= datumDe($r['bezahlt_am']) ?></p><?php if (!$sendbar): ?><p class="mt-1 text-sm text-leise">Eine bezahlte Rechnung wird nicht mehr per E-Mail gesendet.</p><?php endif; ?><?php endif; ?>
       <?php if ($verrechnet !== 0): ?><p class="mt-2 text-sm text-leise">Mit Gutschriften verrechnet: <?= geld(-$verrechnet) ?><?= $r['status'] === 'offen' ? ', noch offen: ' . geld($summen['brutto'] + $verrechnet) : '' ?></p><?php endif; ?>
       <?php if ($r['versendet_am']): ?><p class="mt-2 text-sm text-leise">Per E-Mail versendet am <?= e(date('d.m.Y H:i', strtotime($r['versendet_am']))) ?> an <?= e((string)$r['versendet_an']) ?></p><?php endif; ?>
       <?php if ($r['chance_id'] && appAn('crm')): ?><p class="mt-3 text-sm"><a href="<?= e(url('crm/ansehen.php', ['id' => $r['chance_id']])) ?>">Zur Verkaufschance</a></p><?php endif; ?>

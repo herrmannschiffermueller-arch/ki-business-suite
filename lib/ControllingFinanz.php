@@ -39,6 +39,8 @@ final class ControllingFinanz
 
     // ---------- Posten und Ist ----------
 
+    private const AFA_POSTEN = 'AfA und Restbuchwerte';
+
     /** Alle Posten, für die geplant werden kann. @return list<array{ref:string, name:string, typ:string}> */
     public function planbar(): array
     {
@@ -51,8 +53,13 @@ final class ControllingFinanz
             }
             return $liste;
         }
-        return array_map(fn($k) => ['ref' => 'k:' . $k['id'], 'name' => (string)$k['name'], 'typ' => $k['typ'] === 'einnahme' ? 'ertrag' : 'aufwand'],
-            (new Euer($this->pdo, $this->orgId))->kategorien(null, true));
+        $liste = array_map(fn($k) => ['ref' => 'k:' . $k['id'], 'name' => (string)$k['name'], 'typ' => $k['typ'] === 'einnahme' ? 'ertrag' : 'aufwand'],
+            array_values(array_filter((new Euer($this->pdo, $this->orgId))->kategorien(null, true),
+                fn($k) => !Euer::istUstKategorie($k['typ'], $k['name']) && !Euer::istAnlageKategorie($k['typ'], $k['name']))));
+        if (Anlagen::anzahl($this->pdo, $this->orgId) > 0) {
+            $liste[] = ['ref' => 'a:afa', 'name' => self::AFA_POSTEN, 'typ' => 'aufwand'];
+        }
+        return $liste;
     }
 
     /** Ist-Werte eines Jahres: [ref => [name, typ, ist => [1..12 => Cent]]]. */
@@ -74,12 +81,24 @@ final class ControllingFinanz
             return $liste;
         }
         $stmt = $this->pdo->prepare('SELECT MONTH(b.datum) AS m, b.typ, b.netto, c.id, c.name FROM kbs_euer_buchungen b
-            JOIN kbs_euer_kategorien c ON c.id = b.kategorie_id WHERE b.org_id = ? AND b.datum BETWEEN ? AND ?');
+            JOIN kbs_euer_kategorien c ON c.id = b.kategorie_id WHERE b.org_id = ? AND b.datum BETWEEN ? AND ? AND b.umbuchung_id IS NULL');
         $stmt->execute($zeitraum);
         foreach ($stmt->fetchAll() as $z) {
+            if (Euer::istUstKategorie($z['typ'], (string)$z['name']) || Euer::istAnlageKategorie($z['typ'], (string)$z['name'])) {
+                continue;
+            }
             $ref = 'k:' . $z['id'];
             $liste[$ref] ??= ['name' => (string)$z['name'], 'typ' => $z['typ'] === 'einnahme' ? 'ertrag' : 'aufwand', 'ist' => array_fill(1, 12, 0)];
             $liste[$ref]['ist'][(int)$z['m']] += Geld::ausDb($z['netto']);
+        }
+        $anlagen = (new Anlagen($this->pdo, $this->orgId))->euerPosten($jahr);
+        if ($anlagen['afa'] !== 0 || $anlagen['restbuchwert'] !== 0) {
+            $ist = array_fill(1, 12, 0);
+            $ist[12] += $anlagen['afa'];
+            foreach ($anlagen['restMonate'] as $m => $cent) {
+                $ist[$m] += $cent;
+            }
+            $liste['a:afa'] = ['name' => self::AFA_POSTEN, 'typ' => 'aufwand', 'ist' => $ist];
         }
         return $liste;
     }
@@ -358,7 +377,7 @@ final class ControllingFinanz
                     continue;
                 }
                 $faellig = $r['faellig'] ?? (new DateTimeImmutable($r['datum']))->modify('+14 days')->format('Y-m-d');
-                $neu($faellig, 'eingang', trim($r['firmenname'] . ' ' . $r['rechnungsnummer']), -(int)$r['brutto_cent'], $faellig < $heute);
+                $neu($faellig, 'eingang', trim($r['firmenname'] . ' ' . $r['er_nummer']), -(int)$r['brutto_cent'], $faellig < $heute);
             }
         } else {
             $fehlt[] = 'Eingangsrechnungen';

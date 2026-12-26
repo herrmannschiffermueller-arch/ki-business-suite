@@ -67,10 +67,10 @@ final class Kontenrahmen
     /** Konten für automatische Buchungen (Rechnung gestellt und bezahlt, Fahrtenbuch, Lohnbuchung der App Personal). */
     private const KONTEN = [
         'skr04' => ['bank' => '1800', 'forderungen' => '1200', 'erloese19' => '4400', 'erloese7' => '4300', 'erloese' => '4200', 'kasse' => '1600',
-            'reise_unternehmer' => '6670', 'reise_arbeitnehmer' => '6650', 'privateinlage' => '2180', 'verb_lohn' => '3720',
+            'reise_unternehmer' => '6670', 'reise_arbeitnehmer' => '6650', 'privateinlage' => '2180', 'verb_lohn' => '3720', 'verb_reise' => '3500', 'forderung_personal' => '1340',
             'gehaelter' => '6020', 'soziale_abgaben' => '6110', 'verb_lohnsteuer' => '3730', 'verb_sv' => '3740'],
         'skr03' => ['bank' => '1200', 'forderungen' => '1400', 'erloese19' => '8400', 'erloese7' => '8300', 'erloese' => '8200', 'kasse' => '1000',
-            'reise_unternehmer' => '4670', 'reise_arbeitnehmer' => '4660', 'privateinlage' => '1890', 'verb_lohn' => '1740',
+            'reise_unternehmer' => '4670', 'reise_arbeitnehmer' => '4660', 'privateinlage' => '1890', 'verb_lohn' => '1740', 'verb_reise' => '1700', 'forderung_personal' => '1530',
             'gehaelter' => '4120', 'soziale_abgaben' => '4130', 'verb_lohnsteuer' => '1741', 'verb_sv' => '1742'],
     ];
 
@@ -85,7 +85,10 @@ final class Kontenrahmen
     /** Sachkonten der Standard-Kategorien der EÜR (Fibu::EUER_KATEGORIEN): Name => [SKR03, SKR04]. */
     public const EUER_KONTEN = [
         'Umsatzerlöse' => ['8400', '4400'],
+        'Umsatzsteuer-Erstattung' => ['1780', '3820'],
+        'Umsatzsteuer-Zahlung ans Finanzamt' => ['1780', '3820'],
         'Sonstige Erlöse' => ['2700', '4830'],
+        'Erlöse aus Anlagenverkäufen' => ['2720', '4900'],
         'Zinserträge' => ['2650', '7100'],
         'Wareneinkauf und Material' => ['3400', '5400'],
         'Fremdleistungen' => ['3100', '5900'],
@@ -156,6 +159,13 @@ final class Kontenrahmen
     public static function liquide(string $rahmen): array
     {
         return self::LIQUIDE[$rahmen] ?? self::LIQUIDE[self::STANDARD];
+    }
+
+    /** Kassenkonten (Kasse und Nebenkassen) als [von, bis]. */
+    public static function kassenBereich(string $rahmen): array
+    {
+        $kasse = self::konto($rahmen, 'kasse');
+        return [$kasse, substr($kasse, 0, 2) . '99'];
     }
 
     /** Kontonummer für bank, kasse, erloese19, erloese7, erloese (ohne USt) sowie die Konten des Fahrtenbuchs. */

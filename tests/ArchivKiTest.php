@@ -28,7 +28,7 @@ $pdo->prepare("UPDATE kbs_organisationen SET agent_modus = 'ki' WHERE id = ?")->
 KiModelle::zugangSpeichern($pdo, $org, 'bedrock', 'schluessel-bedrock-1234', ['openai.gpt-oss-20b'], 'eu-central-1');
 pruefe(ArchivKi::stand($pdo, $org) === 'kein_lesemodell' && ArchivKi::modell($pdo, $org) === null, 'Nur Modell ohne Dokumentenlesen: Stand „kein_lesemodell“, keine Übertragung');
 erwarteFehler(fn() => ArchivKi::analysieren($pdo, $org, $png, 'a.png', new ArchivKiAttrappe()), 'Bilder und Dokumente', 'Nur Textmodell: Meldung');
-KiModelle::zugangSpeichern($pdo, $org, 'anthropic', 'schluessel-anthropic-1234', ['claude-sonnet-5-5']);
+KiModelle::zugangSpeichern($pdo, $org, 'anthropic', 'schluessel-anthropic-1234', ['claude-sonnet-5-5'], bestaetigtVon: 1);
 $claude = KiModelle::id('anthropic', 'claude-sonnet-5-5');
 pruefe(ArchivKi::stand($pdo, $org) === 'ja' && ArchivKi::modell($pdo, $org)['id'] === $claude, 'Mit Claude-Modell: das lesefähige wird gewählt, auch wenn ein Textmodell eingerichtet ist');
 $pdo->prepare("UPDATE kbs_organisationen SET agent_modell = ? WHERE id = ?")->execute([KiModelle::id('bedrock', 'openai.gpt-oss-20b'), $org]);

@@ -72,10 +72,13 @@ final class Euer
             $p[] = $typ;
         }
         if ($nurAktive) {
-            $sql .= ' AND aktiv = 1';
+            // Auswahllisten: Umbuchungen entstehen nur paarweise über umbuchen()
+            $sql .= ' AND aktiv = 1 AND name <> ?';
+            $p[] = Fibu::UMBUCHUNG_KATEGORIE;
         }
-        $stmt = $this->pdo->prepare($sql . ' ORDER BY typ, name');
-        $stmt->execute($p);
+        // Die Anlagen-Kategorien zuletzt: Sonst wären sie in den Auswahllisten vorausgewählt
+        $stmt = $this->pdo->prepare($sql . ' ORDER BY typ, name IN (?, ?), name');
+        $stmt->execute([...$p, Fibu::ANLAGE_KATEGORIE, Fibu::ANLAGE_ERLOES]);
         return $stmt->fetchAll();
     }
 
@@ -129,9 +132,9 @@ final class Euer
 
     /**
      * $d: datum (JJJJ-MM-TT), typ (einnahme|ausgabe), konto_id, kategorie_id, text, brutto (Cent > 0), ust_satz (0|7|19).
-     * Bei Kleinunternehmern wird die Umsatzsteuer auf 0 gesetzt.
+     * Bei Kleinunternehmern wird die Umsatzsteuer auf 0 gesetzt. $beleg: Nummer der Rechnung (RE-…, ER-…), sonst EB-….
      */
-    public function buchen(array $d, bool $kleinunternehmer = false, ?int $rechnungId = null): int
+    public function buchen(array $d, bool $kleinunternehmer = false, ?int $rechnungId = null, ?string $beleg = null, bool $ausApp = false): int
     {
         $datum = (string)($d['datum'] ?? '');
         $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $datum);
@@ -150,6 +153,9 @@ final class Euer
         if ($kat === null || $kat['typ'] !== $typ) {
             throw new EingabeFehler('Bitte eine passende Kategorie wählen.');
         }
+        if ($kat['name'] === Fibu::UMBUCHUNG_KATEGORIE) {
+            throw new EingabeFehler('Eine Umbuchung wird unter „Umbuchen“ erfasst, damit beide Seiten gebucht werden.');
+        }
         $text = trim((string)($d['text'] ?? ''));
         if ($text === '' || mb_strlen($text) > 255) {
             throw new EingabeFehler('Bitte einen Buchungstext angeben (höchstens 255 Zeichen).');
@@ -158,12 +164,20 @@ final class Euer
         if ($brutto <= 0 || $brutto > Geld::MAX_CENT) {
             throw new EingabeFehler('Der Betrag muss größer als 0 sein.');
         }
-        $satz = $kleinunternehmer ? 0 : (int)($d['ust_satz'] ?? 0);
+        // Zahlungen an das Finanzamt und Erstattungen sind selbst Umsatzsteuer und tragen keine
+        $satz = $kleinunternehmer || self::istUstKategorie($typ, (string)$kat['name']) ? 0 : (int)($d['ust_satz'] ?? 0);
         if (!in_array($satz, self::UST_SAETZE, true)) {
             throw new EingabeFehler('Der Umsatzsteuersatz muss 0, 7 oder 19 % sein.');
         }
+        if ($rechnungId === null && $typ === 'einnahme' && ($doppelt = RechnungGebucht::euerDoppelt($this->pdo, $this->orgId, $text, $brutto)) !== null) {
+            throw new EingabeFehler($doppelt);
+        }
+        // Vorschuss, Erstattung oder Rückzahlung der Reisekosten nicht ein zweites Mal von Hand buchen
+        if (!$ausApp && $rechnungId === null && ($doppelt = ReiseGebucht::doppelt($this->pdo, $this->orgId, $text, $brutto)) !== null) {
+            throw new EingabeFehler($doppelt);
+        }
         [$netto, $ust] = Geld::ausBrutto($brutto, $satz);
-        return $this->schreiben($datum, $typ, (int)$konto['id'], (int)$kat['id'], $text, $brutto, $satz, $netto, $ust, $rechnungId, null);
+        return $this->schreiben($datum, $typ, (int)$konto['id'], (int)$kat['id'], $text, $brutto, $satz, $netto, $ust, $rechnungId, null, $beleg);
     }
 
     /**
@@ -171,14 +185,14 @@ final class Euer
      * Umsatzsteuersatz, damit Erlöse und Umsatzsteuer sinken und keine Vorsteuer entsteht. $d wie bei buchen(), ohne typ;
      * brutto ist der Betrag der Minderung (Cent > 0).
      */
-    public function erloesminderung(array $d, bool $kleinunternehmer, int $rechnungId): int
+    public function erloesminderung(array $d, bool $kleinunternehmer, int $rechnungId, ?string $beleg = null): int
     {
         $brutto = (int)($d['brutto'] ?? 0);
         if ($brutto <= 0 || $brutto > Geld::MAX_CENT) {
             throw new EingabeFehler('Der Betrag der Erlösminderung muss größer als 0 sein.');
         }
         $kat = $this->kategorie((int)($d['kategorie_id'] ?? 0));
-        if ($kat === null || $kat['typ'] !== 'einnahme') {
+        if ($kat === null || $kat['typ'] !== 'einnahme' || $kat['name'] === Fibu::UMBUCHUNG_KATEGORIE) {
             throw new EingabeFehler('Bitte eine Einnahme-Kategorie wählen.');
         }
         $konto = $this->konto((int)($d['konto_id'] ?? 0));
@@ -199,13 +213,64 @@ final class Euer
             throw new EingabeFehler('Der Umsatzsteuersatz muss 0, 7 oder 19 % sein.');
         }
         [$netto, $ust] = Geld::ausBrutto($brutto, $satz);
-        return $this->schreiben($datum, 'einnahme', (int)$konto['id'], (int)$kat['id'], $text, -$brutto, $satz, -$netto, -$ust, $rechnungId, null);
+        return $this->schreiben($datum, 'einnahme', (int)$konto['id'], (int)$kat['id'], $text, -$brutto, $satz, -$netto, -$ust, $rechnungId, null, $beleg);
     }
 
-    private function schreiben(string $datum, string $typ, int $kontoId, int $katId, string $text, int $brutto, int $satz, int $netto, int $ust, ?int $rechnungId, ?int $stornoVon): int
+    /**
+     * Umbuchung zwischen zwei eigenen Konten (z. B. Barabhebung): Abgang beim Quellkonto und Zugang beim Zielkonto,
+     * gekoppelt über umbuchung_id. Zählt nicht zum Ergebnis. @return array{0:int,1:int} [Abgang, Zugang]
+     */
+    public function umbuchen(string $datum, int $vonKonto, int $nachKonto, int $brutto, string $text = ''): array
+    {
+        $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $datum);
+        if ($dt === false || $dt->format('Y-m-d') !== $datum) {
+            throw new EingabeFehler('Bitte ein gültiges Datum angeben.');
+        }
+        $von = $this->konto($vonKonto);
+        $nach = $this->konto($nachKonto);
+        if ($von === null || $nach === null || (int)$von['aktiv'] !== 1 || (int)$nach['aktiv'] !== 1) {
+            throw new EingabeFehler('Bitte zwei aktive Konten wählen.');
+        }
+        if ($vonKonto === $nachKonto) {
+            throw new EingabeFehler('Bitte zwei verschiedene Konten wählen.');
+        }
+        if ($brutto <= 0 || $brutto > Geld::MAX_CENT) {
+            throw new EingabeFehler('Der Betrag muss größer als 0 sein.');
+        }
+        $text = trim($text) !== '' ? trim($text) : 'Umbuchung von ' . $von['name'] . ' nach ' . $nach['name'];
+        if (mb_strlen($text) > 255) {
+            throw new EingabeFehler('Der Buchungstext darf höchstens 255 Zeichen lang sein.');
+        }
+        return $this->zusammen(function () use ($datum, $vonKonto, $nachKonto, $brutto, $text): array {
+            $abgang = $this->schreiben($datum, 'ausgabe', $vonKonto, $this->kategorieNachName(Fibu::UMBUCHUNG_KATEGORIE, 'ausgabe'), $text, $brutto, 0, $brutto, 0, null, null);
+            $zugang = $this->schreiben($datum, 'einnahme', $nachKonto, $this->kategorieNachName(Fibu::UMBUCHUNG_KATEGORIE, 'einnahme'), $text, $brutto, 0, $brutto, 0, null, null);
+            $this->pdo->prepare('UPDATE kbs_euer_buchungen SET umbuchung_id = ? WHERE id IN (?, ?) AND org_id = ?')->execute([$abgang, $abgang, $zugang, $this->orgId]);
+            return [$abgang, $zugang];
+        });
+    }
+
+    /** Führt mehrere Schreibvorgänge ganz oder gar nicht aus. */
+    private function zusammen(callable $arbeit): mixed
+    {
+        if ($this->pdo->inTransaction()) {
+            return $arbeit();
+        }
+        $this->pdo->beginTransaction();
+        try {
+            $ergebnis = $arbeit();
+            $this->pdo->commit();
+            return $ergebnis;
+        } catch (Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    private function schreiben(string $datum, string $typ, int $kontoId, int $katId, string $text, int $brutto, int $satz, int $netto, int $ust, ?int $rechnungId, ?int $stornoVon, ?string $beleg = null): int
     {
         $jahr = (int)substr($datum, 0, 4);
-        $beleg = sprintf('EB-%04d-%d', Zaehler::naechste($this->pdo, $this->orgId, 'euer_beleg', $jahr), $jahr);
+        $beleg = $beleg !== null ? Zaehler::belegZu($this->pdo, $this->orgId, 'kbs_euer_buchungen', $beleg)
+            : sprintf('EB-%04d-%d', Zaehler::naechste($this->pdo, $this->orgId, 'euer_beleg', $jahr), $jahr);
         $this->pdo->prepare('INSERT INTO kbs_euer_buchungen (org_id, belegnummer, datum, typ, konto_id, kategorie_id, `text`, brutto, ust_satz, netto, ust, rechnung_id, storno_von_id)
                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
             ->execute([$this->orgId, $beleg, $datum, $typ, $kontoId, $katId, Tresor::zu($this->orgId, $text), Tresor::zu($this->orgId, Geld::fuerDb($brutto)), $satz,
@@ -235,8 +300,29 @@ final class Euer
         if ((int)$b['storniert'] === 1) {
             throw new EingabeFehler('Die Buchung ' . $b['belegnummer'] . ' ist bereits storniert.');
         }
-        return $this->schreiben($datum ?? date('Y-m-d'), $b['typ'], (int)$b['konto_id'], (int)$b['kategorie_id'], 'Storno zu ' . $b['belegnummer'],
-            -Geld::ausDb($b['brutto']), (int)$b['ust_satz'], -Geld::ausDb($b['netto']), -Geld::ausDb($b['ust']), null, $id);
+        if ($b['umbuchung_id'] === null) {
+            return $this->gegenbuchung($b, $datum ?? date('Y-m-d'));
+        }
+        // Umbuchung: immer beide Hälften, egal welche gewählt wurde
+        return $this->zusammen(function () use ($b, $datum): int {
+            $stmt = $this->pdo->prepare('SELECT id FROM kbs_euer_buchungen WHERE org_id = ? AND umbuchung_id = ? AND storno_von_id IS NULL ORDER BY id');
+            $stmt->execute([$this->orgId, $b['umbuchung_id']]);
+            $gewaehlt = 0;
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $haelfte) {
+                $storno = $this->gegenbuchung($this->buchung((int)$haelfte), $datum ?? date('Y-m-d'));
+                $this->pdo->prepare('UPDATE kbs_euer_buchungen SET umbuchung_id = ? WHERE id = ? AND org_id = ?')->execute([$b['umbuchung_id'], $storno, $this->orgId]);
+                if ((int)$haelfte === (int)$b['id']) {
+                    $gewaehlt = $storno;
+                }
+            }
+            return $gewaehlt;
+        });
+    }
+
+    private function gegenbuchung(array $b, string $datum): int
+    {
+        return $this->schreiben($datum, $b['typ'], (int)$b['konto_id'], (int)$b['kategorie_id'], 'Storno zu ' . $b['belegnummer'],
+            -Geld::ausDb($b['brutto']), (int)$b['ust_satz'], -Geld::ausDb($b['netto']), -Geld::ausDb($b['ust']), null, (int)$b['id']);
     }
 
     public function liste(int $jahr, string $typ = '', string $suche = '', int $grenze = 500): array
@@ -263,23 +349,57 @@ final class Euer
 
     // ---------- Auswertung ----------
 
+    public static function istUstKategorie(string $typ, string $name): bool
+    {
+        return (Fibu::UST_KATEGORIEN[$typ] ?? null) === $name;
+    }
+
+    /** Kauf von Anlagevermögen: netto keine Ausgabe, anders als bei den USt-Kategorien bleibt die Vorsteuer. */
+    public static function istAnlageKategorie(string $typ, string $name): bool
+    {
+        return $typ === 'ausgabe' && $name === Fibu::ANLAGE_KATEGORIE;
+    }
+
+    /**
+     * Netto-Ergebnis je Kategorie samt Umsatzsteuer und Überleitung: gewinn_brutto = gewinn + Umsatzsteuer − Vorsteuer
+     * − an das Finanzamt gezahlt + erstattet + AfA + Restbuchwerte − Anschaffungen Anlagevermögen (entspricht allen
+     * Einnahmen brutto abzüglich aller Ausgaben brutto). Die Ausgaben enthalten AfA und Restbuchwerte aus dem Verzeichnis.
+     */
     public function auswertung(int $jahr): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT c.id, c.name, c.konto, b.typ, b.netto, b.ust FROM kbs_euer_buchungen b JOIN kbs_euer_kategorien c ON c.id = b.kategorie_id
-             WHERE b.org_id = ? AND b.datum BETWEEN ? AND ?'
+            'SELECT c.id, c.name, c.konto, b.typ, b.brutto, b.netto, b.ust FROM kbs_euer_buchungen b JOIN kbs_euer_kategorien c ON c.id = b.kategorie_id
+             WHERE b.org_id = ? AND b.datum BETWEEN ? AND ? AND b.umbuchung_id IS NULL'
         );
         $stmt->execute([$this->orgId, "$jahr-01-01", "$jahr-12-31"]);
         // Summen je Kategorie in PHP (die Beträge sind verschlüsselt)
         $je = ['einnahme' => [], 'ausgabe' => []];
         $summe = ['einnahme' => 0, 'ausgabe' => 0];
         $ust = ['einnahme' => 0, 'ausgabe' => 0];
+        $finanzamt = ['einnahme' => 0, 'ausgabe' => 0];
+        $anschaffungen = 0;
         foreach ($stmt->fetchAll() as $z) {
+            if (self::istAnlageKategorie($z['typ'], $z['name'])) {
+                $anschaffungen += Geld::ausDb($z['netto']);
+                $ust['ausgabe'] += Geld::ausDb($z['ust']);
+                continue;
+            }
+            if (self::istUstKategorie($z['typ'], $z['name'])) {
+                $finanzamt[$z['typ']] += Geld::ausDb($z['brutto']);
+                continue;
+            }
             $netto = Geld::ausDb($z['netto']);
             $je[$z['typ']][(int)$z['id']] ??= ['name' => $z['name'], 'konto' => $z['konto'], 'netto' => 0];
             $je[$z['typ']][(int)$z['id']]['netto'] += $netto;
             $summe[$z['typ']] += $netto;
             $ust[$z['typ']] += Geld::ausDb($z['ust']);
+        }
+        $anlagen = (new Anlagen($this->pdo, $this->orgId))->euerPosten($jahr);
+        foreach (['afa' => 'Absetzung für Abnutzung (AfA)', 'restbuchwert' => 'Restbuchwert abgegangener Anlagen'] as $k => $name) {
+            if ($anlagen[$k] !== 0) {
+                $je['ausgabe'][$k] = ['name' => $name, 'konto' => null, 'netto' => $anlagen[$k]];
+                $summe['ausgabe'] += $anlagen[$k];
+            }
         }
         $e = [];
         foreach ($je as $typ => $kategorien) {
@@ -292,17 +412,30 @@ final class Euer
             'summe_einnahmen' => $summe['einnahme'], 'summe_ausgaben' => $summe['ausgabe'],
             'gewinn' => $summe['einnahme'] - $summe['ausgabe'],
             'umsatzsteuer' => $ust['einnahme'], 'vorsteuer' => $ust['ausgabe'], 'zahllast' => $ust['einnahme'] - $ust['ausgabe'],
+            'ust_gezahlt' => $finanzamt['ausgabe'], 'ust_erstattet' => $finanzamt['einnahme'],
+            'gewinn_brutto' => $summe['einnahme'] - $summe['ausgabe'] + $ust['einnahme'] - $ust['ausgabe'] - $finanzamt['ausgabe'] + $finanzamt['einnahme']
+                + $anlagen['afa'] + $anlagen['restbuchwert'] - $anschaffungen,
+            'afa' => $anlagen['afa'], 'restbuchwert' => $anlagen['restbuchwert'], 'anschaffungen' => $anschaffungen,
         ];
     }
 
     /** Einnahmen und Ausgaben netto je Monat 1–12. */
     public function monatsergebnisse(int $jahr): array
     {
-        $stmt = $this->pdo->prepare('SELECT MONTH(datum) AS m, typ, netto FROM kbs_euer_buchungen WHERE org_id = ? AND datum BETWEEN ? AND ?');
+        $stmt = $this->pdo->prepare('SELECT MONTH(b.datum) AS m, b.typ, b.netto, c.name FROM kbs_euer_buchungen b
+            JOIN kbs_euer_kategorien c ON c.id = b.kategorie_id WHERE b.org_id = ? AND b.datum BETWEEN ? AND ? AND b.umbuchung_id IS NULL');
         $stmt->execute([$this->orgId, "$jahr-01-01", "$jahr-12-31"]);
         $monate = array_fill(1, 12, ['einnahmen' => 0, 'ausgaben' => 0]);
         foreach ($stmt->fetchAll() as $z) {
-            $monate[(int)$z['m']][$z['typ'] === 'einnahme' ? 'einnahmen' : 'ausgaben'] += Geld::ausDb($z['netto']);
+            if (!self::istUstKategorie($z['typ'], $z['name']) && !self::istAnlageKategorie($z['typ'], $z['name'])) {
+                $monate[(int)$z['m']][$z['typ'] === 'einnahme' ? 'einnahmen' : 'ausgaben'] += Geld::ausDb($z['netto']);
+            }
+        }
+        // AfA zum Jahresende (wie in der Doppik), Restbuchwerte im Monat des Abgangs
+        $anlagen = (new Anlagen($this->pdo, $this->orgId))->euerPosten($jahr);
+        $monate[12]['ausgaben'] += $anlagen['afa'];
+        foreach ($anlagen['restMonate'] as $m => $cent) {
+            $monate[$m]['ausgaben'] += $cent;
         }
         return $monate;
     }

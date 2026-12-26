@@ -61,7 +61,8 @@ foreach ($lieferanten->liste() as $l) {
 }
 $titel = $v ? 'Vertrag bearbeiten' : 'Neuer Vertrag';
 $app = 'vertraege';
-$zusatzSkripte = ['js/spracheingabe.js'];
+$kiDa = EinkaufAgent::verfuegbar($ich['org']);
+$zusatzSkripte = $kiDa ? ['js/spracheingabe.js', 'js/vertrag-lesen.js'] : ['js/spracheingabe.js'];
 $vorhanden = $v ? $dateien->liste($id) : [];
 require __DIR__ . '/../includes/kopf.php';
 ?>
@@ -69,7 +70,7 @@ require __DIR__ . '/../includes/kopf.php';
 <?php if ($auswahl === []): ?>
   <p class="hinweis max-w-3xl">Es gibt noch keine Lieferanten. <a href="<?= e(url('lieferanten/bearbeiten.php')) ?>">Lege zuerst einen Lieferanten an.</a></p>
 <?php else: ?>
-<form method="post" enctype="multipart/form-data" class="karte max-w-3xl">
+<form method="post" enctype="multipart/form-data" class="karte max-w-3xl"<?php if ($kiDa): ?> data-vertrag-lesen="<?= $v ? $id : 0 ?>" data-lesen-ziel="<?= e(url('vertraege/auslesen.php')) ?>"<?php endif; ?>>
   <?= csrfFeld() ?>
   <div class="karte-inhalt grid gap-4 sm:grid-cols-6">
     <div class="sm:col-span-3"><label class="label" for="f-kontakt">Lieferant *</label><select class="select" id="f-kontakt" name="kontakt_id" required><option value="">– wählen –</option><?= optionen($auswahl, (int)$w['kontakt_id']) ?></select></div>
@@ -83,18 +84,21 @@ require __DIR__ . '/../includes/kopf.php';
     <div class="sm:col-span-6">
       <label class="label" for="f-dateien">Dateien zum Vertrag</label>
       <input class="input" id="f-dateien" type="file" name="dateien[]" multiple accept="<?= e(VertragDateien::endungen()) ?>" aria-describedby="f-dateien-hilfe">
-      <p class="hilfe mt-1" id="f-dateien-hilfe">PDF, Word, Excel, PowerPoint, OpenDocument, Bilder, TXT oder CSV; höchstens <?= VertragDateien::MAX_ANZAHL ?> Dateien mit je <?= VertragDateien::MAX_BYTES / 1048576 ?> MB. Prüfkatalog und KI-Analyse lesen nur den Vertragstext, nicht die Dateien.</p>
+      <p class="hilfe mt-1" id="f-dateien-hilfe">PDF, Word, Excel, PowerPoint, OpenDocument, Bilder, TXT oder CSV; höchstens <?= VertragDateien::MAX_ANZAHL ?> Dateien mit je <?= VertragDateien::MAX_BYTES / 1048576 ?> MB. <?= $kiDa ? '„Mit KI auslesen“ schickt die Datei an das KI-Modell eurer Organisation und füllt das Formular vor. Prüfkatalog und KI-Analyse arbeiten mit dem Feld „Vertragstext“.' : 'Prüfkatalog und KI-Analyse lesen nur den Vertragstext, nicht die Dateien.' ?></p>
+      <?php if ($kiDa): ?><button type="button" class="btn btn-rand mt-2 hidden" data-lesen-neu>Mit KI auslesen und ausfüllen</button><?php endif; ?>
       <?php if ($vorhanden !== []): ?>
         <ul class="mt-3 divide-y divide-linie rounded-md border border-linie text-sm">
           <?php foreach ($vorhanden as $d): ?>
             <li class="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
               <a class="min-w-0 break-all font-medium underline" href="<?= e(url('vertraege/datei.php', ['id' => $d['id']])) ?>"><?= e($d['name']) ?></a>
+              <?php if ($kiDa): ?><button type="button" class="btn btn-rand btn-klein ml-auto" data-lesen-datei="<?= $d['id'] ?>">Mit KI auslesen</button><?php endif; ?>
               <label class="flex min-h-11 items-center gap-2 text-leise"><input type="checkbox" name="datei_weg[]" value="<?= $d['id'] ?>"<?= in_array($d['id'], $weg, true) ? ' checked' : '' ?>> beim Speichern entfernen</label>
             </li>
           <?php endforeach; ?>
         </ul>
       <?php endif; ?>
     </div>
+    <?php if ($kiDa): ?><div class="hinweis sm:col-span-6 hidden" role="status" data-lesen-status></div><?php endif; ?>
   </div>
   <div class="flex justify-end gap-3 border-t border-linie px-5 py-4">
     <a class="btn btn-rand" href="<?= e($v ? url('vertraege/ansehen.php', ['id' => $id]) : url('vertraege/index.php')) ?>">Abbrechen</a>

@@ -193,8 +193,8 @@ final class Workflows
             throw new EingabeFehler(implode(' ', $pruefung['sperren']));
         }
         $rech = new Rechnungen($this->pdo, $this->orgId);
-        $mitMail = !empty($e['mit_mail']);
         $r = $pruefung['rechnung'];
+        $mitMail = !empty($e['mit_mail']) && ($r['status'] ?? '') !== 'bezahlt';
         if ($mitMail && ($r === null || $r['versendet_am'] === null)) {
             if (!filter_var(trim((string)($e['an'] ?? '')), FILTER_VALIDATE_EMAIL)) {
                 throw new EingabeFehler('Bitte eine gültige E-Mail-Adresse für den Versand angeben oder ohne E-Mail ausführen.');
@@ -267,8 +267,10 @@ final class Workflows
         // 5. E-Mail
         if ($r['versendet_am'] !== null) {
             $this->setzeSchritt($laufId, 'mail', 'erledigt', 'Am ' . date('d.m.Y \u\m H:i', strtotime($r['versendet_am'])) . ' Uhr an ' . $r['versendet_an'] . ' gesendet.', 'rechnung', $id);
+        } elseif ($r['status'] === 'bezahlt') {
+            $this->setzeSchritt($laufId, 'mail', 'uebersprungen', 'Nicht gesendet: Die Rechnung ist schon bezahlt.', 'rechnung', $id);
         } elseif (!$mitMail) {
-            $this->setzeSchritt($laufId, 'mail', 'uebersprungen', 'Ohne E-Mail ausgeführt – die Rechnung lässt sich jederzeit in „Rechnungen“ per E-Mail senden.');
+            $this->setzeSchritt($laufId, 'mail', 'uebersprungen', 'Ohne E-Mail ausgeführt – die Rechnung lässt sich bis zur Zahlung in „Rechnungen“ per E-Mail senden.');
         } else {
             try {
                 $an = trim((string)$e['an']);

@@ -12,6 +12,7 @@ if ($b === null) {
 }
 $kiDa = EinkaufAgent::verfuegbar($ich['org']);
 $absender = (string)$ich['benutzer']['name'];
+$hatPostfach = Kommunikation::konten($ich['org'], (int)$ich['benutzer_id'], db()) !== []; // Versand aus der Suite im Design der Organisation
 
 if (istPost()) {
     csrfPruefen();
@@ -60,6 +61,10 @@ if (istPost()) {
             case 'mail_speichern':
                 $best->mailSpeichern($id, (string)($_POST['betreff'] ?? ''), (string)($_POST['text'] ?? ''));
                 flash('Entwurf gespeichert.');
+                break;
+            case 'mail_senden':
+                $best->mailSpeichern($id, (string)($_POST['betreff'] ?? ''), (string)($_POST['text'] ?? ''));
+                umleiten('kommunikation/schreiben.php', ['bestellung' => $id]);
                 break;
             case 'wareneingang':
                 $s = $best->wareneingang($id, (array)($_POST['menge'] ?? []), (string)($_POST['datum'] ?? ''), (string)($_POST['notiz'] ?? ''));
@@ -115,7 +120,7 @@ $zeile = fn(string $label, string $wert) => '<div class="grid grid-cols-[8rem_1f
     </div>
   </section>
 
-  <section class="karte lg:col-span-2">
+  <section class="karte min-w-0 lg:col-span-2">
     <div class="karte-inhalt">
       <h2 class="mb-3 text-base font-semibold text-tinte">Positionen</h2>
       <div class="overflow-x-auto"><table class="tabelle">
@@ -182,18 +187,20 @@ $zeile = fn(string $label, string $wert) => '<div class="grid grid-cols-[8rem_1f
 </section>
 <?php endif; ?>
 
-<?php if (in_array($b['status'], ['freigegeben', 'bestellt', 'teilgeliefert'], true)): ?>
+<?php if (in_array($b['status'], Bestellungen::MAIL_STATUS, true)): ?>
 <section class="karte mt-5 max-w-3xl">
   <form method="post" class="karte-inhalt grid gap-3">
     <?= csrfFeld() ?>
     <h2 class="text-base font-semibold text-tinte"><?= $verzug > 0 ? 'Mail an den Lieferanten (Lieferverzug seit ' . $verzug . ' Tagen)' : 'Bestellmail' ?></h2>
-    <div><label class="label" for="ml-b">Betreff</label><input class="input" id="ml-b" name="betreff" value="<?= e((string)$b['mail_betreff']) ?>" maxlength="200"></div>
-    <div><label class="label" for="ml-t">Text</label><textarea class="input" id="ml-t" name="text" rows="8" maxlength="10000"><?= e((string)$b['mail_text']) ?></textarea></div>
+    <div><label class="label" for="ml-b">Betreff</label><input class="input" id="ml-b" name="betreff" data-sprache="text" value="<?= e((string)$b['mail_betreff']) ?>" maxlength="200"></div>
+    <div><label class="label" for="ml-t">Text</label><textarea class="textarea min-h-40" id="ml-t" name="text" data-sprache="brieftext" rows="8" maxlength="10000"><?= e((string)$b['mail_text']) ?></textarea></div>
     <div class="flex flex-wrap gap-2">
       <button class="btn btn-rand" name="aktion" value="<?= $verzug > 0 ? 'mail_verzug' : 'mail' ?>"><?= $kiDa ? 'Mit KI entwerfen' : 'Aus Vorlage entwerfen' ?></button>
       <button class="btn btn-rand" name="aktion" value="mail_speichern">Entwurf speichern</button>
-      <?php if ($b['email'] !== '' && trim((string)$b['mail_text']) !== ''): ?><a class="btn btn-primaer" href="mailto:<?= e($b['email']) ?>?subject=<?= rawurlencode((string)$b['mail_betreff']) ?>&body=<?= rawurlencode((string)$b['mail_text']) ?>">In Mailprogramm öffnen</a><?php endif; ?>
+      <?php if ($hatPostfach && $b['email'] !== ''): ?><button class="btn btn-primaer" name="aktion" value="mail_senden" title="Im Design eurer Organisation aus deinem Postfach senden">Vorschau und senden</button><?php elseif ($b['email'] !== '' && trim((string)$b['mail_text']) !== ''): ?><a class="btn btn-rand" href="mailto:<?= e($b['email']) ?>?subject=<?= rawurlencode((string)$b['mail_betreff']) ?>&body=<?= rawurlencode(Bestellungen::versandText($b, $pos, (string)$b['mail_text'])) ?>">In Mailprogramm öffnen</a><?php endif; ?>
     </div>
+    <?php if ($b['email'] === ''): ?><p class="hilfe">Zum Senden fehlt beim Lieferanten die E-Mail-Adresse (<a href="<?= e(url('lieferanten/bearbeiten.php', ['id' => $b['kontakt_id']])) ?>">Lieferant bearbeiten</a>).</p>
+    <?php elseif (!$hatPostfach): ?><p class="hilfe">Zum Senden aus der Suite braucht es ein Postfach: <a href="<?= e(url('einstellungen/index.php')) ?>">Postfach einrichten</a></p><?php endif; ?>
   </form>
 </section>
 <?php endif; ?>

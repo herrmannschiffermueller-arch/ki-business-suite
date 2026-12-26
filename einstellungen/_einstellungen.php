@@ -25,4 +25,5 @@ if ($istAdmin) {
         $unterNav[] = ['Apps & Kosten', 'einstellungen/apps.php', 'apps'];
     }
     $unterNav[] = ['Datensicherung', 'einstellungen/datensicherung.php', 'datensicherung'];
+    if (Einrichtung::bereit($ich['org'])) $unterNav[] = ['Einrichtungsassistent', 'einrichtung.php', 'einrichtung'];
 }

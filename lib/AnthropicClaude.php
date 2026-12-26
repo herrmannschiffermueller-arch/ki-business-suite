@@ -23,7 +23,7 @@ final class AnthropicClaude implements KiModell
     /** @var callable(array $kopf, array $daten): array{status:int, body:string} */
     private $transport;
 
-    public function __construct(private string $schluessel, ?callable $transport = null)
+    public function __construct(private string $schluessel, ?callable $transport = null, private int $frist = 170)
     {
         $this->transport = $transport ?? [$this, 'senden'];
     }
@@ -83,7 +83,7 @@ final class AnthropicClaude implements KiModell
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_TIMEOUT => 170,
+            CURLOPT_TIMEOUT => $this->frist,
             CURLOPT_CONNECTTIMEOUT => 15,
         ]);
         $body = curl_exec($ch);

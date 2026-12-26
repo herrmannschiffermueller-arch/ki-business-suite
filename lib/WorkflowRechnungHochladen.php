@@ -209,7 +209,7 @@ final class WorkflowRechnungHochladen
                 $this->setzeSchritt($laufId, 'auslesen', 'uebersprungen', 'Die Angaben wurden von Hand eingetragen.');
             }
             $this->setzeSchritt($laufId, 'lieferant', 'erledigt', 'Lieferant „' . $liefName . '“ gewählt.', 'kontakt', (int)$eingabe['kontakt_id']);
-            $this->setzeSchritt($laufId, 'eintragen', 'erledigt', 'Rechnung ' . $eingabe['rechnungsnummer'] . ' mit Status „Erfasst“ angelegt – die Prüfung (Dublette, Angebot) steht in der Rechnung.', 'er', $rechnungId);
+            $this->setzeSchritt($laufId, 'eintragen', 'erledigt', 'Rechnung ' . ($er->nachId($rechnungId)['er_nummer'] ?? '') . ' mit Status „Erfasst“ angelegt – die Prüfung (Dublette, Angebot) steht in der Rechnung.', 'er', $rechnungId);
         }
 
         // Archiv: nur mit freigeschalteter App; dieselbe Datei wird nicht zweimal abgelegt

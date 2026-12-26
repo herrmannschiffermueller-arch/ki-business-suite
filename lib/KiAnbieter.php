@@ -2,9 +2,10 @@
 declare(strict_types=1);
 
 /**
- * Zugelassene KI-Anbieter für den KI-Assistenten. Regel: Das Modell ist Open-Weight oder wird in der EU betrieben.
+ * Zugelassene KI-Anbieter für den KI-Assistenten. Grundsatz: Betrieb in der EU oder Open-Weight auf eigenem Server.
  * Ausnahme für alle Organisationen: Claude direkt bei Anthropic und die GPT-Modelle direkt bei OpenAI (jeweils USA, eigener
- * Schlüssel der Organisation, optional und auf eigene Verantwortung der Organisation in Sachen Datenschutz).
+ * Schlüssel der Organisation, optional und auf eigene Verantwortung der Organisation in Sachen Datenschutz,
+ * die ein Administrator beim Einrichten bestätigt). Mistral läuft über den EU-Endpunkt, ebenfalls mit eigenem Schlüssel.
  * Bildmodelle von Stability AI wählt man beim Anbieter Bedrock mit dessen Schlüssel; AWS bietet sie nur in der Region Oregon
  * (USA) an. Es geht nur die Bildbeschreibung dorthin, nie Daten der Organisation (nurChat).
  * Fast alle sprechen die OpenAI-kompatible Chat-Completions-Schnittstelle mit Werkzeugaufrufen (KiClient);
@@ -20,6 +21,9 @@ final class KiAnbieter
         'bedrock' => ['Modelle über Amazon Bedrock (EU-Region)', '',
             'Modelle bei AWS in Frankfurt, Irland oder Stockholm – Claude von Anthropic sowie offene Modelle (gpt-oss, Qwen3, NVIDIA Nemotron 3, DeepSeek, Pixtral Large, Amazon Nova Lite); Claude läuft über das EU-Profil von AWS (Verarbeitung innerhalb der EU), die offenen Modelle in der gewählten Region. Nicht jedes Modell läuft in jeder Region (siehe Liste). Als Schlüssel dient ein Amazon-Bedrock-API-Schlüssel; den Modellzugriff in der AWS-Konsole freischalten. Zusätzlich lassen sich Bildmodelle von Stability AI wählen: Sie gibt es bei AWS nur in der Region Oregon (us-west-2, USA); dorthin geht ausschließlich die Bildbeschreibung, nie Daten der Organisation. Für „Mit KI-Modell“ braucht ihr mindestens ein Claude-Modell.',
             'anthropic.claude-opus-5-5'],
+        'mistral' => ['Mistral AI direkt (EU-Endpunkt)', 'https://api.eu.mistral.ai/v1',
+            'Die Modelle des französischen Anbieters Mistral AI mit eurem eigenen Schlüssel. Die Anfragen gehen an den EU-Endpunkt; laut Mistral werden sie dort in der EU bzw. EFTA verarbeitet und kosten 10 % mehr als der Listenpreis. Vertrag und Auftragsverarbeitung schließt ihr selbst mit Mistral. Bitte prüft im Mistral-Konto, dass eure Eingaben nicht zum Training verwendet werden. Fotos und gescannte PDFs liest nur ein Claude-Modell.',
+            'mistral-large-latest'],
         'anthropic' => ['Claude direkt bei Anthropic (USA)', '',
             'Claude über die API von Anthropic mit eurem eigenen Schlüssel; die Daten werden in den USA verarbeitet, also nicht in der EU. Mit dem Baustein „Websuche“ sucht Claude mit der Websuche von Anthropic. Vertrag und Auftragsverarbeitung schließt ihr mit Anthropic – für personenbezogene Daten bitte vorher prüfen, ob das für euch passt.',
             'claude-opus-5-5'],
@@ -63,6 +67,27 @@ final class KiAnbieter
         'claude-haiku-5-5' => 'Claude Haiku 5.5 – am günstigsten',
         'claude-fable-5-2' => 'Claude Fable 5.2 – am leistungsfähigsten, teurer',
     ];
+
+    /** Vorschläge für Mistral (Modell-ID => Bezeichnung); „-latest“ zeigt auf die neueste Fassung. Weitere lädt die Einstellungsseite. */
+    public const MISTRAL_MODELLE = [
+        'mistral-large-latest' => 'Mistral Large – beste Qualität',
+        'mistral-small-latest' => 'Mistral Small – schnell, günstiger',
+    ];
+
+    /** Labs-Modelle darf Mistral laut seinen Bedingungen mit den Eingaben der Kunden trainieren: nicht zugelassen. */
+    public static function mistralLabs(string $modell): bool
+    {
+        return str_starts_with(strtolower($modell), 'labs-');
+    }
+
+    /** Anbieter mit Verarbeitung in den USA: Die Organisation bestätigt vor dem ersten Speichern ihre eigene Verantwortung. */
+    public const EIGENE_VERANTWORTUNG = ['anthropic', 'openai'];
+    public const BESTAETIGUNG = 'Wir nutzen diesen Anbieter auf eigene Verantwortung. Uns ist bekannt, dass die Daten in den USA verarbeitet werden. Vertrag, Auftragsverarbeitung und Zulässigkeit nach DSGVO klären wir selbst.';
+
+    public static function eigeneVerantwortung(string $kennung): bool
+    {
+        return in_array($kennung, self::EIGENE_VERANTWORTUNG, true);
+    }
 
     /** GPT-Modelle bei OpenAI (Modell-ID => Bezeichnung), Stand der Modellseite von OpenAI am 21.12.2026. */
     public const OPENAI_MODELLE = [

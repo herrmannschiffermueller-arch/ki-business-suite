@@ -23,7 +23,7 @@ $belegAnzahl = $fibuArchiv?->anzahlJeBezug('euer_buchung') ?? [];
 $dauerMarken = Dauerbuchungen::marken(db(), $orgId, 'euer', array_column($liste, 'id'));
 $titel = 'Buchungen';
 $unter = 'buchungen';
-$kopfAktionen = '<a class="btn btn-rand" href="' . e(url('fibu/import.php')) . '">Import</a><a class="btn btn-rand" href="' . e(url('fibu/export.php', ['jahr' => $jahr])) . '">CSV-Export</a><a class="btn btn-primaer" href="' . e(url('fibu/buchen.php')) . '">Neue Buchung</a>';
+$kopfAktionen = '<a class="btn btn-rand" href="' . e(url('fibu/umbuchen.php')) . '">Umbuchen</a><a class="btn btn-rand" href="' . e(url('fibu/import.php')) . '">Import</a><a class="btn btn-rand" href="' . e(url('fibu/export.php', ['jahr' => $jahr])) . '">CSV-Export</a><a class="btn btn-primaer" href="' . e(url('fibu/buchen.php')) . '">Neue Buchung</a>';
 require __DIR__ . '/../includes/kopf.php';
 ?>
 <form method="get" class="mb-4 flex flex-wrap items-end gap-3">
@@ -51,7 +51,7 @@ require __DIR__ . '/../includes/kopf.php';
           <td class="zahl font-medium <?= $v < 0 ? 'text-minus' : 'text-plus' ?>"><?= geld($v * Geld::ausDb($b['brutto']), false) ?></td>
           <td class="text-right">
             <?php if (!$b['storniert'] && $b['storno_von_id'] === null): ?>
-              <form method="post"><?= csrfFeld() ?><input type="hidden" name="storno" value="<?= (int)$b['id'] ?>"><button class="btn btn-geist btn-klein" data-bestaetigen="Buchung <?= e($b['belegnummer']) ?> stornieren?">Stornieren</button></form>
+              <form method="post"><?= csrfFeld() ?><input type="hidden" name="storno" value="<?= (int)$b['id'] ?>"><button class="btn btn-geist btn-klein" data-bestaetigen="Buchung <?= e($b['belegnummer']) ?> stornieren?<?= $b['umbuchung_id'] !== null ? ' Es ist eine Umbuchung: Beide Seiten werden storniert.' : '' ?>">Stornieren</button></form>
             <?php endif; ?>
           </td>
         </tr>

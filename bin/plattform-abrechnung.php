@@ -13,19 +13,5 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../includes/bootstrap.php';
 
-$gewechselt = PaketWechsel::anwenden(Db::get());
-if ($gewechselt > 0) {
-    echo date('Y-m-d H:i') . " – Vorgemerkte Wechsel: {$gewechselt} Organisation(en) umgestellt.\n";
-}
-$abrechnung = new PlattformAbrechnung(Db::get());
-if (!$abrechnung->aktiv()) {
-    echo date('Y-m-d H:i') . " – Plattform-Abrechnung: nicht eingeschaltet (Plattform-Verwaltung, Abschnitt „Abrechnung“).\n";
-    exit(0);
-}
-foreach ($abrechnung->voraussetzungen() as $satz) {
-    fwrite(STDERR, 'Hinweis: ' . $satz . "\n");
-}
-$erg = $abrechnung->lauf();
-echo date('Y-m-d H:i') . " – Plattform-Abrechnung: {$erg['geplant']} Zeitraum/Zeiträume neu geplant, {$erg['versendet']} Rechnung(en) versendet"
-    . ($erg['fehler'] > 0 ? ", gescheitert: {$erg['fehler']} (siehe Plattform-Verwaltung und daten/fehler.log)" : '') . "\n";
-exit($erg['fehler'] > 0 ? 1 : 0);
+// Einzelaufruf; im Betrieb läuft die Aufgabe über bin/cron.php.
+exit(Cronlauf::aufgaben()['plattform-abrechnung'](Db::get()) > 0 ? 1 : 0);

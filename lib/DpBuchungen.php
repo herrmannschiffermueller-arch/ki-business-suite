@@ -14,11 +14,18 @@ final class DpBuchungen
     /**
      * Legt einen Buchungssatz an. $zeilen: ['konto' => Kontonummer, 'soll' => Cent, 'haben' => Cent, 'ust' => ?Schlüssel].
      * Mit Steuerschlüssel gilt der Betrag als Brutto; die Steuerzeile wird ergänzt.
+     * $beleg: Nummer der Rechnung (RE-…, ER-…), sonst BU-….
      */
-    public function buchen(string $datum, string $text, array $zeilen, ?int $rechnungId = null): int
+    public function buchen(string $datum, string $text, array $zeilen, ?int $rechnungId = null, ?string $beleg = null, bool $ausApp = false): int
     {
         [$jahr, $datum, $text, $aufgeloest] = $this->aufloesen($datum, $text, $zeilen);
-        return $this->schreiben($jahr, $datum, $text, $aufgeloest, null, $rechnungId);
+        if ($rechnungId === null && ($doppelt = RechnungGebucht::doppikDoppelt($this->pdo, $this->orgId, $text, $aufgeloest)) !== null) {
+            throw new EingabeFehler($doppelt);
+        }
+        if (!$ausApp && $rechnungId === null && ($doppelt = ReiseGebucht::doppelt($this->pdo, $this->orgId, $text, (int)array_sum(array_column($aufgeloest, 'soll')))) !== null) {
+            throw new EingabeFehler($doppelt);
+        }
+        return $this->schreiben($jahr, $datum, $text, $aufgeloest, null, $rechnungId, $beleg);
     }
 
     /**
@@ -26,11 +33,11 @@ final class DpBuchungen
      * bei buchen() angegeben und geprüft, danach tauschen Soll und Haben, die Steuerschlüssel bleiben. So mindert eine
      * Gutschrift Erlöse und Umsatzsteuer, ohne dass Vorsteuer entsteht.
      */
-    public function buchenUmgekehrt(string $datum, string $text, array $zeilen, ?int $rechnungId = null): int
+    public function buchenUmgekehrt(string $datum, string $text, array $zeilen, ?int $rechnungId = null, ?string $beleg = null): int
     {
         [$jahr, $datum, $text, $aufgeloest] = $this->aufloesen($datum, $text, $zeilen);
         $getauscht = array_map(fn(array $z) => ['soll' => $z['haben'], 'haben' => $z['soll']] + $z, $aufgeloest);
-        return $this->schreiben($jahr, $datum, $text, $getauscht, null, $rechnungId);
+        return $this->schreiben($jahr, $datum, $text, $getauscht, null, $rechnungId, $beleg);
     }
 
     /** Prüft einen Buchungssatz und löst Steuerschlüssel in Netto- und Steuerzeilen auf. @return array{0: array, 1: string, 2: string, 3: list<array>} */
@@ -147,14 +154,15 @@ final class DpBuchungen
         return $datum;
     }
 
-    private function schreiben(array $jahr, string $datum, string $text, array $zeilen, ?int $stornoVon, ?int $rechnungId): int
+    private function schreiben(array $jahr, string $datum, string $text, array $zeilen, ?int $stornoVon, ?int $rechnungId, ?string $beleg = null): int
     {
         $eigene = !$this->pdo->inTransaction();
         if ($eigene) {
             $this->pdo->beginTransaction();
         }
         try {
-            $beleg = sprintf('BU-%04d-%d', Zaehler::naechste($this->pdo, $this->orgId, 'dp_beleg', (int)$jahr['jahr']), (int)$jahr['jahr']);
+            $beleg = $beleg !== null ? Zaehler::belegZu($this->pdo, $this->orgId, 'kbs_dp_buchungen', $beleg)
+                : sprintf('BU-%04d-%d', Zaehler::naechste($this->pdo, $this->orgId, 'dp_beleg', (int)$jahr['jahr']), (int)$jahr['jahr']);
             $this->pdo->prepare('INSERT INTO kbs_dp_buchungen (org_id, jahr_id, belegnummer, datum, `text`, storno_von_id, rechnung_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
                 ->execute([$this->orgId, $jahr['id'], $beleg, $datum, Tresor::zu($this->orgId, $text), $stornoVon, $rechnungId]);
             $id = (int)$this->pdo->lastInsertId();

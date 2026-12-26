@@ -42,6 +42,7 @@
     const neu = tbody.querySelector('[data-pos]').cloneNode(true);
     neu.querySelectorAll('input').forEach((i) => { i.value = i.matches('[data-menge]') ? '1' : (i.getAttribute('list') ? 'Stk.' : ''); });
     tbody.appendChild(neu);
+    neu.querySelectorAll('[data-sprache]').forEach((feld) => window.Spracheingabe?.ausstatten?.(feld));
     nummerieren();
     rechnen();
     neu.querySelector('input').focus();

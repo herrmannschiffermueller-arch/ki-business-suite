@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS kbs_organisationen (
   `website` TEXT NOT NULL,
   `ust_id` TEXT NOT NULL,
   `steuernummer` TEXT NOT NULL,
+  `finanzamt` TEXT NULL DEFAULT NULL,
+  `steuerberater` TEXT NULL DEFAULT NULL,
   `handelsregister` TEXT NOT NULL,
   `geschaeftsfuehrung` TEXT NOT NULL,
   `bank` TEXT NOT NULL,
@@ -59,6 +61,8 @@ CREATE TABLE IF NOT EXISTS kbs_organisationen (
   datenschutz_url VARCHAR(255) NULL DEFAULT NULL,
   termin_url VARCHAR(255) NULL DEFAULT NULL,  -- Terminlink, wenn die sendende Person keinen eigenen hat
   mail_web_zusatz VARCHAR(255) NULL DEFAULT NULL,  -- Web-Adresse in der Mailsignatur statt der Website
+  assistent_beendet_am DATETIME NULL DEFAULT NULL,  -- Einrichtungsassistent beendet (abgewählt oder alles erledigt)
+  assistent_ohne VARCHAR(100) NOT NULL DEFAULT '',  -- abgehakte Schritte, z. B. „kalender,ki“
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_kbs_organisationen_kennung (kennung)
@@ -77,6 +81,7 @@ CREATE TABLE IF NOT EXISTS kbs_benutzer (
   apps_gesperrt VARCHAR(255) NOT NULL DEFAULT '',  -- Apps, die dieser Benutzer nicht nutzen darf (Komma-Liste, nur für Rolle „Mitglied“, leer = alle Apps der Organisation)
   apps_frei VARCHAR(255) NOT NULL DEFAULT '',      -- Controlling-Bereiche, die für die Rolle „Mitglied“ freigegeben sind (Apps::NUR_FREIGABE)
   postfach_org TINYINT(1) NOT NULL DEFAULT 0,      -- 1 = darf in „Kommunikation“ das Postfach der Organisation nutzen (Administratoren immer)
+  brief_online TINYINT(1) NOT NULL DEFAULT 0,      -- 1 = darf Geschäftsbriefe über einen Briefdienst senden (Administratoren immer)
   profilbild VARCHAR(80) NULL DEFAULT NULL,
   unterschrift VARCHAR(80) NULL DEFAULT NULL,  -- verschlüsseltes Unterschriftbild für Geschäftsbriefe
   agent_modell VARCHAR(180) NULL DEFAULT NULL,  -- im KI-Assistenten gewähltes Modell („anbieter:modell“), sonst Standard der Organisation
@@ -300,9 +305,10 @@ CREATE TABLE IF NOT EXISTS kbs_aufgaben (
   projekt_id INT UNSIGNED NOT NULL,
   `titel` TEXT NOT NULL,
   `beschreibung` TEXT NULL,
-  status ENUM('offen','in_arbeit','erledigt') NOT NULL DEFAULT 'offen',
+  status ENUM('offen','in_arbeit','abnahme','erledigt') NOT NULL DEFAULT 'offen',
   prioritaet ENUM('niedrig','normal','hoch') NOT NULL DEFAULT 'normal',
-  faellig_am DATE NULL DEFAULT NULL,
+  beginn_am DATE NULL DEFAULT NULL,
+  faellig_am DATE NULL DEFAULT NULL,  -- Ende der Aufgabe, zugleich die Frist
   zustaendig_id INT UNSIGNED NULL DEFAULT NULL,
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -535,6 +541,7 @@ CREATE TABLE IF NOT EXISTS kbs_euer_buchungen (
   `ust` TEXT NOT NULL,
   rechnung_id INT UNSIGNED NULL DEFAULT NULL,
   storno_von_id INT UNSIGNED NULL DEFAULT NULL,
+  umbuchung_id INT UNSIGNED NULL DEFAULT NULL,
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_kbs_euer_beleg (org_id, belegnummer),
@@ -635,6 +642,8 @@ CREATE TABLE IF NOT EXISTS kbs_agent_zugaenge (
   modelle TEXT NOT NULL,
   abgelehnt TINYINT(1) NOT NULL DEFAULT 0,  -- 1 = der Anbieter lehnt den Schlüssel ab (KiPruefung): nicht zur Auswahl
   pruefen_ab DATETIME NULL DEFAULT NULL,  -- nächste Schlüsselprüfung (NULL = bei der nächsten Gelegenheit)
+  bestaetigt_am DATETIME NULL DEFAULT NULL,  -- eigene Verantwortung bestätigt (KiAnbieter::EIGENE_VERANTWORTUNG)
+  bestaetigt_von INT UNSIGNED NULL DEFAULT NULL,  -- Benutzer, ohne Fremdschlüssel, damit der Nachweis nach dem Löschen der Person bleibt
   geaendert_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (org_id, anbieter),
   CONSTRAINT fk_kbs_agent_z_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
@@ -1182,6 +1191,13 @@ CREATE TABLE IF NOT EXISTS kbs_einkauf_vertraege (
   volumen_cent BIGINT UNSIGNED NULL DEFAULT NULL,
   `text` TEXT NULL,
   `analyse` TEXT NULL,
+  -- Archiv: offene Anfrage (angefragt_*) und Stand des Vertrags beim letzten Archivieren
+  archiv_angefragt_von INT UNSIGNED NULL DEFAULT NULL,
+  archiv_angefragt_am DATETIME NULL DEFAULT NULL,
+  archiviert_am DATETIME NULL DEFAULT NULL,
+  archiviert_von INT UNSIGNED NULL DEFAULT NULL,
+  archiv_id INT UNSIGNED NULL DEFAULT NULL,
+  archiv_stand CHAR(64) NULL DEFAULT NULL,
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_kbs_einkauf_vertraege (org_id, ende),
@@ -1196,7 +1212,8 @@ CREATE TABLE IF NOT EXISTS kbs_einkauf_eingangsrechnungen (
   org_id INT UNSIGNED NOT NULL,
   kontakt_id INT UNSIGNED NOT NULL,
   angebot_id INT UNSIGNED NULL DEFAULT NULL,
-  `rechnungsnummer` TEXT NOT NULL,
+  er_nummer VARCHAR(20) NULL DEFAULT NULL,      -- eigene Nummer ER-00001-Jahr (automatisch)
+  `rechnungsnummer` TEXT NOT NULL,              -- Nummer des Lieferanten (darf leer sein)
   datum DATE NOT NULL,
   faellig DATE NULL DEFAULT NULL,
   netto_cent BIGINT UNSIGNED NOT NULL,
@@ -1214,6 +1231,7 @@ CREATE TABLE IF NOT EXISTS kbs_einkauf_eingangsrechnungen (
   `notiz` TEXT NULL,
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
+  UNIQUE KEY uq_kbs_einkauf_er_nummer (org_id, er_nummer),
   KEY idx_kbs_einkauf_er (org_id, status, faellig),
   CONSTRAINT fk_kbs_einkauf_er_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
   CONSTRAINT fk_kbs_einkauf_er_kontakt FOREIGN KEY (kontakt_id) REFERENCES kbs_kontakte (id) ON DELETE CASCADE,
@@ -1925,6 +1943,7 @@ CREATE TABLE IF NOT EXISTS kbs_dp_anlagen (
   anlage_konto VARCHAR(5) NOT NULL,
   afa_konto VARCHAR(5) NOT NULL,
   abgang_am DATE NULL DEFAULT NULL,
+  euer_erloes_id INT UNSIGNED NULL DEFAULT NULL,   -- EÜR: Buchung des Verkaufserlöses
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_kbs_dp_anlagen_nummer (org_id, nummer),
@@ -1945,6 +1964,15 @@ CREATE TABLE IF NOT EXISTS kbs_dp_anlagen_buchungen (
   CONSTRAINT fk_kbs_dp_anlagen_b_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
   CONSTRAINT fk_kbs_dp_anlagen_b_anlage FOREIGN KEY (anlage_id) REFERENCES kbs_dp_anlagen (id) ON DELETE CASCADE,
   CONSTRAINT fk_kbs_dp_anlagen_b_buchung FOREIGN KEY (buchung_id) REFERENCES kbs_dp_buchungen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- EÜR: festgeschriebene Jahre; solange ein Jahr hier steht, lässt sich seine AfA nicht mehr ändern.
+CREATE TABLE IF NOT EXISTS kbs_euer_anlagen_jahre (
+  org_id INT UNSIGNED NOT NULL,
+  jahr SMALLINT UNSIGNED NOT NULL,
+  erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (org_id, jahr),
+  CONSTRAINT fk_kbs_euer_anlagen_jahre_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Übersicht „Meine Woche“: je Benutzer der gewählte Kalender; Adresse und Zwischenspeicher verschlüsselt.
@@ -2057,6 +2085,18 @@ CREATE TABLE IF NOT EXISTS kbs_brief_versand (
   sha256 CHAR(64) NOT NULL,
   benutzer_id INT UNSIGNED NULL DEFAULT NULL,
   erstellt_am DATETIME NOT NULL,
+  -- Briefdienste: vorbereitet = Preis gezeigt, noch nichts beauftragt, unklar = Ausgang beim Dienst offen
+  status ENUM('vorbereitet','unklar','uebergeben','versendet','storniert','fehler') NOT NULL DEFAULT 'versendet',
+  test TINYINT(1) NOT NULL DEFAULT 0,
+  extern_id VARCHAR(80) NULL DEFAULT NULL,
+  extern_status VARCHAR(255) NULL DEFAULT NULL,
+  sendung VARCHAR(80) NULL DEFAULT NULL,       -- Sendungsnummer
+  optionen VARCHAR(200) NULL DEFAULT NULL,
+  seiten SMALLINT UNSIGNED NULL DEFAULT NULL,
+  preis DECIMAL(8,2) NULL DEFAULT NULL,
+  waehrung CHAR(3) NULL DEFAULT NULL,
+  schluessel CHAR(32) NULL DEFAULT NULL,       -- Kennzeichen des Auftrags beim Dienst
+  geprueft_am DATETIME NULL DEFAULT NULL,
   PRIMARY KEY (id),
   KEY idx_kbs_brief_versand (org_id, brief_id),
   CONSTRAINT fk_kbs_brief_versand_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
@@ -2098,4 +2138,206 @@ CREATE TABLE IF NOT EXISTS kbs_tabellen (
   KEY idx_kbs_tabellen_freigabe (org_id, freigegeben),
   CONSTRAINT fk_kbs_tabellen_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
   CONSTRAINT fk_kbs_tabellen_benutzer FOREIGN KEY (benutzer_id) REFERENCES kbs_benutzer (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Web-Anfragen (lib/WebAnfragen.php): überwachte Webseiten und die daraus erkannten Anfragen
+CREATE TABLE IF NOT EXISTS kbs_mkt_webseiten (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  url TEXT NOT NULL,
+  domain TEXT NOT NULL,
+  postfach ENUM('firma','eigen') NOT NULL,
+  besitzer_id INT UNSIGNED NULL DEFAULT NULL,  -- nur beim eigenen Postfach
+  verantwortlich_id INT UNSIGNED NULL DEFAULT NULL,
+  begriffe TEXT NOT NULL,
+  betreff TEXT NOT NULL,
+  `text` TEXT NOT NULL,
+  aktiv TINYINT(1) NOT NULL DEFAULT 0,
+  uid_gueltig BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  letzte_uid BIGINT UNSIGNED NOT NULL DEFAULT 0,  -- bis zu dieser Mail ist geprüft
+  geprueft_am DATETIME NULL DEFAULT NULL,
+  fehler TEXT NULL,
+  erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_kbs_mkt_webseiten (org_id, aktiv),
+  CONSTRAINT fk_kbs_mkt_webseiten_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_mkt_webseiten_besitzer FOREIGN KEY (besitzer_id) REFERENCES kbs_benutzer (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_mkt_webseiten_zustaendig FOREIGN KEY (verantwortlich_id) REFERENCES kbs_benutzer (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kbs_mkt_webanfragen (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  webseite_id INT UNSIGNED NOT NULL,
+  uid_gueltig BIGINT UNSIGNED NOT NULL,
+  uid BIGINT UNSIGNED NOT NULL,
+  absender TEXT NULL,
+  betreff TEXT NULL,
+  auszug TEXT NULL,
+  vorname TEXT NULL,
+  nachname TEXT NULL,
+  firma TEXT NULL,
+  email TEXT NULL,
+  email_hash CHAR(64) NULL DEFAULT NULL,  -- für „eine Bestätigung je Adresse in 24 Stunden“
+  anliegen TEXT NULL,
+  status ENUM('neu','pruefen','uebernommen','verworfen') NOT NULL DEFAULT 'neu',
+  automatisch TINYINT(1) NOT NULL DEFAULT 0,
+  chance_id INT UNSIGNED NULL DEFAULT NULL,
+  bestaetigung ENUM('keine','gesendet','fehler') NOT NULL DEFAULT 'keine',
+  bestaetigt_am DATETIME NULL DEFAULT NULL,
+  meldung TEXT NULL,
+  erstellt_am DATETIME NOT NULL,
+  bearbeitet_am DATETIME NULL DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_kbs_mkt_webanfragen (webseite_id, uid_gueltig, uid),
+  KEY idx_kbs_mkt_webanfragen_org (org_id, status),
+  KEY idx_kbs_mkt_webanfragen_hash (org_id, email_hash),
+  CONSTRAINT fk_kbs_mkt_webanfragen_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_mkt_webanfragen_seite FOREIGN KEY (webseite_id) REFERENCES kbs_mkt_webseiten (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_mkt_webanfragen_chance FOREIGN KEY (chance_id) REFERENCES kbs_crm_chancen (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Werkzeug „Kalender“: Termine je Benutzer (ohne Besitzer nur nach dem Zurückspielen einer alten Sicherung).
+-- Titel, Ort und Notiz verschlüsselt (Tresor). ende_am ist ausschließlich; ausfall = ausgefallene Tage, mit Komma getrennt.
+CREATE TABLE IF NOT EXISTS kbs_termine (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  benutzer_id INT UNSIGNED NULL DEFAULT NULL,
+  kontakt_id INT UNSIGNED NULL DEFAULT NULL,
+  start_am DATETIME NOT NULL,
+  ende_am DATETIME NOT NULL,
+  ganztags TINYINT(1) NOT NULL DEFAULT 0,
+  serie VARCHAR(20) NOT NULL DEFAULT '',
+  serie_bis DATE NULL DEFAULT NULL,
+  ausfall TEXT NOT NULL,
+  freigegeben TINYINT(1) NOT NULL DEFAULT 0,
+  erinnerung VARCHAR(2) NOT NULL DEFAULT '',
+  uebertragen TINYINT(1) NOT NULL DEFAULT 0,
+  `titel` TEXT NOT NULL,
+  `ort` TEXT NOT NULL,
+  `notiz` TEXT NOT NULL,
+  erstellt_am DATETIME NOT NULL,
+  geaendert_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_termine_org (org_id, start_am),
+  KEY idx_kbs_termine_benutzer (org_id, benutzer_id),
+  CONSTRAINT fk_kbs_termine_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_termine_benutzer FOREIGN KEY (benutzer_id) REFERENCES kbs_benutzer (id) ON DELETE SET NULL,
+  CONSTRAINT fk_kbs_termine_kontakt FOREIGN KEY (kontakt_id) REFERENCES kbs_kontakte (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Verschickte Terminerinnerungen, je Vorkommen (Startzeit) einmal
+CREATE TABLE IF NOT EXISTS kbs_termin_erinnert (
+  org_id INT UNSIGNED NOT NULL,
+  termin_id INT UNSIGNED NOT NULL,
+  beginn DATETIME NOT NULL,
+  erinnert_am DATETIME NOT NULL,
+  PRIMARY KEY (termin_id, beginn),
+  KEY idx_kbs_termin_erinnert_org (org_id),
+  CONSTRAINT fk_kbs_termin_erinnert_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------- Reisekosten (lib/Reisen.php, lib/ReiseBelege.php) ----------
+-- Einstellungen je Organisation: Sätze in Cent und das EÜR-Konto der Erstattung
+CREATE TABLE IF NOT EXISTS kbs_reise_einstellungen (
+  org_id INT UNSIGNED NOT NULL,
+  km_pkw INT UNSIGNED NOT NULL DEFAULT 30,
+  km_motor INT UNSIGNED NOT NULL DEFAULT 20,
+  vma_8h INT UNSIGNED NOT NULL DEFAULT 1400,
+  vma_24h INT UNSIGNED NOT NULL DEFAULT 2800,
+  uebernachtung INT UNSIGNED NOT NULL DEFAULT 2000,
+  euer_konto_id INT UNSIGNED NULL DEFAULT NULL,
+  geaendert_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (org_id),
+  CONSTRAINT fk_kbs_reise_e_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- benutzer_id ohne Fremdschlüssel: Abrechnungen bleiben, wenn der Benutzer gelöscht wird (Name steht an der Reise)
+CREATE TABLE IF NOT EXISTS kbs_reisen (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  nummer VARCHAR(20) NULL DEFAULT NULL,
+  benutzer_id INT UNSIGNED NULL DEFAULT NULL,
+  mitarbeiter_id INT UNSIGNED NULL DEFAULT NULL,
+  person_name TEXT NOT NULL,
+  personenart ENUM('unternehmer','arbeitnehmer','sonstige') NOT NULL DEFAULT 'arbeitnehmer',
+  iban TEXT NOT NULL,
+  anlass TEXT NOT NULL,
+  ziel TEXT NOT NULL,
+  beginn DATETIME NOT NULL,
+  ende DATETIME NOT NULL,
+  land CHAR(2) NOT NULL DEFAULT 'DE',
+  projekt_id INT UNSIGNED NULL DEFAULT NULL,
+  kontakt_id INT UNSIGNED NULL DEFAULT NULL,
+  ohne_auszahlung TINYINT(1) NOT NULL DEFAULT 0,
+  status ENUM('entwurf','eingereicht','zurueck','freigegeben','erledigt') NOT NULL DEFAULT 'entwurf',
+  grund TEXT NOT NULL,                        -- Begründung beim Zurückgeben oder Aufheben
+  ohne_uebernachtung TINYINT(1) NOT NULL DEFAULT 0,
+  fruehstueck TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  mittag TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  abend TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  vma_8h_ausland INT UNSIGNED NULL DEFAULT NULL,
+  vma_24h_ausland INT UNSIGNED NULL DEFAULT NULL,
+  stand CHAR(64) NOT NULL DEFAULT '',          -- Prüfsumme des freigegebenen Stands
+  vorschuss_cent INT UNSIGNED NOT NULL DEFAULT 0,
+  vorschuss_datum DATE NULL DEFAULT NULL,
+  vorschuss_konto_id INT UNSIGNED NULL DEFAULT NULL,
+  freigegeben_von INT UNSIGNED NULL DEFAULT NULL,
+  freigegeben_am DATETIME NULL DEFAULT NULL,
+  freigegeben_name TEXT NOT NULL,              -- bleibt, auch wenn der Admin später gelöscht wird
+  selbst_freigegeben TINYINT(1) NOT NULL DEFAULT 0,
+  erstattet_am DATE NULL DEFAULT NULL,
+  erstattet_konto_id INT UNSIGNED NULL DEFAULT NULL,
+  rueckzahlung_am DATE NULL DEFAULT NULL,
+  buchung_art ENUM('euer','doppik') NULL DEFAULT NULL,
+  buchungen VARCHAR(2000) NOT NULL DEFAULT '', -- zweck:id der FIBU-Buchungen (Komma-Liste)
+  archiv_id INT UNSIGNED NULL DEFAULT NULL,
+  erstellt_von INT UNSIGNED NULL DEFAULT NULL,
+  erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_kbs_reisen_org (org_id, status),
+  KEY idx_kbs_reisen_person (org_id, benutzer_id),
+  UNIQUE KEY uq_kbs_reisen_nummer (org_id, nummer),
+  CONSTRAINT fk_kbs_reisen_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kbs_reise_posten (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  reise_id INT UNSIGNED NOT NULL,
+  art VARCHAR(30) NOT NULL,
+  datum DATE NOT NULL,
+  text TEXT NOT NULL,
+  menge INT UNSIGNED NOT NULL DEFAULT 0,       -- Kilometer bzw. Nächte
+  satz_cent INT UNSIGNED NOT NULL DEFAULT 0,   -- Satz zum Zeitpunkt der Erfassung
+  betrag_cent INT UNSIGNED NOT NULL DEFAULT 0,
+  gekuerzt_cent INT UNSIGNED NULL DEFAULT NULL,
+  gekuerzt_steuer VARCHAR(255) NULL DEFAULT NULL, -- vom Admin überschriebene Anteile, sonst anteilig
+  kuerzung_grund TEXT NOT NULL,
+  steuer VARCHAR(255) NOT NULL DEFAULT '',     -- JSON: Steuersatz => Bruttoanteil in Cent
+  original_betrag BIGINT UNSIGNED NULL DEFAULT NULL,
+  waehrung CHAR(3) NOT NULL DEFAULT 'EUR',
+  auslandsbeleg TINYINT(1) NOT NULL DEFAULT 0,
+  firma_bezahlt TINYINT(1) NOT NULL DEFAULT 0,
+  fahrt_id INT UNSIGNED NULL DEFAULT NULL,     -- übernommene Fahrt aus dem Fahrtenbuch
+  PRIMARY KEY (id),
+  KEY idx_kbs_reise_p_reise (reise_id),
+  UNIQUE KEY uq_kbs_reise_p_fahrt (org_id, fahrt_id),
+  CONSTRAINT fk_kbs_reise_p_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_reise_p_reise FOREIGN KEY (reise_id) REFERENCES kbs_reisen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kbs_reise_belege (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  posten_id INT UNSIGNED NOT NULL,
+  datei VARCHAR(120) NOT NULL,
+  name TEXT NOT NULL,
+  mime VARCHAR(100) NOT NULL,
+  sha256 CHAR(64) NOT NULL,
+  groesse INT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_reise_b_posten (posten_id),
+  CONSTRAINT fk_kbs_reise_b_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_reise_b_posten FOREIGN KEY (posten_id) REFERENCES kbs_reise_posten (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -31,7 +31,7 @@ if (istPost()) {
         flash('Willkommen zurück, ' . $b['name'] . '.' . (!empty($b['mit_neuem_passwort'])
             ? ' Du hast dich mit dem neuen Passwort aus der E-Mail angemeldet – wähle am besten gleich unter Einstellungen → Mein Profil ein eigenes.' : ''));
         // Plattform-Administratoren landen direkt in der Plattform-Verwaltung.
-        umleiten(empty($b['plattform_admin']) ? 'index.php' : 'plattform/index.php');
+        umleiten(empty($b['plattform_admin']) ? (new Einrichtung(db(), (int)$b['org_id']))->zielNachAnmeldung($b) : 'plattform/index.php');
     } catch (EingabeFehler $ex) {
         $fehler = $ex->getMessage();
     }

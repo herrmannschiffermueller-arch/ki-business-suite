@@ -13,6 +13,11 @@ if ($versionVon > 0 && ($vorgaenger === null || $vorgaenger['status'] !== 'aktiv
 // Bezug: aus dem Vorgänger oder aus dem Aufruf (z. B. „Beleg hinzufügen“ an einer Buchung)
 $bezugTyp = $vorgaenger['bezug_typ'] ?? (is_string($_REQUEST['bezug_typ'] ?? null) ? $_REQUEST['bezug_typ'] : null);
 $bezugId = isset($vorgaenger['bezug_id']) ? (int)$vorgaenger['bezug_id'] : (int)($_REQUEST['bezug_id'] ?? 0);
+if (Archiv::uploadGesperrt($bezugTyp)) {
+    flash($bezugTyp === 'reise' ? 'Unterlagen zu einer Reise legt die App „Reisekosten“ bei der Freigabe selbst ab.'
+        : 'Dateien zu einem Vertrag kommen nur über „Ins Archiv“ in der App „Verträge“ ins Archiv.', 'fehler');
+    umleiten('archiv/index.php');
+}
 if ($bezugTyp !== null && ($bezugTyp === '' || !isset(Archiv::BEZUG_TYPEN[$bezugTyp]) || $bezugId <= 0
     || ($bezugTyp === 'mitarbeiter' && !$istAdmin) || !$archiv->bezugPruefen($bezugTyp, $bezugId))) {
     $bezugTyp = null;

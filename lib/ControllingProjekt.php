@@ -170,6 +170,7 @@ final class ControllingProjekt
         $standard = $saetze[0] ?? 0;
         $stunden = $this->stundenJeProjekt();
         $plaene = $this->plaene();
+        $reisen = $this->reisekostenJeProjekt();
         $stmt = $this->pdo->prepare("SELECT projekt_id, netto FROM kbs_rechnungen WHERE org_id = ? AND projekt_id IS NOT NULL AND status IN ('offen', 'bezahlt')");
         $stmt->execute([$this->orgId]);
         $erloese = [];
@@ -177,7 +178,7 @@ final class ControllingProjekt
             $erloese[(int)$r['projekt_id']] = ($erloese[(int)$r['projekt_id']] ?? 0) + Geld::ausDb($r['netto']);
         }
         $zeilen = [];
-        $summe = ['erloes' => 0, 'stundenkosten' => 0, 'sachkosten' => 0, 'db' => 0];
+        $summe = ['erloes' => 0, 'stundenkosten' => 0, 'sachkosten' => 0, 'reisekosten' => 0, 'db' => 0];
         $ohneSatz = false;
         foreach ((new Projekte($this->pdo, $this->orgId))->liste($status) as $p) {
             $id = (int)$p['id'];
@@ -193,8 +194,9 @@ final class ControllingProjekt
             $plan = $plaene[$id] ?? null;
             $z = ['id' => $id, 'kuerzel' => (string)$p['kuerzel'], 'name' => (string)$p['name'], 'kunde' => $p['kunde'], 'status' => $p['status'], 'projektart' => $p['projektart'],
                 'erloes' => $erloese[$id] ?? 0, 'stunden' => (float)($h / 100), 'stundenkosten' => (int)round($kosten), 'sachkosten' => $p['kosten_ist_cent'],
+                'reisekosten' => $reisen[$id] ?? 0,
                 'plan' => $plan, 'plankosten' => null, 'planerloes' => $plan['planerloes'] ?? null, 'plan_db' => null, 'ohne_satz' => $fehlt];
-            $z['db'] = $z['erloes'] - $z['stundenkosten'] - $z['sachkosten'];
+            $z['db'] = $z['erloes'] - $z['stundenkosten'] - $z['sachkosten'] - $z['reisekosten'];
             $z['marge'] = $z['erloes'] > 0 ? round($z['db'] * 100 / $z['erloes'], 1) : null;
             if ($plan !== null && ($plan['planstunden'] !== null || $plan['plansachkosten'] !== null)) {
                 $z['plankosten'] = (int)round(($plan['planstunden'] ?? 0) * $standard) + ($plan['plansachkosten'] ?? 0);
@@ -209,6 +211,24 @@ final class ControllingProjekt
             $zeilen[] = $z;
         }
         return ['zeilen' => $zeilen, 'summe' => $summe, 'ohne_satz' => $ohneSatz];
+    }
+
+    /** Reisekosten freigegebener Abrechnungen je Projekt, netto in Cent (auch von der Firma bezahlte Posten). @return array<int,int> */
+    private function reisekostenJeProjekt(): array
+    {
+        $stmt = $this->pdo->prepare("SELECT r.projekt_id, p.betrag_cent, p.gekuerzt_cent, p.steuer, p.gekuerzt_steuer FROM kbs_reise_posten p
+            JOIN kbs_reisen r ON r.id = p.reise_id AND r.org_id = p.org_id
+            WHERE p.org_id = ? AND r.projekt_id IS NOT NULL AND r.status IN ('freigegeben', 'erledigt')");
+        $stmt->execute([$this->orgId]);
+        $summen = [];
+        foreach ($stmt->fetchAll() as $p) {
+            $netto = ReiseRechner::betrag($p);
+            foreach (ReiseRechner::steuer($p) as $satz => $brutto) {
+                $netto -= (int)round($brutto * $satz / (100 + $satz));
+            }
+            $summen[(int)$p['projekt_id']] = ($summen[(int)$p['projekt_id']] ?? 0) + $netto;
+        }
+        return $summen;
     }
 
     // ---------- Endkostenprognose ----------
@@ -227,11 +247,11 @@ final class ControllingProjekt
             $p = $projekte[$z['id']];
             $bac = $z['plankosten'] ?? $p['budget_cent'];
             if ($bac <= 0) {
-                $ohne[] = ['id' => $z['id'], 'name' => $z['name'], 'ist' => $z['stundenkosten'] + $z['sachkosten']];
+                $ohne[] = ['id' => $z['id'], 'name' => $z['name'], 'ist' => $z['stundenkosten'] + $z['sachkosten'] + $z['reisekosten']];
                 continue;
             }
             $fortschritt = max(0, min(100, (int)$p['fortschritt']));
-            $ist = $z['stundenkosten'] + $z['sachkosten'];
+            $ist = $z['stundenkosten'] + $z['sachkosten'] + $z['reisekosten'];
             $ev = (int)round($bac * $fortschritt / 100);
             $eac = $fortschritt > 0 ? (int)round($ist * 100 / $fortschritt) : null;
             $soll = null;

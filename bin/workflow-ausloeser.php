@@ -10,6 +10,5 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../includes/bootstrap.php';
 
-$erg = WorkflowAusloeser::zeit(Db::get());
-echo date('Y-m-d H:i') . " – Workflow-Auslöser: {$erg['laeufe']} neue(r) Lauf/Läufe in {$erg['organisationen']} Organisation(en)" . ($erg['fehler'] > 0 ? ", gescheitert: {$erg['fehler']} (siehe Fehlerprotokoll)" : '') . "\n";
-exit($erg['fehler'] > 0 ? 1 : 0);
+// Einzelaufruf; im Betrieb läuft die Aufgabe über bin/cron.php.
+exit(Cronlauf::aufgaben()['workflow-ausloeser'](Db::get()) > 0 ? 1 : 0);

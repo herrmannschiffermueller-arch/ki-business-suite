@@ -529,7 +529,7 @@ final class Konnektor
      *
      * @return array{0:int, 1:string, 2:string, 3:string} Status, Inhaltstyp, Antwort, Weiterleitungsziel
      */
-    public static function senden(string $methode, string $url, array $kopf, ?string $body, int $maxBytes = 0): array
+    public static function senden(string $methode, string $url, array $kopf, ?string $body, int $maxBytes = 0, int $sekunden = 0): array
     {
         if (self::$http) {
             $r = (self::$http)($methode, $url, $kopf, $body);
@@ -541,8 +541,8 @@ final class Konnektor
             CURLOPT_HTTPHEADER => $kopf,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_TIMEOUT => $maxBytes > 0 ? 90 : 30,
-            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => $sekunden > 0 ? $sekunden : ($maxBytes > 0 ? 90 : 30),
+            CURLOPT_CONNECTTIMEOUT => $sekunden > 0 ? min(10, $sekunden) : 10,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
         ]);
         if ($body !== null) {

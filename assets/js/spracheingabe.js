@@ -84,6 +84,13 @@
       aktiv.erkennung.stop();
       if (gleicher) return;
     }
+    // Mehrere Formulare auf einer Seite: Die Meldung steht bei dem, in das gerade diktiert wird
+    const ziel = feld.closest('form');
+    if (meldung.nextElementSibling !== ziel) ziel.parentNode.insertBefore(meldung, ziel);
+    // Liegt das Formular mit eigenem Innenabstand direkt in einer Karte, klebte die Meldung sonst am Rand
+    const stil = ziel.parentNode.classList.contains('karte') ? getComputedStyle(ziel) : null;
+    meldung.style.padding = stil ? '1rem ' + stil.paddingRight + ' 0 ' + stil.paddingLeft : '';
+    meldung.style.marginBottom = stil ? '0' : '';
     try {
       let stand = await Erkennung.available(SPRACHE);
       if (stand === 'downloadable' || stand === 'downloading') {
@@ -135,10 +142,15 @@
   // Diktier-Hinweise nur dort zeigen, wo es auch die Mikrofon-Knöpfe gibt
   document.querySelectorAll('[data-sprache-hinweis]').forEach((hinweis) => { hinweis.hidden = false; });
 
-  felder.forEach((feld) => {
+  /** Mikrofon-Knopf an ein Feld setzen; bei einer kopierten Tabellenzeile ersetzt er den mitkopierten Knopf ohne Funktion. */
+  function ausstatten(feld) {
     const imEditor = feld.dataset.formatiert !== undefined && feld.formatLeiste; // Formatierleiste: Knopf sitzt in der Leiste
-    const huelle = document.createElement('div');
-    if (!imEditor) {
+    const kopiert = feld.parentNode.dataset.spracheHuelle !== undefined;
+    const huelle = kopiert ? feld.parentNode : document.createElement('div');
+    if (kopiert) {
+      huelle.querySelector('button')?.remove();
+    } else if (!imEditor) {
+      huelle.dataset.spracheHuelle = '';
       huelle.style.position = 'relative';
       feld.parentNode.insertBefore(huelle, feld);
       huelle.appendChild(feld);
@@ -150,12 +162,14 @@
     knopf.className = 'grid size-8 place-items-center rounded-md text-leise hover:bg-papier hover:text-tinte focus-visible:outline-2 focus-visible:outline-akzent';
     if (!imEditor) Object.assign(knopf.style, { position: 'absolute', right: '0.25rem' }, feld.tagName === 'TEXTAREA' ? { top: '0.25rem' } : { top: '50%', transform: 'translateY(-50%)' });
     else knopf.style.marginLeft = 'auto';
-    const name = (document.querySelector('label[for="' + feld.id + '"]')?.textContent || 'Feld').replace(/\s*\*$/, '').trim();
+    const name = (document.querySelector('label[for="' + feld.id + '"]')?.textContent || feld.getAttribute('aria-label') || 'Feld').replace(/\s*\*$/, '').trim();
     knopf.setAttribute('aria-label', name + ' per Sprache eingeben');
     knopf.title = 'Per Sprache eingeben';
     knopf.setAttribute('aria-pressed', 'false');
     knopf.innerHTML = '<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>';
     knopf.addEventListener('click', () => zuhoeren(feld, knopf));
     (imEditor ? feld.formatLeiste : huelle).appendChild(knopf);
-  });
+  }
+  felder.forEach(ausstatten);
+  window.Spracheingabe.ausstatten = ausstatten; // für später hinzugefügte Felder (Rechnungspositionen)
 })();

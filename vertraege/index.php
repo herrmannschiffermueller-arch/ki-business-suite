@@ -6,6 +6,9 @@ $vertraege = new Vertraege(db(), $ich['org_id']);
 $liste = $vertraege->liste();
 $stufen = ['kritisch' => ['Kündigung fällig', ' badge-akzent'], 'bald' => ['Bald', ''], 'ok' => ['Läuft', ''], 'abgelaufen' => ['Abgelaufen', ''], 'unbefristet' => ['Unbefristet', '']];
 $kritisch = count(array_filter($liste, fn($v) => $v['fristen']['stufe'] === 'kritisch'));
+$ablage = new VertragArchiv(db(), $ich['org_id'], (int)$ich['benutzer_id']);
+$archivDa = $ablage->aktiv();
+$offen = $archivDa && $ich['benutzer']['rolle'] === 'admin' ? $ablage->anzahlOffen() : 0;
 
 $titel = 'Verträge';
 $app = 'vertraege';
@@ -13,6 +16,7 @@ $kopfAktionen = '<a class="btn btn-primaer" href="' . e(url('vertraege/bearbeite
 require __DIR__ . '/../includes/kopf.php';
 ?>
 <?php if ($kritisch > 0): ?><div class="hinweis hinweis-fehler mb-4" role="alert"><?= $kritisch ?> Vertrag<?= $kritisch === 1 ? '' : 'e' ?> mit Kündigungsfrist in den nächsten 30 Tagen. Jetzt entscheiden, ob gekündigt oder verhandelt wird.</div><?php endif; ?>
+<?php if ($offen > 0): ?><div class="hinweis mb-4" role="status"><?= $offen === 1 ? 'Ein Vertrag wartet' : $offen . ' Verträge warten' ?> auf die Freigabe fürs Archiv. <a class="font-medium underline" href="<?= e(url('vertraege/freigabe.php')) ?>">Anfragen ansehen</a></div><?php endif; ?>
 <section class="karte">
   <?php if ($liste === []): ?>
     <div class="p-5"><div class="leer">Noch keine Verträge. Erfasse den ersten Liefervertrag, damit die Kündigungsfristen überwacht werden und die KI ihn prüfen kann.</div></div>
@@ -28,7 +32,8 @@ require __DIR__ . '/../includes/kopf.php';
           <td class="whitespace-nowrap"><?= $f['kuendigen_bis'] ? e(date('d.m.Y', strtotime($f['kuendigen_bis']))) : '–' ?></td>
           <td class="text-right tabular-nums"><?= $f['tage'] !== null ? (int)$f['tage'] : '–' ?></td>
           <td class="text-right tabular-nums"><?= $v['volumen_cent'] !== null ? e(Geld::format((int)$v['volumen_cent'])) . ' €' : '–' ?></td>
-          <td><span class="badge<?= $stufen[$f['stufe']][1] ?>"><?= e($stufen[$f['stufe']][0]) ?></span></td>
+          <td><span class="badge<?= $stufen[$f['stufe']][1] ?>"><?= e($stufen[$f['stufe']][0]) ?></span>
+            <?php if ($archivDa && $v['archiv_angefragt_am'] !== null): ?> <span class="badge badge-warn">wartet auf Freigabe</span><?php elseif ($archivDa && $ablage->deckblattAktiv($v)): ?> <span class="badge badge-plus">archiviert</span><?php endif; ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>

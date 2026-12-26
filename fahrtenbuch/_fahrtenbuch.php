@@ -10,5 +10,4 @@ $unterNav = [['Fahrten', 'fahrtenbuch/index.php', 'fahrten']];
 if ($istAdmin) {
     $unterNav[] = ['Fahrzeuge', 'fahrtenbuch/fahrzeuge.php', 'fahrzeuge'];
     $unterNav[] = ['Fahrer', 'fahrtenbuch/fahrer.php', 'fahrer'];
-    $unterNav[] = ['Kosten & Reisekosten', 'fahrtenbuch/einstellungen.php', 'einstellungen'];
 }

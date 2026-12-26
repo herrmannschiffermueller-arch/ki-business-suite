@@ -14,4 +14,4 @@ try {
 }
 $app = Konnektoren::wahl($_SESSION['kbs_konnektor_app'] ?? null);
 $app = $app !== null && Konnektoren::dienst($app) === $dienst ? $app : $dienst;
-header('Location: ' . url('kommunikation/konnektoren.php', $app !== null ? ['app' => $app] : []), true, 303);
+header('Location: ' . Einrichtung::ruecksprungZiel($_SESSION, url('kommunikation/konnektoren.php', $app !== null ? ['app' => $app] : [])), true, 303);

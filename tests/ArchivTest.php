@@ -12,8 +12,8 @@ pruefe(Apps::an($verein, 'archiv') && !Apps::an($verein, 'crm'), 'Mit Vereinsver
 $test = ['apps_aus' => '', 'testzeitraum' => 1, 'freigegeben_am' => date('Y-m-d H:i:s')];
 pruefe(Apps::an($test, 'archiv') && Apps::an($test + ['paket' => 'verein'], 'archiv'), 'Testzeitraum: Archiv in beiden Paketen frei');
 $gruppen = array_column(menueGruppen(['fibu_modus' => 'euer']), 3, 0);
-$finanzen = array_column(array_slice($gruppen['finanzen'], 0, 2), 2);
-pruefe($finanzen === ['fibu', 'rechnungen'], 'Menü Finanzen: FIBU, Rechnungen (EÜR-Auswertung über die FIBU), danach der Abschnitt Einkauf');
+$finanzen = array_column(array_slice($gruppen['finanzen'], 0, 3), 2);
+pruefe($finanzen === ['fibu', 'fibu', 'rechnungen'], 'Menü Finanzen: FIBU, Kassenbuch, Rechnungen (EÜR-Auswertung über die FIBU), danach der Abschnitt Einkauf');
 pruefe(array_column($gruppen['wissen'], 0) === ['Wissensdatenbank', 'Zu prüfen', 'Archiv'], 'Menü Wissen endet mit dem Archiv');
 $vg = array_column(menueGruppen(['fibu_modus' => 'doppik', 'paket' => 'verein']), 3, 0);
 pruefe(in_array('archiv', array_column($vg['verein'], 2), true), 'Pull-Down Vereinsverwaltung enthält das Archiv');

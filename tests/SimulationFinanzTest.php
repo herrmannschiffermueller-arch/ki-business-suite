@@ -24,8 +24,8 @@ $rechnungVon = function (int $o, int $kunde) use ($pdo): callable {
         return $id;
     };
 };
-$eingang = fn(int $o, int $lieferant, string $nr, string $faellig, int $cent) => $pdo->prepare('INSERT INTO kbs_einkauf_eingangsrechnungen (org_id, kontakt_id, rechnungsnummer, datum, faellig, netto_cent, ust_satz, brutto_cent, status) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)')
-    ->execute([$o, $lieferant, $nr, '2026-03-20', $faellig, $cent, $cent, 'erfasst']);
+$eingang = fn(int $o, int $lieferant, string $nr, string $faellig, int $cent) => $pdo->prepare('INSERT INTO kbs_einkauf_eingangsrechnungen (org_id, kontakt_id, er_nummer, rechnungsnummer, datum, faellig, netto_cent, ust_satz, brutto_cent, status) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)')
+    ->execute([$o, $lieferant, $nr, $nr, '2026-03-20', $faellig, $cent, $cent, 'erfasst']);
 
 // Hauptorganisation: Start 10.000 €, Rechnung 5.000 € fällig am 10.04., Eingangsrechnung 12.000 € fällig am 20.04.
 [$org, $orgZeile, $konto] = $neueOrg('simf');

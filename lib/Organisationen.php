@@ -21,12 +21,20 @@ final class Organisationen
         'website' => ['Website', 190, false],
         'ust_id' => ['USt-IdNr.', 20, false],
         'steuernummer' => ['Steuernummer', 30, false],
+        'finanzamt' => ['Finanzamt', 100, false],
+        'steuerberater' => ['Steuerberater', 150, false],
         'handelsregister' => ['Handelsregister', 100, false],
         'geschaeftsfuehrung' => ['Geschäftsführung / Vorstand', 150, false],
         'bank' => ['Bank', 100, false],
         'iban' => ['IBAN', 34, false],
         'bic' => ['BIC', 11, false],
     ];
+
+    /** Bezeichnung des Registerfelds: eingetragene Vereine stehen im Vereinsregister (live: assets/js/registrierung.js). */
+    public static function registerBezeichnung(string $rechtsform): string
+    {
+        return $rechtsform === Apps::VEREIN_RECHTSFORM ? 'Vereinsregister' : self::FELDER['handelsregister'][0];
+    }
 
     public function __construct(private PDO $pdo)
     {
@@ -64,10 +72,11 @@ final class Organisationen
     }
 
     /**
-     * Prüft und bereinigt Stammdaten und Thema. Gibt die Werte für die Datenbank zurück.
+     * Prüft und bereinigt Stammdaten und Thema. Gibt die Werte für die Datenbank zurück. $brancheBisher ist die schon
+     * gespeicherte Branche: ein früher frei eingetragener Wert darf so bleiben.
      * @throws EingabeFehler
      */
-    public static function pruefen(array $eingabe): array
+    public static function pruefen(array $eingabe, string $brancheBisher = ''): array
     {
         $werte = [];
         foreach (self::FELDER as $feld => [$bezeichnung, $max, $pflicht]) {
@@ -85,6 +94,9 @@ final class Organisationen
         }
         if ($werte['rechtsform'] !== '' && !in_array($werte['rechtsform'], self::RECHTSFORMEN, true)) {
             throw new EingabeFehler('Bitte eine Rechtsform aus der Liste wählen.');
+        }
+        if ($werte['branche'] !== '' && $werte['branche'] !== $brancheBisher && !in_array($werte['branche'], Branchen::werte(), true)) {
+            throw new EingabeFehler('Bitte eine Branche aus der Liste wählen.');
         }
         if (!filter_var($werte['email'], FILTER_VALIDATE_EMAIL)) {
             throw new EingabeFehler('Die E-Mail-Adresse der Organisation ist ungültig.');
@@ -186,7 +198,7 @@ final class Organisationen
 
     public function aendern(int $orgId, array $eingabe): void
     {
-        $this->stammdatenSchreiben($orgId, self::pruefen($eingabe));
+        $this->stammdatenSchreiben($orgId, self::pruefen($eingabe, trim((string)($this->nachId($orgId)['branche'] ?? ''))));
     }
 
     private function stammdatenSchreiben(int $orgId, array $werte): void
@@ -216,6 +228,12 @@ final class Organisationen
         $webZusatz = GeschaeftsMail::linkPruefen((string)($d['mail_web_zusatz'] ?? ''), 'Web-Adresse in der Signatur');
         $this->pdo->prepare('UPDATE kbs_organisationen SET mail_unterzeile = ?, mail_hinweis = ?, datenschutz_url = ?, termin_url = ?, mail_web_zusatz = ? WHERE id = ?')
             ->execute([$unterzeile ?: null, $hinweis === GeschaeftsMail::HINWEIS_STANDARD ? null : $hinweis, $datenschutz ?: null, $termin ?: null, $webZusatz ?: null, $orgId]);
+    }
+
+    /** Dürfen Mitglieder Verträge ohne Freigabe eines Administrators archivieren? */
+    public function vertraegeArchivSetzen(int $orgId, bool $mitglieder): void
+    {
+        $this->pdo->prepare('UPDATE kbs_organisationen SET vertraege_archiv_mitglieder = ? WHERE id = ?')->execute([(int)$mitglieder, $orgId]);
     }
 
     public function setzeLogo(int $orgId, ?string $datei): void

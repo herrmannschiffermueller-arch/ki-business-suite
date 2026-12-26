@@ -157,7 +157,7 @@ erwarteFehler(fn() => PersonalDateien::lesen($pdo, $org, testDocx([], 'Mitarbeit
 erwarteFehler(fn() => PersonalDateien::lesen($pdo, $org, testDocx([], 'Mitarbeiter'), 'x.docx', '', new PersonalKiAttrappe(['[]'])), 'keine Mitarbeiter gefunden', 'Leere Antwort');
 erwarteFehler(fn() => PersonalDateien::lesen($pdo, $org, testDocx([], 'Mitarbeiter'), 'x.docx', '', new PersonalKiAttrappe([$antwort], 'max_tokens')), 'mehr Mitarbeiter', 'Abgeschnittene Antwort');
 
-KiModelle::zugangSpeichern($pdo, $org, 'anthropic', 'schluessel-anthropic-1234', ['claude-sonnet-5-5']);
+KiModelle::zugangSpeichern($pdo, $org, 'anthropic', 'schluessel-anthropic-1234', ['claude-sonnet-5-5'], bestaetigtVon: 1);
 $claude = KiModelle::id('anthropic', 'claude-sonnet-5-5');
 $bild = new PersonalKiAttrappe([$antwort]);
 $b = PersonalDateien::lesen($pdo, $org, $png, 'scan.png', $claude, $bild);

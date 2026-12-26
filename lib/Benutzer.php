@@ -196,14 +196,14 @@ final class Benutzer
 
     public function liste(): array
     {
-        $stmt = $this->pdo->prepare('SELECT id, benutzername, name, email, rolle, aktiv, letzte_anmeldung, profilbild, passwort_wechseln, apps_gesperrt, apps_frei, postfach_org FROM kbs_benutzer WHERE org_id = ?');
+        $stmt = $this->pdo->prepare('SELECT id, benutzername, name, email, rolle, aktiv, letzte_anmeldung, profilbild, passwort_wechseln, apps_gesperrt, apps_frei, postfach_org, brief_online FROM kbs_benutzer WHERE org_id = ?');
         $stmt->execute([$this->orgId]);
         return Tresor::sortieren($stmt->fetchAll(), fn($b) => $b['name']);
     }
 
     public function nachId(int $id): ?array
     {
-        $stmt = $this->pdo->prepare('SELECT id, org_id, benutzername, name, email, rolle, aktiv, letzte_anmeldung, profilbild, passwort_wechseln, apps_gesperrt, apps_frei, postfach_org FROM kbs_benutzer WHERE id = ? AND org_id = ?');
+        $stmt = $this->pdo->prepare('SELECT id, org_id, benutzername, name, email, rolle, aktiv, letzte_anmeldung, profilbild, passwort_wechseln, apps_gesperrt, apps_frei, postfach_org, brief_online FROM kbs_benutzer WHERE id = ? AND org_id = ?');
         $stmt->execute([$id, $this->orgId]);
         return $stmt->fetch() ?: null;
     }
@@ -304,6 +304,12 @@ final class Benutzer
             ->execute([...$werte, (int)!empty($d['bild_in_mail']), $id, $this->orgId]);
     }
 
+    /** Freigabe zum kostenpflichtigen Versand von Geschäftsbriefen über einen Briefdienst. */
+    public function briefOnlineSetzen(int $id, bool $an): void
+    {
+        $this->pdo->prepare('UPDATE kbs_benutzer SET brief_online = ? WHERE id = ? AND org_id = ?')->execute([(int)$an, $id, $this->orgId]);
+    }
+
     /** Freigabe des Org-Postfachs in der App Kommunikation (Administratoren haben es immer). */
     public function postfachOrgSetzen(int $id, bool $an): void
     {
@@ -339,7 +345,8 @@ final class Benutzer
                 'kbs_zeiten' => ['benutzer_id'], 'kbs_projekte' => ['leitung_id'], 'kbs_agil_projekte' => ['erstellt_von', 'geaendert_von'],
                 'kbs_mkt_kampagnen' => ['erstellt_von'], 'kbs_fahrer' => ['benutzer_id'], 'kbs_fahrten' => ['erstellt_von'],
                 'kbs_mitarbeiter' => ['benutzer_id'], 'kbs_abwesenheiten' => ['beantragt_von', 'entschieden_von'], 'kbs_lohnlaeufe' => ['erstellt_von'],
-                'kbs_personal_dokumente' => ['hochgeladen_von']];
+                'kbs_personal_dokumente' => ['hochgeladen_von'],
+                'kbs_reisen' => ['benutzer_id', 'freigegeben_von', 'erstellt_von']];
             foreach ($leeren as $tabelle => $spalten) {
                 foreach ($spalten as $spalte) {
                     $this->pdo->prepare("UPDATE $tabelle SET $spalte = NULL WHERE org_id = ? AND $spalte = ?")->execute([$this->orgId, $id]);
@@ -348,6 +355,7 @@ final class Benutzer
             foreach (['kbs_agent_nachrichten', 'kbs_agent_freigaben'] as $tabelle) {
                 $this->pdo->prepare("DELETE FROM $tabelle WHERE org_id = ? AND benutzer_id = ?")->execute([$this->orgId, $id]);
             }
+            Termine::benutzerLoeschen($this->pdo, $this->orgId, $id, $ichId);
             $this->pdo->prepare('DELETE FROM kbs_benutzer WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
             $this->pdo->commit();
         } catch (Throwable $ex) {

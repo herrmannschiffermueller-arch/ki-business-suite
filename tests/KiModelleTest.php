@@ -18,7 +18,7 @@ pruefe(!KiModelle::bereit($o) && KiModelle::standard($orgs->nachId($o)) === '', 
 pruefe(array_column($liste[array_search('bedrock', array_column($liste, 'anbieter'))]['modelle'], 'id')[0] === 'bedrock:anthropic.claude-opus-5-5', 'Gesperrte Gruppe zeigt den Bedrock-Katalog');
 
 // Zwei Anbieter gleichzeitig
-KiModelle::zugangSpeichern($pdo, $o, 'anthropic', 'anthropic-schluessel-123', ['claude-sonnet-5-5', 'claude-haiku-5-5']);
+KiModelle::zugangSpeichern($pdo, $o, 'anthropic', 'anthropic-schluessel-123', ['claude-sonnet-5-5', 'claude-haiku-5-5'], bestaetigtVon: 1);
 pruefe($orgs->nachId($o)['agent_modell'] === 'anthropic:claude-sonnet-5-5', 'Erstes Modell des ersten Zugangs wird Standard');
 KiModelle::zugangSpeichern($pdo, $o, 'bedrock', 'ABSKbedrock-schluessel-1', ['anthropic.claude-opus-5-5', 'anthropic.claude-haiku-5-5'], 'eu-west-1');
 $ids = KiModelle::verfuegbareIds($o);
@@ -30,8 +30,8 @@ erwarteFehler(fn() => KiModelle::client($o, 'eigen:llama3'), 'kein Schlüssel', 
 erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $o, 'bedrock', '', ['anthropic.claude-opus-5-5'], 'us-east-1'), 'EU-Regionen', 'Bedrock nur in EU-Regionen');
 
 // Bedrock: Frankfurt und offene Modelle (OpenAI-kompatibler Endpunkt je Region)
-pruefe(KiAnbieter::BEDROCK_OFFEN['mistral.pixtral-large-2502-v1:0'][1] === ['eu-central-1', 'eu-west-1', 'eu-north-1'] && !isset(KiAnbieter::BEDROCK_OFFEN['mistral.devstral-2-123b']) && !KiAnbieter::gibt('mistral')
-    && KiModelle::zerlegen('bedrock:mistral.pixtral-large-2502-v1:0') === ['bedrock', 'mistral.pixtral-large-2502-v1:0'], 'Pixtral Large ist bei Bedrock wählbar, Devstral 2 entfernt, Mistral als eigener Anbieter gibt es nicht');
+pruefe(KiAnbieter::BEDROCK_OFFEN['mistral.pixtral-large-2502-v1:0'][1] === ['eu-central-1', 'eu-west-1', 'eu-north-1'] && !isset(KiAnbieter::BEDROCK_OFFEN['mistral.devstral-2-123b'])
+    && KiModelle::zerlegen('bedrock:mistral.pixtral-large-2502-v1:0') === ['bedrock', 'mistral.pixtral-large-2502-v1:0'], 'Pixtral Large ist bei Bedrock wählbar, Devstral 2 entfernt');
 pruefe(isset(KiAnbieter::BEDROCK_REGIONEN['eu-central-1']), 'Frankfurt ist als Bedrock-Region wählbar');
 erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $o, 'bedrock', '', ['deepseek.v3.2'], 'eu-central-1'), 'Frankfurt (eu-central-1) nicht', 'DeepSeek V3.2 gibt es nur in Stockholm');
 erwarteFehler(fn() => KiModelle::zugangSpeichern($pdo, $o, 'bedrock', '', ['qwen.qwen3-235b-a22b-2507'], 'eu-west-1'), 'Irland', 'Qwen3 gibt es nicht in Irland');
@@ -126,7 +126,7 @@ erwarteFehler(fn() => $agent->frage('Test', 'eigen:llama3'), 'nicht verfügbar',
 KiModelle::zugangEntfernen($pdo, $o, 'bedrock');
 $org = $orgs->nachId($o);
 pruefe($org['agent_modell'] === 'anthropic:claude-sonnet-5-5' && KiModelle::wahlFuer($org, $u) === 'anthropic:claude-sonnet-5-5',
-    'Nach Entfernen von Bedrock gelten Standard und Wahl nur noch für Mistral');
+    'Nach Entfernen von Bedrock gelten Standard und Wahl nur noch für Anthropic');
 pruefe(count(array_filter(KiModelle::liste($o), fn($g) => $g['verfuegbar'])) === 1, 'Bedrock erscheint wieder gesperrt');
 
 // Übernahme des bisherigen Einzelzugangs (Spalten in kbs_organisationen)

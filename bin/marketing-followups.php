@@ -10,6 +10,5 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../includes/bootstrap.php';
 
-[$anzahl, $fehler] = Marketing::followupsSenden(Db::get());
-echo date('Y-m-d H:i') . " – Follow-ups gesendet: $anzahl" . ($fehler > 0 ? ", gescheitert: $fehler (siehe daten/fehler.log)" : '') . "\n";
-exit($fehler > 0 ? 1 : 0);
+// Einzelaufruf; im Betrieb läuft die Aufgabe über bin/cron.php.
+exit(Cronlauf::aufgaben()['marketing-followups'](Db::get()) > 0 ? 1 : 0);

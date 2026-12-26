@@ -99,6 +99,73 @@ final class Vertraege
         return ['ende' => $ende->format('Y-m-d'), 'kuendigen_bis' => $kuendigen->format('Y-m-d'), 'tage' => $tage, 'stufe' => $stufe];
     }
 
+    /**
+     * Übersetzt die Angaben der KI (EinkaufAgent::vertragDateiAuslesen()) in Werte des Vertragsformulars. Ungültiges fällt weg,
+     * gerechnet wird hier und nicht im Modell. Monate zählen mit 31 Tagen, damit der Kündigungstag nie zu spät liegt.
+     * @param array<int,string> $lieferanten Kontakt-ID => Name
+     * @return array{felder: array<string,string>, fehlt: list<string>, lieferant: string}
+     */
+    public static function ausKi(array $roh, array $lieferanten, string $eigeneFirma): array
+    {
+        $wert = fn(string $f): string => trim((string)($roh[$f] ?? ''));
+        $zahl = fn(string $f): ?int => ctype_digit($wert($f)) && strlen($wert($f)) <= 4 ? (int)$wert($f) : null;
+        $datum = function (string $f) use ($wert): ?string {
+            $dt = DateTime::createFromFormat('!Y-m-d', $wert($f));
+            return $dt !== false && $dt->format('Y-m-d') === $wert($f) ? $wert($f) : null;
+        };
+        $felder = [];
+
+        $name = WorkflowRechnungHochladen::normal($wert('lieferant'));
+        if ($name !== '' && $name !== WorkflowRechnungHochladen::normal($eigeneFirma)) {
+            $treffer = array_keys(array_filter($lieferanten, fn($l) => WorkflowRechnungHochladen::normal((string)$l) === $name));
+            if (count($treffer) === 1) {
+                $felder['kontakt_id'] = (string)$treffer[0];
+            }
+        }
+        if ($wert('titel') !== '') {
+            $felder['titel'] = mb_substr((string)preg_replace('/\s+/', ' ', $wert('titel')), 0, 150);
+        }
+        $beginn = $datum('beginn');
+        if ($beginn !== null) {
+            $felder['beginn'] = $beginn;
+        }
+        $ende = $datum('ende');
+        $laufzeit = $zahl('laufzeit_monate');
+        if ($ende === null && $wert('ende') === '' && $beginn !== null && $laufzeit !== null && $laufzeit >= 1 && $laufzeit <= 600) {
+            $ende = (new DateTimeImmutable($beginn))->modify("+{$laufzeit} months")->modify('-1 day')->format('Y-m-d');
+        }
+        if ($ende !== null && ($beginn === null || $ende >= $beginn)) {
+            $felder['ende'] = $ende;
+        }
+        if ($wert('volumen') !== '') {
+            try {
+                $cent = Geld::parse(trim(str_replace(['€', 'EUR'], '', $wert('volumen'))));
+                if ($cent > 0) {
+                    $felder['volumen'] = Geld::format($cent);
+                }
+            } catch (EingabeFehler) {
+                // „nach Bedarf“ und Ähnliches ist kein Betrag
+            }
+        }
+        $faktor = ['tage' => 1, 'wochen' => 7, 'monate' => 31][mb_strtolower($wert('frist_einheit'))] ?? null;
+        $anzahl = $zahl('frist_anzahl');
+        if ($faktor !== null && $anzahl !== null && $anzahl * $faktor <= 730) {
+            $felder['kuendigungsfrist'] = (string)($anzahl * $faktor);
+        }
+        $verlaengerung = $zahl('verlaengerung_monate');
+        if ($verlaengerung !== null && $verlaengerung <= 120) {
+            $felder['verlaengerung'] = (string)$verlaengerung;
+        }
+
+        $namen = ['kontakt_id' => 'Lieferant', 'titel' => 'Titel', 'beginn' => 'Beginn', 'ende' => 'Ende', 'volumen' => 'Volumen pro Jahr',
+            'kuendigungsfrist' => 'Kündigungsfrist', 'verlaengerung' => 'Automatische Verlängerung'];
+        $fehlt = array_values(array_diff_key($namen, $felder));
+        if ($wert('volltext') !== '') {
+            $felder['text'] = mb_substr($wert('volltext'), 0, 60000);
+        }
+        return ['felder' => $felder, 'fehlt' => $fehlt, 'lieferant' => mb_substr($wert('lieferant'), 0, 150)];
+    }
+
     public function speichern(?int $id, array $d): int
     {
         (new Lieferanten($this->pdo, $this->orgId))->lieferant((int)($d['kontakt_id'] ?? 0)) ?? throw new EingabeFehler('Bitte einen Lieferanten wählen.');
@@ -163,6 +230,10 @@ final class Vertraege
 
     public function loeschen(int $id): void
     {
+        if ($this->nachId($id) !== null) {
+            // Die Archivkopien bleiben, mit Vermerk
+            Archiv::quelleEntferntFallsAktiv($this->pdo, $this->orgId, 'vertrag', $id, null, 'Vertrag gelöscht');
+        }
         (new VertragDateien($this->pdo, $this->orgId))->alleLoeschen($id);
         $this->pdo->prepare('DELETE FROM kbs_einkauf_vertraege WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
     }

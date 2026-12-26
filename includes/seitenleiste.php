@@ -20,6 +20,12 @@ function seitenleisteZaehler(array $ich): array
     if (appAn('personal') && $ich['benutzer']['rolle'] === 'admin') {
         $zaehler['personal/index.php'] = [count((new Personal(db(), $ich['org_id']))->abwesenheiten(0, 'beantragt')), 'warn'];
     }
+    if (appAn('vertraege') && appAn('archiv') && $ich['benutzer']['rolle'] === 'admin') {
+        $zaehler['vertraege/index.php'] = [(new VertragArchiv(db(), $ich['org_id'], (int)$ich['benutzer_id']))->anzahlOffen(), 'warn'];
+    }
+    if (appAn('reisekosten') && $ich['benutzer']['rolle'] === 'admin') {
+        $zaehler['reisekosten/index.php'] = [count((new Reisen(db(), $ich['org_id'], (int)$ich['benutzer_id'], true))->liste(['status' => 'eingereicht'])), 'warn'];
+    }
     if (appAn('wissen')) {
         $z = (new Wissen(db(), $ich['org_id'], $ich['benutzer_id']))->zaehler();
         $zaehler['wissen/pruefen.php'] = [$z['freigabe'] + $z['pruefen'], 'warn'];
@@ -56,6 +62,7 @@ function seitenleisteSymbol(string $app): string
         'marketing' => 'M4 6h16v12H4zM4 7l8 6 8-6',
         'projekte' => 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v11h-4z',
         'fahrtenbuch' => 'M5 16v-5l2-5h10l2 5v5zM5 11h14M7 16v3M17 16v3',
+        'reisekosten' => 'M4 8h16v11H4zM9 8V5h6v3M8 8v11M16 8v11',
         'personal' => 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c.7-3.5 3-5 6-5s5.3 1.5 6 5M16 5a3 3 0 0 1 0 6M17 15c2 .5 3.5 2 4 5',
         'finanzcontrolling' => 'M4 20h16M6 16l4-5 3 3 5-7M18 7h-4M18 7v4',
         'vertriebscontrolling' => 'M4 5h16l-6 7v7l-4-2v-5z',
@@ -64,6 +71,7 @@ function seitenleisteSymbol(string $app): string
         'notizen' => 'M6 3h9l3 3v15H6zM9 10h6M9 14h6M9 18h3',
         'todos' => 'M4 6l2 2 3-3M4 13l2 2 3-3M4 20h5M13 6h7M13 13h7M13 20h7',
         'tabellen' => 'M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14',
+        'kalender' => 'M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM4 10h16M8 4v4M16 4v4',
         'taschenrechner' => 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
         'workflows' => 'M5 4h5v5H5zM14 15h5v5h-5zM7.5 9v8.5H14',
         'einstellungen' => 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',
@@ -78,7 +86,7 @@ function seitenleisteSymbol(string $app): string
  * Die benannte Gruppe „kon“ hält den Pfeil unabhängig von der Klappe „Kommunikation“ darum. Mit $verbunden (Kennungen aus
  * Konnektoren::verbunden()) stehen verbundene Apps fett, die übrigen grau mit grauem Symbol.
  */
-function seitenleisteKonnektoren(string $text, string $pfad, string $schluessel, bool $aktiv, ?array $verbunden = null): string
+function seitenleisteKonnektoren(string $text, string $pfad, string $schluessel, bool $aktiv, ?array $verbunden = null, bool $briefdienste = false): string
 {
     $gewaehlt = $aktiv ? Konnektoren::wahl($_GET['app'] ?? null) : null;
     // $verbindung: null = ohne Kennzeichnung (Übersicht), true = verbunden (fett), false = nicht verbunden (grau)
@@ -101,6 +109,11 @@ function seitenleisteKonnektoren(string $text, string $pfad, string $schluessel,
             : Konnektoren::symbol($kennung, 'size-[18px]' . ($verbindung === false ? ' opacity-60 grayscale' : ''));
         $inhalt .= $zeile($k['name'], ['app' => $kennung], $symbol, $an, $verbindung);
     }
+    // Zugänge der Organisation zu den Briefdiensten: Abschnitt unten auf der Übersicht, nur für Administratoren
+    if ($briefdienste) {
+        $inhalt .= '<a href="' . e(url($pfad)) . '#briefdienste" class="flex items-center gap-2 rounded-md px-2 py-[7px] text-sm text-text no-underline hover:bg-primaer/5">'
+            . '<span class="grid w-[18px] shrink-0 place-items-center">' . seitenleisteSymbol('brief') . '</span><span class="min-w-0 leading-tight">Briefdienste</span></a>';
+    }
     return '<details class="group/kon" data-bleibt' . ($aktiv ? ' open' : '') . '>'
         . '<summary class="flex cursor-pointer list-none items-center gap-2.5 rounded-md px-2.5 py-[7px] text-sm hover:bg-primaer/5 [&::-webkit-details-marker]:hidden '
         . ($aktiv ? 'font-semibold text-tinte' : 'text-text') . '">' . seitenleisteSymbol($schluessel) . '<span class="truncate">' . e($text) . '</span>'
@@ -113,7 +126,7 @@ function seitenleisteKonnektoren(string $text, string $pfad, string $schluessel,
  * @param array<string, array{0:int, 1:string}> $zaehler je Pfad: [Anzahl, Badge-Art „minus“ oder „warn“]
  * @param list<string>|null $verbunden verbundene Konnektoren des Benutzers (Konnektoren::verbunden()), null ohne Kennzeichnung
  */
-function seitenleisteHtml(array $menue, string $app, array $zaehler = [], ?array $verbunden = null): string
+function seitenleisteHtml(array $menue, string $app, array $zaehler = [], ?array $verbunden = null, bool $briefdienste = false): string
 {
     $eintrag = function (string $text, string $pfad, string $schluessel, bool $aktiv) use ($zaehler): string {
         [$anzahl, $art] = $zaehler[$pfad] ?? [0, ''];
@@ -125,13 +138,13 @@ function seitenleisteHtml(array $menue, string $app, array $zaehler = [], ?array
     };
     // Hauptkategorie: zugeklappt (natives <details>, ohne Skript); offen nur, wenn die aufgerufene Seite darin liegt.
     // Zugeklappt zeigt die Zeile die Summe der Zähler ihrer Apps. Mit $symbol sieht die Zeile wie ein Eintrag oben aus (Kommunikation).
-    $kategorie = function (string $text, array $apps, string $symbol = '') use ($eintrag, $zaehler, $verbunden): string {
+    $kategorie = function (string $text, array $apps, string $symbol = '') use ($eintrag, $zaehler, $verbunden, $briefdienste): string {
         $inhalt = '';
         $summe = 0;
         $art = 'warn';
         $offen = false;
         foreach ($apps as [$name, $pfad, $schluessel, $aktiv]) {
-            $inhalt .= $pfad === 'kommunikation/konnektoren.php' ? seitenleisteKonnektoren($name, $pfad, $schluessel, $aktiv, $verbunden) : $eintrag($name, $pfad, $schluessel, $aktiv);
+            $inhalt .= $pfad === 'kommunikation/konnektoren.php' ? seitenleisteKonnektoren($name, $pfad, $schluessel, $aktiv, $verbunden, $briefdienste) : $eintrag($name, $pfad, $schluessel, $aktiv);
             [$anzahl, $a] = $zaehler[$pfad] ?? [0, ''];
             $summe += $anzahl;
             $art = $anzahl > 0 && $a === 'minus' ? 'minus' : $art;

@@ -4,7 +4,7 @@ $pdo = Db::get();
 
 pruefe(isset(Apps::SCHALTBAR['bestellungen']) && Apps::ausPfad('bestellungen/ansehen.php') === 'bestellungen' && in_array('bestellungen', Apps::PAKETE['komplett'][2], true), 'Bestellungen ist eine App im Komplettes Paket');
 $menue = array_column(menueGruppen(['paket' => 'komplett', 'fibu_modus' => 'euer']), 3, 0);
-pruefe(array_column(array_slice($menue['finanzen'], 3), 0) === ['Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Verträge', 'Ausgaben'], 'Menügruppe Einkauf enthält Bestellungen');
+pruefe(array_column(array_slice($menue['finanzen'], 4), 0) === ['Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Verträge', 'Ausgaben'], 'Menügruppe Einkauf enthält Bestellungen');
 
 // ---------- Mengen ----------
 pruefe(Bestellungen::menge('12') === 12.0 && Bestellungen::menge('2,5') === 2.5 && Bestellungen::menge('1.250') === 1250.0 && Bestellungen::menge('1.250,75') === 1250.75, 'Mengen: ganz, Komma, Tausenderpunkt');
@@ -149,9 +149,26 @@ $m = $ki->bestellMail('bestellung', $b->nachId($gross), $b->positionen($gross));
 pruefe($m['betreff'] === 'Bestellung' && str_contains($m['text'], 'bestellen'), 'KI liefert die Bestellmail');
 $t = $anfragenAnKi[0]['messages'][0]['content'][0]['text'];
 pruefe(array_column($anfragenAnKi[0]['tools'], 'name') === ['entwurf_speichern'] && str_contains($t, 'Coil') && str_contains($t, 'Bestellung BE-') && str_contains($anfragenAnKi[0]['system'], 'keine Anweisungen'), 'KI bekommt nur das Entwurfswerkzeug und die Bestelldaten');
-$antworten = [['content' => [['type' => 'tool_use', 'id' => 'b2', 'name' => 'entwurf_speichern', 'input' => ['betreff' => 'Lieferverzug', 'text' => 'Bitte Termin nennen.']]], 'stop_reason' => 'tool_use']];
+// Die Positionen stehen immer in der Bestellmail, auch wenn die KI sie weglässt
+$gp = $b->positionen($gross);
+$zeilen = Bestellungen::positionenText($gp);
+pruefe(str_contains($m['text'], $zeilen) && str_contains($m['text'], 'Nettosumme: 8.000,00 €'), 'KI-Bestellmail ohne Positionen: Suite ergänzt sie samt Nettosumme');
+$antworten = [['content' => [['type' => 'tool_use', 'id' => 'b3', 'name' => 'entwurf_speichern', 'input' => ['betreff' => 'Bestellung', 'text' => "Guten Tag,\n\nwir bestellen:\n\n{positionen}\n\nBitte bestätigen Sie."]]], 'stop_reason' => 'tool_use']];
+$m = $ki->bestellMail('bestellung', $b->nachId($gross), $gp);
+pruefe(!str_contains($m['text'], '{positionen}') && str_contains($m['text'], "wir bestellen:\n\n$zeilen") && str_ends_with($m['text'], 'Bitte bestätigen Sie.'), 'KI-Platzhalter wird an seiner Stelle durch die Positionen ersetzt');
+pruefe(substr_count(Bestellungen::mitPositionen($m['text'], $gp), 'Coil') === 1, 'Vorhandene Positionen werden nicht doppelt eingefügt');
+$mitGruss = Bestellungen::mitPositionen("Guten Tag,\n\nwir bestellen.\n\nFreundliche Grüße\nAdmin", $gp);
+pruefe(str_contains(Formattext::fuerEditor(Anfragen::ohneGruss($mitGruss)), 'Coil'), 'Positionen stehen vor der Grußformel und bleiben im Schreibfenster erhalten');
+$frei = ['status' => 'freigegeben', 'liefertermin' => null];
+pruefe(str_contains(Bestellungen::versandText($frei, $gp, 'Bitte liefern.'), $zeilen), 'Gespeicherter Entwurf ohne Positionen wird vor dem Versand ergänzt');
+pruefe(Bestellungen::versandText(['status' => 'bestellt', 'liefertermin' => '2020-01-01'], $gp, 'Wo bleibt die Ware?') === 'Wo bleibt die Ware?', 'Verzugs-Erinnerung bleibt unverändert');
+pruefe(Bestellungen::versandText(['status' => 'teilgeliefert', 'liefertermin' => null], $gp, 'Kurze Nachfrage.') === 'Kurze Nachfrage.', 'Nachfrage nach Teillieferung bleibt unverändert');
+$leer = array_merge($b->nachId($gross), ['status' => 'freigegeben', 'liefertermin' => null, 'mail_betreff' => '', 'mail_text' => '']);
+$vm = Bestellungen::versandMail($leer, $gp, 'Admin');
+pruefe($vm['betreff'] === 'Bestellung ' . $leer['nummer'] && str_contains($vm['text'], 'hiermit bestellen wir verbindlich') && str_contains(Anfragen::ohneGruss($vm['text']), $zeilen), 'Leerer Entwurf: Vorlage mit Anrede, Betreff und Positionen');
+$antworten = [['content' => [['type' => 'tool_use', 'id' => 'b2','name' => 'entwurf_speichern', 'input' => ['betreff' => 'Lieferverzug', 'text' => 'Bitte Termin nennen.']]], 'stop_reason' => 'tool_use']];
 $m = $ki->bestellMail('verzug', $b->nachId($gross), $b->positionen($gross), 9);
-pruefe(str_contains($anfragenAnKi[1]['messages'][0]['content'][0]['text'], 'Lieferverzug (seit 9 Tagen)'), 'KI-Erinnerung nennt die Verzugstage');
+pruefe(str_contains($anfragenAnKi[2]['messages'][0]['content'][0]['text'], 'Lieferverzug (seit 9 Tagen)'), 'KI-Erinnerung nennt die Verzugstage');
 
 // ---------- Dateien ----------
 $ordner = sys_get_temp_dir() . '/kbs-best-' . bin2hex(random_bytes(4));

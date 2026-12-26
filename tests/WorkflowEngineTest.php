@@ -83,7 +83,7 @@ pruefe($vd['werte']['{titel}'] === 'Rahmenvertrag' && $vd['werte']['{lieferant}'
 $er = new Eingangsrechnungen($pdo, $org);
 $eid = $er->speichern(null, ['kontakt_id' => $lid, 'rechnungsnummer' => 'RE-1', 'datum' => '2026-11-12', 'faellig' => '2026-12-12', 'netto' => '10.000,00', 'ust_satz' => '19']);
 $ed = WorkflowKatalog::bezugDaten($pdo, $org, 'eingangsrechnung', $eid);
-pruefe($ed['werte']['{betrag}'] === '11.900,00 €' && $ed['werte']['{faellig}'] === '12.12.2026' && $ed['werte']['{nummer}'] === 'RE-1' && $ed['kontakt_id'] === $lid,
+pruefe($ed['werte']['{betrag}'] === '11.900,00 €' && $ed['werte']['{faellig}'] === '12.12.2026' && $ed['werte']['{nummer}'] === 'RE-1' && $ed['werte']['{er_nummer}'] === 'ER-00001-2026' && $ed['titel'] === 'Eingangsrechnung ER-00001-2026' && $ed['kontakt_id'] === $lid,
     'Eingangsrechnung: Betrag mit €, Fälligkeit');
 $crm = new Crm($pdo, $org);
 $chId = $crm->speichern(null, ['titel' => 'Großauftrag', 'kontakt_id' => $lid, 'phase' => 'gewonnen', 'wert' => '5.000,00']);

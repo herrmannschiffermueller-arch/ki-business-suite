@@ -64,10 +64,10 @@ erwarteFehler(fn() => $rB->entwurfSpeichern(null, ['kontakt_id' => $person, 'dat
 pruefe($rB->nachId($rid) === null, 'Org B sieht die Rechnung von Org A nicht');
 erwarteFehler(fn() => $rB->stellen($rid), 'nicht gefunden', 'Org B kann Rechnung von Org A nicht stellen');
 $nr = $rA->stellen($rid);
-pruefe($nr === 'RE-0001-2026', 'Rechnungsnummer RE-0001-2026');
+pruefe($nr === 'RE-00001-2026', 'Rechnungsnummer RE-00001-2026');
 erwarteFehler(fn() => $rA->entwurfSpeichern($rid, ['kontakt_id' => $person, 'datum' => '2026-11-10'], [['text' => 'x', 'einzelpreis' => '1']]), 'nicht mehr geändert', 'Gestellte Rechnung ist unveränderlich');
 $pdfText = $rA->pdf($rid);
-pruefe(str_starts_with($pdfText, '%PDF-1.4') && str_contains($pdfText, 'RE-0001-2026'), 'PDF wird erzeugt');
+pruefe(str_starts_with($pdfText, '%PDF-1.4') && str_contains($pdfText, 'RE-00001-2026'), 'PDF wird erzeugt');
 $rA->bezahlt($rid, '2026-11-20');
 $euerA = new Euer($pdo, $a);
 $aus = $euerA->auswertung(2026);

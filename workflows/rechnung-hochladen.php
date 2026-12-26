@@ -127,7 +127,7 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
             <?php if ($schritt === 'eintragen' && $eintragbar): ?>
               <?php if ($lauf['datei'] !== null): ?><p class="mt-1 text-sm"><a class="inline-block py-2 underline underline-offset-2" href="<?= e(url('eingangsrechnungen/bearbeiten.php', ['datei' => $lauf['datei']['id']])) ?>">Mehrere Steuersätze? Hier erfassen</a></p><?php endif; ?>
               <div class="mt-3 grid gap-4 rounded-lg border border-linie bg-papier p-4 sm:grid-cols-6">
-                <div class="sm:col-span-3"><?= $feld('rechnungsnummer', 'Rechnungsnummer *', 'required maxlength="60"') ?></div>
+                <div class="sm:col-span-3"><?= $feld('rechnungsnummer', 'Rechnungsnr. des Lieferanten', 'maxlength="60"') ?></div>
                 <div class="sm:col-span-3"><?= $feld('datum', 'Rechnungsdatum *', 'required', 'date') ?></div>
                 <div class="sm:col-span-3"><?= $feld('faellig', 'Fällig am', '', 'date') ?></div>
                 <div class="sm:col-span-3"><label class="label" for="wf-ust_satz">Umsatzsteuer</label><select class="select" id="wf-ust_satz" name="ust_satz"><?= optionen([19 => '19 %', 7 => '7 %', 0 => '0 %'], (int)($w['ust_satz'] !== '' ? $w['ust_satz'] : 19)) ?></select></div>
@@ -136,7 +136,7 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
                 <div class="sm:col-span-3"><?= $feld('skonto_prozent', 'Skonto in %', 'inputmode="decimal"') ?></div>
                 <div class="sm:col-span-3"><?= $feld('skonto_tage', 'Skonto bei Zahlung binnen (Tage)', 'inputmode="numeric"') ?></div>
               </div>
-              <p class="hilfe mt-2">Die Rechnung entsteht mit Status „Erfasst“. Dublette, Abweichung vom Angebot und Skonto prüft die Eingangsrechnung danach wie gewohnt.</p>
+              <p class="hilfe mt-2">Die Rechnung entsteht mit Status „Erfasst“ und bekommt automatisch eure nächste Nummer (ER-00001-Jahr). Dublette, Abweichung vom Angebot und Skonto prüft die Eingangsrechnung danach wie gewohnt.</p>
             <?php endif; ?>
 
             <?php if ($schritt === 'archiv' && $geplant && $belegt === 0): ?>

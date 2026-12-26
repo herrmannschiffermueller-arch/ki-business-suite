@@ -32,7 +32,8 @@ final class Apps
         'marketing' => ['Marketing', 'E-Mail-Reachouts per KI-Agent (nur mit Kontakte)'],
         'projekte' => ['Projekte', 'Projekt- und Portfoliomanagement: Dashboard, Meilensteine, Risiken, Ressourcen, Aufgaben und Zeiten'],
         'agil' => ['Agile Projekte', 'Scrum, Nexus und Kanban (nur mit Projekte)'],
-        'fahrtenbuch' => ['Fahrtenbuch', 'Fahrzeuge und Fahrer, Dienst- und Privatfahrten, Kilometergeld und Reisekosten mit Buchung in die FIBU'],
+        'fahrtenbuch' => ['Fahrtenbuch', 'Fahrzeuge und Fahrer, Dienst- und Privatfahrten; Kilometergeld rechnet die App „Reisekosten“ ab'],
+        'reisekosten' => ['Reisekosten', 'Reisekosten abrechnen, freigeben und erstatten – Kilometergeld, Verpflegungspauschalen und Belege'],
         'personal' => ['Personal', 'Mitarbeiter, Urlaub und Abwesenheiten mit Antrag und Freigabe, Lohnbuchung in die FIBU, Dokumente und Fristen'],
         'mitglieder' => ['Mitglieder', 'Mitgliederverwaltung für Vereine: Mitgliedsarten, Ein- und Austritt, Beiträge, SEPA (nur im Paket Vereinsverwaltung)'],
         'finanzcontrolling' => ['Finanzcontrolling', 'Budget mit Soll-Ist-Vergleich, Liquiditätsvorschau, Kennzahlen, offene Posten und Simulation (braucht die FIBU)'],
@@ -47,15 +48,16 @@ final class Apps
         'taschenrechner' => ['Taschenrechner', 'Werkzeug zum Rechnen mit MwSt, Speicher und Verlauf – für jeden Benutzer freigeschaltet'],
         'tabellen' => ['Tabellenkalkulation', 'Tabellen mit Formeln, privat oder lesend für die Organisation freigegeben – für jeden Benutzer freigeschaltet'],
         'notizen' => ['Notizblock', 'Private Notizen mit Erinnerung und Anhängen – für jeden Benutzer freigeschaltet'],
-        'todos' => ['To-Do-Liste', 'Eigene Aufgaben mit Eisenhower, ALPEN-Tagesplan und Pomodoro – für jeden Benutzer freigeschaltet']];
+        'todos' => ['To-Do-Liste', 'Eigene Aufgaben mit Eisenhower, ALPEN-Tagesplan und Pomodoro – für jeden Benutzer freigeschaltet'],
+        'kalender' => ['Kalender', 'Eigene Termine mit Serien, Erinnerung und Freigabe für die Organisation – für jeden Benutzer freigeschaltet']];
 
     /** Lizenzpakete: Schlüssel => [Name, kurze Beschreibung, enthaltene Apps]. Preis je Paket (kbs_app_preise „paket_<schlüssel>“). */
     public const PAKETE = [
-        'komplett' => ['Komplettes Paket', 'Alle Apps der KI Business Suite: Finanzen mit Einkauf, Vertrieb, Projekte, Fahrtenbuch, Personal, Controlling, Archiv und Wissensdatenbank.',
+        'komplett' => ['Komplettes Paket', 'Alle Apps der KI Business Suite: Finanzen mit Einkauf, Vertrieb, Projekte, Fahrtenbuch, Reisekosten, Personal, Controlling, Archiv und Wissensdatenbank.',
             ['fibu', 'archiv', 'rechnungen', 'lieferanten', 'anfragen', 'ausschreibungen', 'bestellungen', 'eingangsrechnungen', 'vertraege', 'ausgaben',
-                'crm', 'kontakte', 'marketing', 'projekte', 'agil', 'fahrtenbuch', 'personal', 'finanzcontrolling', 'vertriebscontrolling', 'projektcontrolling', 'wissen']],
-        'verein' => ['Vereinsverwaltung', 'Mitgliederverwaltung, FIBU, Kontakte, Projekte, Rechnungen, Personal, Archiv, Finanz- und Projektcontrolling und Wissensdatenbank – alles für Vereine in einem Paket.',
-            ['mitglieder', 'fibu', 'archiv', 'kontakte', 'projekte', 'rechnungen', 'personal', 'finanzcontrolling', 'projektcontrolling', 'wissen']],
+                'crm', 'kontakte', 'marketing', 'projekte', 'agil', 'fahrtenbuch', 'reisekosten', 'personal', 'finanzcontrolling', 'vertriebscontrolling', 'projektcontrolling', 'wissen']],
+        'verein' => ['Vereinsverwaltung', 'Mitgliederverwaltung, FIBU, Kontakte, Projekte, Rechnungen, Reisekosten, Personal, Archiv, Finanz- und Projektcontrolling und Wissensdatenbank – alles für Vereine in einem Paket.',
+            ['mitglieder', 'fibu', 'archiv', 'kontakte', 'projekte', 'rechnungen', 'personal', 'reisekosten', 'finanzcontrolling', 'projektcontrolling', 'wissen']],
     ];
 
     /** Apps, die es nur in einem bestimmten Paket gibt (App => Paket). */
@@ -279,7 +281,7 @@ final class Apps
     /** Alle verfügbaren Apps einer Organisation als Text für Mails: Übersicht, …, KI-Assistent, Einstellungen. */
     public static function verfuegbarText(array $apps): string
     {
-        return implode(', ', ['Übersicht', ...self::namen($apps), self::IMMER['kommunikation'][0], self::IMMER['webagent'][0], self::IMMER['taschenrechner'][0], self::IMMER['tabellen'][0], self::IMMER['notizen'][0], self::IMMER['todos'][0], 'Einstellungen']);
+        return implode(', ', ['Übersicht', ...self::namen($apps), self::IMMER['kommunikation'][0], self::IMMER['webagent'][0], self::IMMER['taschenrechner'][0], self::IMMER['tabellen'][0], self::IMMER['notizen'][0], self::IMMER['todos'][0], self::IMMER['kalender'][0], 'Einstellungen']);
     }
 
     // ---------- Kostenloser Testzeitraum (kbs_organisationen.testzeitraum) ----------
