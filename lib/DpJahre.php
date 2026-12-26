@@ -52,6 +52,12 @@ final class DpJahre
         return $stmt->fetch() ?: null;
     }
 
+    /** Hält alle Geschäftsjahre bis zum Ende der Transaktion fest (Abschluss, Vortrag); Buchungen warten so lange. */
+    public function sperren(): void
+    {
+        $this->pdo->prepare('SELECT id FROM kbs_dp_jahre WHERE org_id = ? FOR UPDATE')->execute([$this->orgId]);
+    }
+
     public function setzeSperre(int $id, bool $gesperrt): void
     {
         $this->pdo->prepare('UPDATE kbs_dp_jahre SET gesperrt = ? WHERE id = ? AND org_id = ?')->execute([$gesperrt ? 1 : 0, $id, $this->orgId]);

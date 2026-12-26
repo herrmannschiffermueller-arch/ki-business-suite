@@ -576,6 +576,7 @@ CREATE TABLE IF NOT EXISTS kbs_dp_jahre (
   von DATE NOT NULL,
   bis DATE NOT NULL,
   gesperrt TINYINT(1) NOT NULL DEFAULT 0,
+  ergebnis_konto VARCHAR(5) NULL DEFAULT NULL,  -- Eigenkapitalkonto für das Jahresergebnis im Vortrag, NULL = nach Rechtsform
   PRIMARY KEY (id),
   UNIQUE KEY uq_kbs_dp_jahre (org_id, jahr),
   CONSTRAINT fk_kbs_dp_jahre_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
@@ -1973,6 +1974,24 @@ CREATE TABLE IF NOT EXISTS kbs_euer_anlagen_jahre (
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (org_id, jahr),
   CONSTRAINT fk_kbs_euer_anlagen_jahre_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Jahresabschlüsse beider Buchführungsarten als Protokoll: Der letzte Eintrag je Jahr gilt. EÜR-Jahre sind gesperrt, solange er
+-- „abgeschlossen“ ist. In der doppelten Buchführung sperrt weiterhin kbs_dp_jahre.gesperrt.
+CREATE TABLE IF NOT EXISTS kbs_fibu_abschluesse (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  modus ENUM('euer','doppik') NOT NULL,
+  jahr SMALLINT UNSIGNED NOT NULL,
+  aktion ENUM('abgeschlossen','geoeffnet') NOT NULL,
+  `grund` TEXT NOT NULL,                       -- Pflicht beim Wiederöffnen
+  archiv_ids VARCHAR(60) NOT NULL DEFAULT '',  -- abgelegte PDFs (Finanzamt, Steuerberater)
+  benutzer_id INT UNSIGNED NULL DEFAULT NULL,
+  erstellt_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_fibu_abschluesse (org_id, modus, jahr, id),
+  CONSTRAINT fk_kbs_fibu_abschluesse_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_fibu_abschluesse_benutzer FOREIGN KEY (benutzer_id) REFERENCES kbs_benutzer (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Übersicht „Meine Woche“: je Benutzer der gewählte Kalender; Adresse und Zwischenspeicher verschlüsselt.

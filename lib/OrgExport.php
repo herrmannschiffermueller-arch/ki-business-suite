@@ -62,7 +62,7 @@ final class OrgExport
     /** Reihenfolge für den Import (Eltern vor Kindern); übrige Tabellen folgen alphabetisch. */
     private const REIHENFOLGE = ['kbs_organisationen', 'kbs_benutzer', 'kbs_mail_zugaenge', 'kbs_zaehler', 'kbs_kontakte', 'kbs_crm_chancen', 'kbs_crm_aktivitaeten', 'kbs_crm_historie', 'kbs_crm_phasen',
         'kbs_ppm_bereiche', 'kbs_projekte', 'kbs_aufgaben', 'kbs_zeiten', 'kbs_ppm_meilensteine', 'kbs_ppm_risiken', 'kbs_ppm_ressourcen', 'kbs_agil_projekte', 'kbs_rechnungen', 'kbs_rechnung_positionen', 'kbs_rechnung_anhaenge', 'kbs_rechnung_briefpapier', 'kbs_rechnung_vorlagen', 'kbs_briefe', 'kbs_brief_versand', 'kbs_brief_vorlagen', 'kbs_brief_papier', 'kbs_euer_konten', 'kbs_euer_kategorien',
-        'kbs_euer_buchungen', 'kbs_dp_konten', 'kbs_dp_jahre', 'kbs_dp_buchungen', 'kbs_dp_zeilen', 'kbs_dp_anlagen', 'kbs_dp_anlagen_buchungen', 'kbs_euer_anlagen_jahre', 'kbs_dauerbuchungen', 'kbs_dauerbuchungen_laeufe', 'kbs_agent_nachrichten', 'kbs_agent_freigaben',
+        'kbs_euer_buchungen', 'kbs_dp_konten', 'kbs_dp_jahre', 'kbs_dp_buchungen', 'kbs_dp_zeilen', 'kbs_dp_anlagen', 'kbs_dp_anlagen_buchungen', 'kbs_euer_anlagen_jahre', 'kbs_fibu_abschluesse', 'kbs_dauerbuchungen', 'kbs_dauerbuchungen_laeufe', 'kbs_agent_nachrichten', 'kbs_agent_freigaben',
         'kbs_mkt_kampagnen', 'kbs_mkt_empfaenger', 'kbs_mkt_sperrliste', 'kbs_mitglieder', 'kbs_mitglieder_beitraege',
         'kbs_fahrt_einstellungen', 'kbs_fahrzeuge', 'kbs_fahrer', 'kbs_fahrten',
         'kbs_reise_einstellungen', 'kbs_reisen', 'kbs_reise_posten', 'kbs_reise_belege',

@@ -64,6 +64,7 @@ $zeit = fn($v) => $v ? date('Y-m-d\TH:i', strtotime((string)$v)) : '';
 
 $titel = $r === null ? 'Neue Reise' : $r['anlass'] . ', ' . $r['ziel'];
 $unter = 'reisen';
+$zusatzSkripte = ['js/spracheingabe.js']; // Mikrofon-Knöpfe an den Feldern mit data-sprache
 $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('reisekosten/index.php')) . '">Zur Liste</a>'
     . ($r !== null ? '<a class="btn btn-rand" href="' . e(url('reisekosten/pdf.php', ['id' => $id])) . '">PDF</a>' : '');
 require __DIR__ . '/../includes/kopf.php';
@@ -134,8 +135,8 @@ $feld = fn(string $name, string $label, string $typ = 'text', string $extra = ''
         <?php endif; ?>
         <div class="sm:col-span-3"><label class="label" for="f-personenart">Personenart</label><select class="select" id="f-personenart" name="personenart"><?= optionen(Reisen::PERSONENARTEN, (string)$w['personenart']) ?></select></div>
         <div class="sm:col-span-3"><?= $feld('iban', 'IBAN für die Erstattung', 'text', 'maxlength="40" autocomplete="off"') ?></div>
-        <div class="sm:col-span-3"><?= $feld('anlass', 'Anlass', 'text', 'maxlength="200" required') ?></div>
-        <div class="sm:col-span-3"><?= $feld('ziel', 'Ziel', 'text', 'maxlength="200" required') ?></div>
+        <div class="sm:col-span-3"><?= $feld('anlass', 'Anlass', 'text', 'maxlength="200" required data-sprache="text"') ?></div>
+        <div class="sm:col-span-3"><?= $feld('ziel', 'Ziel', 'text', 'maxlength="200" required data-sprache="text"') ?></div>
         <div class="sm:col-span-3"><?= $feld('beginn', 'Beginn', 'datetime-local', 'required', $zeit($w['beginn'])) ?></div>
         <div class="sm:col-span-3"><?= $feld('ende', 'Ende', 'datetime-local', 'required', $zeit($w['ende'])) ?></div>
         <div class="sm:col-span-2"><?= $feld('land', 'Land (Kürzel)', 'text', 'maxlength="2"') ?></div>

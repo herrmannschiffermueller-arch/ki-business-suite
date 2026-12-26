@@ -40,6 +40,20 @@ final class DpBuchungen
         return $this->schreiben($jahr, $datum, $text, $getauscht, null, $rechnungId, $beleg);
     }
 
+    /**
+     * Anfangsbestände (nur für DpVortrag): Zeilen mit konto_id, ohne Steuerschlüssel. Anders als buchen() auch auf
+     * stillgelegte Konten, denn deren Restbestand geht mit ins neue Jahr.
+     * @param list<array{konto_id:int, soll:int, haben:int}> $zeilen
+     */
+    public function vortragen(string $datum, string $text, array $zeilen): int
+    {
+        if (array_sum(array_column($zeilen, 'soll')) !== array_sum(array_column($zeilen, 'haben'))) {
+            throw new RuntimeException('Der Vortrag ist nicht ausgeglichen.');
+        }
+        return $this->schreiben($this->offenesJahr($this->pruefeDatum($datum)), $datum, $text,
+            array_map(fn($z) => $z + ['ust' => null, 'automatisch' => 0], $zeilen), null, null);
+    }
+
     /** Prüft einen Buchungssatz und löst Steuerschlüssel in Netto- und Steuerzeilen auf. @return array{0: array, 1: string, 2: string, 3: list<array>} */
     private function aufloesen(string $datum, string $text, array $zeilen): array
     {
@@ -140,9 +154,14 @@ final class DpBuchungen
             throw new EingabeFehler('Für das Datum ' . date('d.m.Y', strtotime($datum)) . ' gibt es kein Geschäftsjahr. Bitte zuerst unter „Geschäftsjahre“ anlegen.');
         }
         if ((int)$jahr['gesperrt'] === 1) {
-            throw new EingabeFehler('Das Geschäftsjahr ' . $jahr['jahr'] . ' ist gesperrt.');
+            throw new EingabeFehler(self::gesperrt((int)$jahr['jahr']));
         }
         return $jahr;
+    }
+
+    private static function gesperrt(int $jahr): string
+    {
+        return "Das Geschäftsjahr $jahr ist gesperrt. Ein Administrator kann es unter FIBU → Jahresabschluss wieder öffnen.";
     }
 
     private function pruefeDatum(string $datum): string
@@ -161,6 +180,12 @@ final class DpBuchungen
             $this->pdo->beginTransaction();
         }
         try {
+            // Hält das Jahr fest: Ein gleichzeitig laufender Abschluss ist entweder fertig (dann abgelehnt) oder wartet
+            $offen = $this->pdo->prepare('SELECT gesperrt FROM kbs_dp_jahre WHERE id = ? AND org_id = ? LOCK IN SHARE MODE');
+            $offen->execute([$jahr['id'], $this->orgId]);
+            if ((int)$offen->fetchColumn() === 1) {
+                throw new EingabeFehler(self::gesperrt((int)$jahr['jahr']));
+            }
             $beleg = $beleg !== null ? Zaehler::belegZu($this->pdo, $this->orgId, 'kbs_dp_buchungen', $beleg)
                 : sprintf('BU-%04d-%d', Zaehler::naechste($this->pdo, $this->orgId, 'dp_beleg', (int)$jahr['jahr']), (int)$jahr['jahr']);
             $this->pdo->prepare('INSERT INTO kbs_dp_buchungen (org_id, jahr_id, belegnummer, datum, `text`, storno_von_id, rechnung_id) VALUES (?, ?, ?, ?, ?, ?, ?)')

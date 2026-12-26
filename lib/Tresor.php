@@ -37,6 +37,7 @@ final class Tresor
         'kbs_dauerbuchungen' => ['bezeichnung', 'buchungstext', 'brutto', 'letzter_fehler'],
         'kbs_dp_anlagen' => ['bezeichnung', 'betrag'],
         'kbs_dp_anlagen_buchungen' => ['betrag'],
+        'kbs_fibu_abschluesse' => ['grund'],
         'kbs_crm_aktivitaeten' => ['text'],
         'kbs_crm_historie' => ['text'],
         'kbs_ctl_budget_werte' => ['betrag'],

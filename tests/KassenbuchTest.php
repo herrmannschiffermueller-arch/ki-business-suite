@@ -73,6 +73,7 @@ foreach (['skr04' => ['1600', '1800'], 'skr03' => ['1000', '1200']] as $rahmen =
     $satz('2026-01-01', 'Eröffnung', $kassenNr, '9000', 20000);
     $a = $kb->lies(2026, $k);
     pruefe(!$a['eroeffnung_fehlt'] && $a['anfang'] === 20000 && $a['einnahmen'] === 5000 && $a['ausgaben'] === 0 && $a['ende'] === 25000 && array_column($a['zeilen'], 'bestand') === [25000], "$rahmen: Eröffnung ist Anfangsbestand, keine Einnahme");
+    pruefe((new DpAuswertung($pdo, $dId))->liquiditaet() === 20000, "$rahmen: liquide Mittel zählen den Anfangsbestand des Folgejahres nicht doppelt");
     $f = $kb->lies(2026, $k, 2);
     pruefe($f['anfang'] === 20000 && $f['einnahmen'] === 5000, "$rahmen: Monatsübertrag");
     pruefe($kb->lies(2024, $k)['zeilen'] === [], "$rahmen: Jahr ohne Geschäftsjahr ist leer");

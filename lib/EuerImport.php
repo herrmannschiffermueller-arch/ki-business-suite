@@ -247,6 +247,7 @@ final class EuerImport
         }
         $neu = [];
         $gesehen = [];
+        $gesperrt = [];
         foreach ($zeilen as &$z) {
             $z += ['status' => 'ok', 'kategorie_id' => null, 'kategorie_neu' => null, 'konto_id' => null, 'hinweis' => ''];
             if ($z['fehler'] !== null) {
@@ -257,6 +258,11 @@ final class EuerImport
             if (mb_strtolower(trim($z['kategorie'])) === mb_strtolower(Fibu::UMBUCHUNG_KATEGORIE)) {
                 $z['status'] = 'fehler';
                 $z['hinweis'] = 'Umbuchung zwischen eigenen Konten: bitte unter „Umbuchen“ erfassen.';
+                continue;
+            }
+            if ($gesperrt[(int)substr($z['datum'], 0, 4)] ??= Jahresabschluss::euerGesperrt($pdo, $orgId, (int)substr($z['datum'], 0, 4))) {
+                $z['status'] = 'fehler';
+                $z['hinweis'] = 'Das Jahr ' . substr($z['datum'], 0, 4) . ' ist abgeschlossen und gesperrt.';
                 continue;
             }
             // Text: Originalbeleg anhängen, damit er nach dem Umstieg auffindbar bleibt

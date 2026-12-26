@@ -116,7 +116,7 @@ if ($jahrDs === null): ?>
       <?= kennzahl('Liquide Mittel', geld($aus->liquiditaet()), 'Kasse und Bank (' . $aus->liquideText() . ')') ?>
     </div>
     <?php if ($bilanz['differenz'] !== 0): ?>
-      <div class="hinweis hinweis-info mt-6">Die Bilanz ist nicht ausgeglichen (Differenz <?= geld($bilanz['differenz']) ?>). Meist fehlen die Eröffnungsbuchungen gegen das Konto 9000 (Saldenvortrag).</div>
+      <div class="hinweis hinweis-info mt-6">Die Bilanz ist nicht ausgeglichen (Differenz <?= geld($bilanz['differenz']) ?>). <?= anfangsbestaendeHinweis((int)$jahrDs['jahr']) ?></div>
     <?php endif; ?>
     <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <section class="karte"><div class="karte-kopf"><h2 class="karte-titel">Erträge und Aufwendungen <?= e((string)$jahrDs['jahr']) ?></h2></div><div class="karte-inhalt"><?= Diagramm::monatsBalken($aus->monatsergebnisse((int)$jahrDs['id']), 'Erträge und Aufwendungen je Monat', 'Erträge', 'Aufwendungen') ?></div></section>

@@ -12,7 +12,7 @@ $text = static function (string $pdf): string {
 };
 
 // ---------- EÜR ----------
-[$eId] = testOrg($pdo, 'pdf-euer', 'euer', ['steuernummer' => '203/123/45678', 'finanzamt' => 'Ansbach', 'steuerberater' => 'Kanzlei Huber']);
+[$eId, $eAdmin] = testOrg($pdo, 'pdf-euer', 'euer', ['steuernummer' => '203/123/45678', 'finanzamt' => 'Ansbach', 'steuerberater' => 'Kanzlei Huber']);
 $org = $lade($eId);
 pruefe($org['finanzamt'] === 'Ansbach' && $org['steuerberater'] === 'Kanzlei Huber', 'Finanzamt und Steuerberater werden gespeichert');
 pruefe(str_starts_with((string)$pdo->query("SELECT HEX(finanzamt) FROM kbs_organisationen WHERE id = $eId")->fetchColumn(), strtoupper(bin2hex('kbs1:'))), 'Finanzamt liegt verschlüsselt in der Datenbank');
@@ -47,7 +47,11 @@ pruefe(array_sum(array_column((new ControllingFinanz($pdo, $org))->monatsverlauf
 
 $fp = new FibuPdf($pdo, $org);
 pruefe($fp->jahre('2026-12-23') === [2026, 2025], 'Jahre der EÜR, neueste zuerst');
-pruefe(!$fp->vorlaeufig(2025, '2026-12-23') && $fp->vorlaeufig(2026, '2026-12-23'), 'EÜR: nur das laufende Jahr ist vorläufig');
+pruefe($fp->vorlaeufig(2025, '2026-12-23') && $fp->vorlaeufig(2026, '2026-12-23'), 'EÜR: vorläufig bis zum Jahresabschluss');
+(new Anlagen($pdo, $eId))->festschreiben(2025, '2026-12-23');
+pruefe($fp->vorlaeufig(2025), 'EÜR: festgeschriebene AfA allein ist kein Abschluss');
+(new Jahresabschluss($pdo, $org, $eAdmin))->abschliessen(2025, '2026-12-23');
+pruefe(!$fp->vorlaeufig(2025), 'EÜR: nach dem Abschluss nicht mehr vorläufig');
 $amt = $text($fp->pdf(2025, 'finanzamt', '2026-12-23'));
 pruefe(str_contains($amt, 'Einnahmen-Überschuss-Rechnung 2025') && str_contains($amt, '203/123/45678') && str_contains($amt, 'Ansbach')
     && str_contains($amt, 'Kanzlei Huber') && str_contains($amt, 'Gewinn nach Überleitung') && str_contains($amt, '872,00'), 'Finanzamt: Deckblatt, EÜR und Überleitung');

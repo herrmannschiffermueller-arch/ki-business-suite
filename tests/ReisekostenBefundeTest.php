@@ -80,7 +80,7 @@ if ($jahr === []) {
     $jahr = $jahre->fuerDatum(date('Y-m-d'));
 }
 $jahre->setzeSperre((int)$jahr['id'], true);
-erwarteFehler(fn() => $frei($ablauf, $g), 'FIBU → Geschäftsjahre', 'Gesperrtes Jahr: Meldung mit Ausweg');
+erwarteFehler(fn() => $frei($ablauf, $g), 'FIBU → Jahresabschluss wieder öffnen', 'Gesperrtes Jahr: Meldung mit Ausweg');
 $jahre->setzeSperre((int)$jahr['id'], false);
 
 // Große Beträge: Fremdwährung passt, Unsinn gibt eine Meldung

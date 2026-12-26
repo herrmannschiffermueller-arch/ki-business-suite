@@ -8,12 +8,9 @@ if (istPost()) {
     csrfPruefen();
     try {
         if (isset($_POST['neu'])) {
-            $jahre->anlegen((int)$_POST['neu']);
-            flash('Geschäftsjahr ' . (int)$_POST['neu'] . ' angelegt.');
-        } elseif (isset($_POST['sperre'])) {
-            $j = $jahre->nachId((int)$_POST['sperre']) ?? throw new EingabeFehler('Geschäftsjahr nicht gefunden.');
-            $jahre->setzeSperre((int)$j['id'], !(bool)$j['gesperrt']);
-            flash('Geschäftsjahr ' . $j['jahr'] . ($j['gesperrt'] ? ' entsperrt.' : ' gesperrt.'));
+            $neu = (int)$_POST['neu'];
+            $jahre->anlegen($neu);
+            flash("Geschäftsjahr $neu angelegt." . ($jahre->nachJahr($neu - 1) !== null ? ' Die Anfangsbestände übernimmst du unter „Jahresabschluss“.' : ''));
         }
     } catch (EingabeFehler $ex) {
         flash($ex->getMessage(), 'fehler');
@@ -32,8 +29,8 @@ require __DIR__ . '/../includes/kopf.php';
     <tbody>
     <?php foreach ($liste as $j): ?>
       <tr><td class="font-medium"><?= (int)$j['jahr'] ?></td><td><?= datumDe($j['von']) ?> – <?= datumDe($j['bis']) ?></td>
-        <td><?= $j['gesperrt'] ? '<span class="badge badge-minus">gesperrt</span>' : '<span class="badge badge-plus">offen</span>' ?></td>
-        <td class="text-right"><form method="post"><?= csrfFeld() ?><button name="sperre" value="<?= (int)$j['id'] ?>" class="btn btn-rand btn-klein"><?= $j['gesperrt'] ? 'Entsperren' : 'Sperren' ?></button></form></td></tr>
+        <td><?= $j['gesperrt'] ? '<span class="badge badge-plus">abgeschlossen</span>' : '<span class="badge badge-blau">offen</span>' ?></td>
+        <td class="text-right"><a class="btn btn-rand btn-klein" href="<?= e(url('fibu/abschluss.php', ['jahr' => $j['jahr']])) ?>">Jahresabschluss</a></td></tr>
     <?php endforeach; ?>
     </tbody>
   </table>
@@ -41,6 +38,6 @@ require __DIR__ . '/../includes/kopf.php';
     <div><label class="label" for="neu">Neues Geschäftsjahr</label><input class="input w-32" type="number" id="neu" name="neu" value="<?= $naechstes ?>" min="1990" max="2100"></div>
     <button class="btn btn-primaer">Anlegen</button>
   </form>
-  <p class="px-5 pb-5 text-xs text-leise">Gesperrte Jahre nehmen keine Buchungen und Stornos mehr an. Im neuen Jahr die Anfangsbestände gegen Konto 9000 (Saldenvortrag) buchen.</p>
+  <p class="px-5 pb-5 text-xs text-leise">Abgeschlossene Jahre nehmen keine Buchungen und Stornos mehr an. Prüfen, abschließen, wieder öffnen und Anfangsbestände übernehmen: unter „Jahresabschluss“.</p>
 </section>
 <?php require __DIR__ . '/../includes/fuss.php';

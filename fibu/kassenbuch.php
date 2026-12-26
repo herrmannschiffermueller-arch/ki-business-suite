@@ -40,8 +40,8 @@ if ($jahre === []): ?>
   <p class="mb-4 text-sm text-leise"><?= e($kassen[$kasse]) ?> · <?= datumDe($buch['von']) ?> bis <?= datumDe($buch['bis']) ?></p>
 
   <?php if ($buch['negativ']): ?><div class="hinweis hinweis-info mb-5">Der Kassenbestand ist in diesem Zeitraum negativ. Bargeld kann nicht unter null fallen: Meist fehlt eine Einnahme, <?= $modus === 'doppik' ? 'eine Einlage oder ' : '' ?>eine Abhebung von der Bank, oder ein Datum ist falsch.<?php if ($modus === 'euer'): ?> <a class="underline" href="<?= e(url('fibu/umbuchen.php')) ?>">Abhebung umbuchen</a><?php endif; ?></div><?php endif; ?>
-  <?php if ($buch['eroeffnung_fehlt']): ?><div class="hinweis hinweis-info mb-5">Im Vorjahr blieb ein Kassenbestand, für <?= $jahr ?> fehlt aber die Eröffnungsbuchung gegen Konto 9000.
-    <a class="underline" href="<?= e(url($buchenSeite)) ?>">Jetzt buchen</a></div><?php endif; ?>
+  <?php if ($buch['eroeffnung_fehlt']): ?><div class="hinweis hinweis-info mb-5">Im Vorjahr blieb ein Kassenbestand, für <?= $jahr ?> fehlt aber der Anfangsbestand.
+    <a class="underline" href="<?= e(url('fibu/abschluss.php', ['jahr' => $jahr - 1])) ?>">Anfangsbestände übernehmen</a></div><?php endif; ?>
 
   <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
     <?= kennzahl('Anfangsbestand', geld($buch['anfang'])) ?>

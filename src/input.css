@@ -161,7 +161,15 @@
 
   .reiter { @apply flex gap-1 overflow-x-auto; }
   .reiter a { @apply rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-leise no-underline hover:bg-primaer/5 hover:text-tinte; }
-  .reiter a[aria-current="page"] { @apply bg-flaeche font-medium text-tinte shadow-xs ring-1 ring-linie; }
+  .reiter a[aria-current="page"], .reiter summary.reiter-an { @apply bg-flaeche font-medium text-tinte shadow-xs ring-1 ring-linie; }
+  /* Aufklappmenü in den Reitern: fixed, weil die Leiste seitlich rollt und ein absolutes Menü abschneiden würde (Lage: app.js) */
+  .reiter summary { @apply flex cursor-pointer list-none items-center gap-1 rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-leise hover:bg-primaer/5 hover:text-tinte; }
+  .reiter summary::-webkit-details-marker { display: none; }
+  .reiter-klappe[open] > summary { @apply bg-primaer/5 text-tinte; }
+  .reiter-klappe[open] > summary svg { transform: rotate(180deg); }
+  .reiter-klappe > div { @apply fixed z-40 mt-1 min-w-48 rounded-lg bg-flaeche p-1.5 shadow-lg ring-1 ring-linie; }
+  .reiter-klappe > div a { @apply block px-3 py-2.5; }
+  .reiter-klappe > div a[aria-current="page"] { @apply bg-papier shadow-none ring-0; }
 
   .leer { @apply rounded-xl border border-dashed border-linie bg-flaeche/60 px-6 py-10 text-center text-sm text-leise; }
 

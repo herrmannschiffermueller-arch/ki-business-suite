@@ -42,13 +42,13 @@ final class FibuPdf
         return $jahre;
     }
 
-    /** Ein Jahr ist vorläufig, bis es gesperrt (Doppik) bzw. abgelaufen ist (EÜR). */
+    /** Ein Jahr ist vorläufig, bis es abgeschlossen ist (Doppik: Geschäftsjahr gesperrt, EÜR: Jahresabschluss). */
     public function vorlaeufig(int $jahr, ?string $heute = null): bool
     {
         if ($this->doppik()) {
             return (int)$this->geschaeftsjahr($jahr)['gesperrt'] !== 1;
         }
-        return $jahr >= (int)substr($heute ?? date('Y-m-d'), 0, 4);
+        return !Jahresabschluss::euerGesperrt($this->pdo, $this->orgId, $jahr);
     }
 
     /** Was vor dem Export geprüft werden sollte. Nichts davon sperrt den Export. */
@@ -63,8 +63,8 @@ final class FibuPdf
         }
         if ($this->vorlaeufig($jahr, $heute)) {
             $h[] = $this->doppik()
-                ? "Das Geschäftsjahr $jahr ist nicht gesperrt: Das PDF wird als „Vorläufig“ gekennzeichnet."
-                : "Das Jahr $jahr läuft noch: Das PDF wird als „Vorläufig“ gekennzeichnet.";
+                ? "Das Geschäftsjahr $jahr ist nicht abgeschlossen (FIBU → Jahresabschluss): Das PDF wird als „Vorläufig“ gekennzeichnet."
+                : "Das Jahr $jahr ist nicht abgeschlossen (FIBU → Jahresabschluss): Das PDF wird als „Vorläufig“ gekennzeichnet.";
         }
         if ($this->doppik()) {
             $j = $this->geschaeftsjahr($jahr);
@@ -86,7 +86,7 @@ final class FibuPdf
                 $h[] = "Anlagen $jahr: Als „" . Fibu::ANLAGE_KATEGORIE . '“ sind ' . Geld::format($d['gebucht'], true) . ' netto gebucht, im Verzeichnis stehen '
                     . Geld::format($d['erfasst'], true) . ' Anschaffungskosten.';
             }
-            if ($a['afa'] !== 0 && !$this->vorlaeufig($jahr, $heute) && !in_array($jahr, $anlagen->festgeschrieben(), true)) {
+            if ($a['afa'] !== 0 && $jahr < (int)substr($heute ?? date('Y-m-d'), 0, 4) && !in_array($jahr, $anlagen->festgeschrieben(), true)) {
                 $h[] = "Die AfA $jahr ist noch nicht festgeschrieben (FIBU → Anlagen).";
             }
         }

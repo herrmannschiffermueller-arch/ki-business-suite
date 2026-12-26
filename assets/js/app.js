@@ -30,6 +30,24 @@
     });
   });
 
+  // Aufklappmenü in den Reitern (z. B. FIBU → Buchen): unter den Knopf setzen, im Fenster halten, bei Rollen und Escape schließen
+  document.querySelectorAll('.reiter-klappe').forEach((klappe) => {
+    const knopf = klappe.querySelector('summary');
+    const menue = klappe.querySelector('div');
+    const zu = () => klappe.removeAttribute('open');
+    klappe.addEventListener('toggle', () => {
+      if (!klappe.open) return;
+      const lage = knopf.getBoundingClientRect();
+      menue.style.top = lage.bottom + 'px';
+      menue.style.left = Math.max(8, Math.min(lage.left, document.documentElement.clientWidth - menue.offsetWidth - 8)) + 'px';
+    });
+    klappe.addEventListener('keydown', (e) => { if (e.key === 'Escape' && klappe.open) { zu(); knopf.focus(); } });
+    klappe.addEventListener('focusout', (e) => { if (e.relatedTarget && !klappe.contains(e.relatedTarget)) zu(); });
+    klappe.parentElement.addEventListener('scroll', zu, { passive: true });
+    window.addEventListener('scroll', zu, { passive: true });
+    window.addEventListener('resize', zu);
+  });
+
   // Kategorie der Seitenleiste zuklappen führt zur Übersicht (click deckt auch Enter und Leertaste ab)
   document.addEventListener('click', (e) => {
     const kopf = e.target.closest('summary');

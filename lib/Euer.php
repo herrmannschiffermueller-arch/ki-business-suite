@@ -266,7 +266,22 @@ final class Euer
         }
     }
 
+    /**
+     * Einziger Schreibweg für EÜR-Buchungen. Abgeschlossene Jahre werden hier abgelehnt; die Organisation bleibt so lange
+     * lesend festgehalten, damit nicht gleichzeitig ein Jahresabschluss durchläuft.
+     */
     private function schreiben(string $datum, string $typ, int $kontoId, int $katId, string $text, int $brutto, int $satz, int $netto, int $ust, ?int $rechnungId, ?int $stornoVon, ?string $beleg = null): int
+    {
+        return $this->zusammen(function () use ($datum, $typ, $kontoId, $katId, $text, $brutto, $satz, $netto, $ust, $rechnungId, $stornoVon, $beleg): int {
+            $this->pdo->prepare('SELECT id FROM kbs_organisationen WHERE id = ? LOCK IN SHARE MODE')->execute([$this->orgId]);
+            if (Jahresabschluss::euerGesperrt($this->pdo, $this->orgId, (int)substr($datum, 0, 4), true)) {
+                throw new EingabeFehler(Jahresabschluss::euerMeldung((int)substr($datum, 0, 4)));
+            }
+            return $this->einfuegen($datum, $typ, $kontoId, $katId, $text, $brutto, $satz, $netto, $ust, $rechnungId, $stornoVon, $beleg);
+        });
+    }
+
+    private function einfuegen(string $datum, string $typ, int $kontoId, int $katId, string $text, int $brutto, int $satz, int $netto, int $ust, ?int $rechnungId, ?int $stornoVon, ?string $beleg = null): int
     {
         $jahr = (int)substr($datum, 0, 4);
         $beleg = $beleg !== null ? Zaehler::belegZu($this->pdo, $this->orgId, 'kbs_euer_buchungen', $beleg)

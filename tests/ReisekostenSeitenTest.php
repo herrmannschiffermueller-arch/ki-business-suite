@@ -36,7 +36,10 @@ $wert = fn(string $sql) => $pdo->query($sql)->fetchColumn();
 // ---------- Ablauf über die Formulare ----------
 $kopf = ['aktion' => 'speichern', 'anlass' => 'Messe', 'ziel' => 'Nürnberg', 'beginn' => '2026-03-02T07:00', 'ende' => '2026-03-04T18:00', 'land' => 'DE',
     'personenart' => 'arbeitnehmer', 'iban' => 'DE89 3704 0044 0532 0130 00'];
-$zeige($seite($mitglied, 'reisekosten/reise.php'), 'Neue Reise: Formular');
+$a = $seite($mitglied, 'reisekosten/reise.php');
+$zeige($a, 'Neue Reise: Formular');
+pruefe(preg_match('/name="anlass"[^>]*data-sprache="text"/', $a['html']) === 1 && preg_match('/name="ziel"[^>]*data-sprache="text"/', $a['html']) === 1
+    && str_contains($a['html'], 'js/spracheingabe.js'), 'Anlass und Ziel mit Spracheingabe');
 $seite($mitglied, 'reisekosten/reise.php', [], $kopf);
 $id = (int)$wert("SELECT id FROM kbs_reisen WHERE org_id = $org");
 pruefe($id > 0, 'Mitglied legt eine Reise an');

@@ -59,7 +59,7 @@ final class Db
     }
 
     /** Stand des Schemas; ändert er sich, rüstet die erste Anfrage die Datenbank nach (siehe aktualisieren()). */
-    public const SCHEMA_STAND = '2026-12-25-reisekosten';
+    public const SCHEMA_STAND = '2026-12-26-jahresabschluss';
 
     public static function get(): PDO
     {
@@ -373,6 +373,10 @@ final class Db
             // Umbuchung zwischen eigenen Konten: beide Hälften tragen dieselbe Nummer
             'kbs_euer_buchungen' => [
                 'umbuchung_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER storno_von_id',
+            ],
+            // Jahresabschluss: gewähltes Eigenkapitalkonto für das Jahresergebnis
+            'kbs_dp_jahre' => [
+                'ergebnis_konto' => 'VARCHAR(5) NULL DEFAULT NULL AFTER gesperrt',
             ],
             'kbs_euer_kategorien' => [
                 'konto' => 'VARCHAR(5) NULL DEFAULT NULL AFTER typ',

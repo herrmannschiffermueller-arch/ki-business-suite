@@ -1,7 +1,8 @@
 <?php
 /**
  * Gemeinsamer Seitenkopf nach der Anmeldung.
- * Erwartet: $titel (string), $app (App-Schlüssel, z. B. „fibu“, für die Hervorhebung im Menü aus menue()), optional $unterNav ([[Text, Pfad, Schlüssel], …]),
+ * Erwartet: $titel (string), $app (App-Schlüssel, z. B. „fibu“, für die Hervorhebung im Menü aus menue()), optional $unterNav ([[Text, Pfad, Schlüssel], …];
+ * als Aufklappmenü [Text, [[Text, Pfad, Schlüssel], …]]),
  * $unter (aktiver Unterpunkt), $kopfAktionen (HTML rechts neben dem Titel), $zusatzSkripte (Pfade unter assets/).
  * Die Apps stehen in der linken Seitenleiste (includes/seitenleiste.php). Ist $eigeneUeberschrift gesetzt (true), entfällt der
  * Titelbereich; die Seite bringt dann ihre eigene Überschrift mit (Übersicht).
@@ -116,8 +117,21 @@ require_once __DIR__ . '/seitenleiste.php';
     </div>
     <?php if ($unterNav !== []): ?>
       <nav class="reiter -mx-1 mt-4" aria-label="Bereiche">
-        <?php foreach ($unterNav as [$kopfText, $kopfPfad, $kopfSchluessel]): ?>
-          <a href="<?= e(url($kopfPfad)) ?>"<?= $kopfSchluessel === $unter ? ' aria-current="page"' : '' ?>><?= e($kopfText) ?></a>
+        <?php foreach ($unterNav as $kopfReiter): ?>
+          <?php if (is_array($kopfReiter[1])): ?>
+            <details class="reiter-klappe">
+              <summary<?= in_array($unter, array_column($kopfReiter[1], 2), true) ? ' class="reiter-an"' : '' ?>><?= e($kopfReiter[0]) ?>
+                <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </summary>
+              <div>
+                <?php foreach ($kopfReiter[1] as [$kopfText, $kopfPfad, $kopfSchluessel]): ?>
+                  <a href="<?= e(url($kopfPfad)) ?>"<?= $kopfSchluessel === $unter ? ' aria-current="page"' : '' ?>><?= e($kopfText) ?></a>
+                <?php endforeach; ?>
+              </div>
+            </details>
+          <?php else: ?>
+            <a href="<?= e(url($kopfReiter[1])) ?>"<?= $kopfReiter[2] === $unter ? ' aria-current="page"' : '' ?>><?= e($kopfReiter[0]) ?></a>
+          <?php endif; ?>
         <?php endforeach; ?>
       </nav>
     <?php endif; ?>

@@ -64,13 +64,16 @@ final class Kontenrahmen
     /** Kasse und Bank: [von, bis] */
     private const LIQUIDE = ['skr04' => ['1600', '1899'], 'skr03' => ['1000', '1299']];
 
+    /** Privatkonten (Entnahmen, Einlagen, Privatsteuern): [von, bis] */
+    private const PRIVAT = ['skr04' => ['2100', '2199'], 'skr03' => ['1800', '1899']];
+
     /** Konten für automatische Buchungen (Rechnung gestellt und bezahlt, Fahrtenbuch, Lohnbuchung der App Personal). */
     private const KONTEN = [
         'skr04' => ['bank' => '1800', 'forderungen' => '1200', 'erloese19' => '4400', 'erloese7' => '4300', 'erloese' => '4200', 'kasse' => '1600',
-            'reise_unternehmer' => '6670', 'reise_arbeitnehmer' => '6650', 'privateinlage' => '2180', 'verb_lohn' => '3720', 'verb_reise' => '3500', 'forderung_personal' => '1340',
+            'reise_unternehmer' => '6670', 'reise_arbeitnehmer' => '6650', 'privateinlage' => '2180', 'kapital' => '2010', 'gewinnvortrag' => '2970', 'verlustvortrag' => '2978', 'verb_lohn' => '3720', 'verb_reise' => '3500', 'forderung_personal' => '1340',
             'gehaelter' => '6020', 'soziale_abgaben' => '6110', 'verb_lohnsteuer' => '3730', 'verb_sv' => '3740'],
         'skr03' => ['bank' => '1200', 'forderungen' => '1400', 'erloese19' => '8400', 'erloese7' => '8300', 'erloese' => '8200', 'kasse' => '1000',
-            'reise_unternehmer' => '4670', 'reise_arbeitnehmer' => '4660', 'privateinlage' => '1890', 'verb_lohn' => '1740', 'verb_reise' => '1700', 'forderung_personal' => '1530',
+            'reise_unternehmer' => '4670', 'reise_arbeitnehmer' => '4660', 'privateinlage' => '1890', 'kapital' => '0880', 'gewinnvortrag' => '0860', 'verlustvortrag' => '0868', 'verb_lohn' => '1740', 'verb_reise' => '1700', 'forderung_personal' => '1530',
             'gehaelter' => '4120', 'soziale_abgaben' => '4130', 'verb_lohnsteuer' => '1741', 'verb_sv' => '1742'],
     ];
 
@@ -159,6 +162,12 @@ final class Kontenrahmen
     public static function liquide(string $rahmen): array
     {
         return self::LIQUIDE[$rahmen] ?? self::LIQUIDE[self::STANDARD];
+    }
+
+    /** Privatkonten als [von, bis]. */
+    public static function privat(string $rahmen): array
+    {
+        return self::PRIVAT[$rahmen] ?? self::PRIVAT[self::STANDARD];
     }
 
     /** Kassenkonten (Kasse und Nebenkassen) als [von, bis]. */

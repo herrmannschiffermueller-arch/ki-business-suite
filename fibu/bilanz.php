@@ -15,7 +15,7 @@ if (!$jahrDs) {
     echo '<div class="leer">Noch kein Geschäftsjahr angelegt.</div>';
 } else {
     $b = (new DpAuswertung(db(), $orgId))->bilanz((int)$jahrDs['id']); ?>
-  <?php if ($b['differenz'] !== 0): ?><div class="hinweis hinweis-info mb-5">Aktiva und Passiva weichen um <?= geld($b['differenz']) ?> ab. Prüfe die Eröffnungsbuchungen gegen Konto 9000.</div><?php endif; ?>
+  <?php if ($b['differenz'] !== 0): ?><div class="hinweis hinweis-info mb-5">Aktiva und Passiva weichen um <?= geld($b['differenz']) ?> ab. <?= anfangsbestaendeHinweis((int)$jahrDs['jahr']) ?></div><?php endif; ?>
   <p class="mb-4 text-sm text-leise">Stichtag <?= datumDe($jahrDs['bis']) ?></p>
   <div class="grid gap-6 lg:grid-cols-2">
     <?php foreach (['aktiva' => 'Aktiva', 'passiva' => 'Passiva'] as $seite => $name): ?>

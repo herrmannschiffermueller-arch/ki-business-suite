@@ -1,7 +1,64 @@
 # Upload-Liste für Hetzner – KI Business Suite
 
-Alle Pfade relativ zum Ordner der Suite. Stand: 2026-12-25.
+Alle Pfade relativ zum Ordner der Suite (`ki-business-suite`). Stand: 2026-12-26.
 Hochgeladen wird jeweils die Arbeitskopie. Dateien, die in mehreren Abschnitten stehen, nur einmal hochladen.
+
+## FIBU: Jahresabschluss (2026-12-26)
+
+Neue Seite FIBU → Abschluss → Jahresabschluss, Anfangsbestände, Sperre für EÜR-Jahre, liquide Mittel ohne Doppelzählung. Neue Tabelle `kbs_fibu_abschluesse`, neue Spalte `kbs_dp_jahre.ergebnis_konto`. **Vorher die `kbs_`-Tabellen sichern.** In dieser Reihenfolge hochladen, zügig hintereinander: Zwischen Schritt 1 und 3 ist noch nichts Neues zu sehen. Sind ältere Abschnitte noch offen, deren `lib/`-Dateien vor `Db.php` hochladen.
+
+Der Abschnitt „Aufklappmenüs“ darunter muss vorher oder gleichzeitig hochgeladen sein (`includes/kopf.php`).
+
+**1. Klassen**
+
+- [ ] `lib/Kontenrahmen.php`
+- [ ] `lib/Tresor.php`
+- [ ] `lib/DpVortrag.php` (neu)
+- [ ] `lib/Jahresabschluss.php` (neu)
+
+**2. Schema**
+
+- [ ] `schema.sql`
+
+**3. Datenbank-Umstellung, danach die Suite einmal öffnen**
+
+- [ ] `lib/Db.php`
+
+**4. Buchen, Sperren, Seiten**
+
+- [ ] `lib/Datensicherung.php`
+- [ ] `lib/OrgExport.php`
+- [ ] `lib/DpAuswertung.php`
+- [ ] `lib/DpJahre.php`
+- [ ] `lib/DpBuchungen.php`
+- [ ] `lib/Euer.php`
+- [ ] `lib/EuerImport.php`
+- [ ] `lib/Anlagen.php`
+- [ ] `lib/FibuPdf.php`
+- [ ] `lib/ReiseBuchung.php`
+- [ ] `lib/WorkflowKatalog.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `assets/css/app.css`
+- [ ] `fibu/abschluss.php` (neu)
+- [ ] `fibu/_fibu.php`
+- [ ] `fibu/anlagen.php`
+- [ ] `fibu/bilanz.php`
+- [ ] `fibu/index.php`
+- [ ] `fibu/jahre.php`
+- [ ] `fibu/kassenbuch.php`
+
+Danach prüfen: FIBU → Abschluss → Jahresabschluss öffnet sich und zeigt die Prüfliste. Ein Jahr erst abschließen, wenn es wirklich fertig ist.
+
+## FIBU: Aufklappmenüs „Buchen“ und „Auswertungen“ (2026-12-26)
+
+Neue Buchung, Kassenbuch und Dauerbuchungen stehen in den FIBU-Reitern gemeinsam unter „Buchen“, bei doppelter Buchführung Kontoblatt, Summen und Salden, GuV, Bilanz und UStVA unter „Auswertungen“. Keine Datenbankänderung. `includes/kopf.php` und `fibu/_fibu.php` direkt nacheinander hochladen: Mit dem alten `kopf.php` zeigt die FIBU einen Fehler.
+
+- [ ] `assets/css/app.css`
+- [ ] `assets/js/app.js`
+- [ ] `includes/kopf.php`
+- [ ] `fibu/_fibu.php`
+- [ ] `fibu/pdf.php` (Reiter heißt jetzt „Steuer-Export“)
+- [ ] `lib/SuiteHilfe.php`
 
 ## Registerfeld je nach Rechtsform (2026-12-26)
 

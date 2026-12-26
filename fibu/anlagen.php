@@ -110,7 +110,7 @@ require __DIR__ . '/../includes/kopf.php';
   <div class="karte-inhalt">
     <h2 class="font-kopf text-base font-semibold text-tinte">Offene AfA <?= $jahr ?></h2>
     <?php if ($fehlend !== []): ?><div class="hinweis hinweis-warn mt-3">Auch für <?= e(implode(', ', $fehlend)) ?> ist noch AfA offen. Bitte die früheren Jahre zuerst buchen.</div><?php endif; ?>
-    <?php if ($gesperrt): ?><div class="hinweis hinweis-info mt-3">Das Geschäftsjahr <?= $jahr ?> ist gesperrt. Zum Buchen unter „Geschäftsjahre“ entsperren.</div><?php endif; ?>
+    <?php if ($gesperrt): ?><div class="hinweis hinweis-info mt-3">Das Geschäftsjahr <?= $jahr ?> ist gesperrt. Zum Buchen unter „Jahresabschluss“ wieder öffnen.</div><?php endif; ?>
   </div>
   <div class="overflow-x-auto"><table class="tabelle">
     <thead><tr><th>Anlage</th><th>Buchung (Soll an Haben)</th><th class="zahl">AfA <?= $jahr ?></th></tr></thead>

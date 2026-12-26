@@ -278,12 +278,7 @@ final class ReiseBuchung
         if ($jahr === null) {
             $jahre->anlegen((int)substr($datum, 0, 4));
         }
-        try {
-            return (new DpBuchungen($this->pdo, $this->orgId))->buchen($datum, $text, $zeilen, null, null, true);
-        } catch (EingabeFehler $ex) {
-            throw str_contains($ex->getMessage(), 'gesperrt')
-                ? new EingabeFehler($ex->getMessage() . ' Bitte unter FIBU → Geschäftsjahre entsperren und den Vorgang wiederholen.') : $ex;
-        }
+        return (new DpBuchungen($this->pdo, $this->orgId))->buchen($datum, $text, $zeilen, null, null, true);
     }
 
     private function euer(string $datum, string $was, array $r, int $brutto, int $satz, mixed $kontoId): int
@@ -337,7 +332,7 @@ final class ReiseBuchung
             try {
                 if ($r['buchung_art'] === 'euer') {
                     $euer = new Euer($this->pdo, $this->orgId);
-                    // Die EÜR hat keine gesperrten Jahre: Das Storno steht am Tag der Buchung, damit kein Jahr doppelt zählt
+                    // Das Storno steht am Tag der Buchung, damit kein Jahr doppelt zählt. Ist das Jahr abgeschlossen, lehnt die EÜR es ab
                     $euer->stornieren((int)$bid, (string)($euer->buchung((int)$bid)['datum'] ?? date('Y-m-d')));
                 } else {
                     (new DpBuchungen($this->pdo, $this->orgId))->stornieren((int)$bid);

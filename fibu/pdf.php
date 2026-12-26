@@ -1,5 +1,5 @@
 <?php
-// PDF-Export eines Jahres für Finanzamt oder Steuerberater (lib/FibuPdf.php), auf Wunsch zusätzlich ins Archiv.
+// Steuer-Export eines Jahres für Finanzamt oder Steuerberater (lib/FibuPdf.php), auf Wunsch zusätzlich ins Archiv.
 declare(strict_types=1);
 require __DIR__ . '/_fibu.php';
 fibuModusPflicht();
@@ -22,7 +22,7 @@ if (istPost()) {
             // Dieselben Bytes wie beim Herunterladen, damit das Archiv die verschickte Fassung zeigt
             $id = $fibuArchiv->ablegen($pdf, $name, 'fibu', 'jahresabschluss', null, null, "$gewuenscht-12-31", null, [
                 'schlagwoerter' => ($modus === 'euer' ? 'EÜR ' : 'Jahresabschluss ') . $gewuenscht . ', ' . FibuPdf::VARIANTEN[$variante],
-                'beschreibung' => 'PDF-Export der FIBU für ' . FibuPdf::VARIANTEN[$variante] . ($export->vorlaeufig($gewuenscht) ? ' (vorläufig)' : ''),
+                'beschreibung' => 'Steuer-Export der FIBU für ' . FibuPdf::VARIANTEN[$variante] . ($export->vorlaeufig($gewuenscht) ? ' (vorläufig)' : ''),
             ]);
             flash($name . ' wurde als ' . $fibuArchiv->finden($id)['archivnummer'] . ' im Archiv abgelegt.');
         }
@@ -34,12 +34,12 @@ if (istPost()) {
     } catch (EingabeFehler $ex) {
         $fehler = $ex->getMessage();
     } catch (RuntimeException $ex) {
-        error_log('[KBS] PDF-Export der FIBU: ' . $ex->getMessage());
+        error_log('[KBS] Steuer-Export der FIBU: ' . $ex->getMessage());
         $fehler = 'Das PDF konnte nicht im Archiv abgelegt werden. Versuche es noch einmal oder erstelle es ohne Ablage.';
     }
 }
 
-$titel = 'PDF-Export';
+$titel = 'Steuer-Export';
 $unter = 'pdf';
 if ($jahre !== []) {
     $kopfAktionen = jahrAuswahl($jahre, $jahr);

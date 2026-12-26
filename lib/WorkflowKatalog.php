@@ -440,7 +440,7 @@ final class WorkflowKatalog
                     }
                     return ['titel' => 'Geschäftsjahr ' . $jm[1] . ' abschließen',
                         'werte' => ['{jahr}' => $jm[1], '{tage}' => (string)max(0, (int)floor(($heuteTs - strtotime((string)$jahr['bis'])) / 86400))] + $leer,
-                        'kontakt_id' => null, 'link' => url('fibu/jahre.php')];
+                        'kontakt_id' => null, 'link' => url('fibu/abschluss.php', ['jahr' => (int)$jm[1]])];
                 }
                 return null;
             case 'agil_projekt':

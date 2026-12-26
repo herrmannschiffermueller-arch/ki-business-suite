@@ -185,18 +185,27 @@ final class DpAuswertung
         return implode('–', Kontenrahmen::liquide($this->rahmen()));
     }
 
-    /** Saldo der Finanzkonten (Kasse/Bank, Bereich je Kontenrahmen) über alle Jahre. */
+    /**
+     * Saldo der Finanzkonten (Kasse/Bank, Bereich je Kontenrahmen) über alle Jahre. Anfangsbestände (Buchungen gegen 9000)
+     * zählen je Konto nur im ersten bebuchten Jahr: danach stecken sie schon in den Bewegungen der Vorjahre.
+     */
     public function liquiditaet(): int
     {
         [$von, $bis] = Kontenrahmen::liquide($this->rahmen());
         $stmt = $this->pdo->prepare(
-            'SELECT z.soll, z.haben
-             FROM kbs_dp_zeilen z JOIN kbs_dp_buchungen b ON b.id = z.buchung_id JOIN kbs_dp_konten k ON k.id = z.konto_id
-             WHERE b.org_id = ? AND k.nummer BETWEEN ? AND ?'
+            "SELECT z.konto_id, j.jahr, z.soll, z.haben,
+                    EXISTS(SELECT 1 FROM kbs_dp_zeilen v JOIN kbs_dp_konten vk ON vk.id = v.konto_id WHERE v.buchung_id = b.id AND vk.nummer = '9000') AS vortrag
+             FROM kbs_dp_zeilen z JOIN kbs_dp_buchungen b ON b.id = z.buchung_id JOIN kbs_dp_jahre j ON j.id = b.jahr_id JOIN kbs_dp_konten k ON k.id = z.konto_id
+             WHERE b.org_id = ? AND k.nummer BETWEEN ? AND ? ORDER BY j.jahr, b.id"
         );
         $stmt->execute([$this->orgId, $von, $bis]);
         $saldo = 0;
+        $erstes = [];
         foreach ($stmt->fetchAll() as $z) {
+            $erstes[$z['konto_id']] ??= (int)$z['jahr'];
+            if ((int)$z['vortrag'] === 1 && (int)$z['jahr'] !== $erstes[$z['konto_id']]) {
+                continue;
+            }
             $saldo += Geld::ausDb($z['soll']) - Geld::ausDb($z['haben']);
         }
         return $saldo;

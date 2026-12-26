@@ -1,7 +1,7 @@
 <?php
 /** Gemeinsamer Anfang aller FIBU-Seiten: Anmeldung, Modus, Navigation, Jahr. */
 declare(strict_types=1);
-require __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/bootstrap.php';
 
 $ich = anmeldungPflicht();
 $orgId = $ich['org_id'];
@@ -80,30 +80,42 @@ $unterNav = match ($modus) {
     'euer' => [
         ['Überblick', 'fibu/index.php', 'start'],
         ['Buchungen', 'fibu/buchungen.php', 'buchungen'],
-        ['Neue Buchung', 'fibu/buchen.php', 'buchen'],
-        ['Kassenbuch', 'fibu/kassenbuch.php', 'kassenbuch'],
-        ['Dauerbuchungen', 'fibu/dauerbuchungen.php', 'dauer'],
+        ['Buchen', [
+            ['Neue Buchung', 'fibu/buchen.php', 'buchen'],
+            ['Kassenbuch', 'fibu/kassenbuch.php', 'kassenbuch'],
+            ['Dauerbuchungen', 'fibu/dauerbuchungen.php', 'dauer'],
+        ]],
         ['Anlagen', 'fibu/anlagen.php', 'anlagen'],
         ['EÜR-Auswertung', 'fibu/euer.php', 'euer'],
         ['Konten und Kategorien', 'fibu/stammdaten.php', 'stammdaten'],
-        ['PDF-Export', 'fibu/pdf.php', 'pdf'],
+        ['Abschluss', [
+            ['Jahresabschluss', 'fibu/abschluss.php', 'abschluss'],
+            ['Steuer-Export', 'fibu/pdf.php', 'pdf'],
+        ]],
         ['Einstellungen', 'fibu/modus.php', 'modus'],
     ],
     'doppik' => [
         ['Überblick', 'fibu/index.php', 'start'],
         ['Journal', 'fibu/journal.php', 'journal'],
-        ['Buchen', 'fibu/dp-buchen.php', 'buchen'],
-        ['Kassenbuch', 'fibu/kassenbuch.php', 'kassenbuch'],
-        ['Dauerbuchungen', 'fibu/dauerbuchungen.php', 'dauer'],
+        ['Buchen', [
+            ['Neue Buchung', 'fibu/dp-buchen.php', 'buchen'],
+            ['Kassenbuch', 'fibu/kassenbuch.php', 'kassenbuch'],
+            ['Dauerbuchungen', 'fibu/dauerbuchungen.php', 'dauer'],
+        ]],
         ['Anlagen', 'fibu/anlagen.php', 'anlagen'],
-        ['Kontoblatt', 'fibu/kontoblatt.php', 'kontoblatt'],
-        ['Summen und Salden', 'fibu/susa.php', 'susa'],
-        ['GuV', 'fibu/guv.php', 'guv'],
-        ['Bilanz', 'fibu/bilanz.php', 'bilanz'],
-        ['UStVA', 'fibu/ustva.php', 'ustva'],
+        ['Auswertungen', [
+            ['Kontoblatt', 'fibu/kontoblatt.php', 'kontoblatt'],
+            ['Summen und Salden', 'fibu/susa.php', 'susa'],
+            ['GuV', 'fibu/guv.php', 'guv'],
+            ['Bilanz', 'fibu/bilanz.php', 'bilanz'],
+            ['UStVA', 'fibu/ustva.php', 'ustva'],
+        ]],
         ['Kontenplan', 'fibu/kontenplan.php', 'kontenplan'],
-        ['Geschäftsjahre', 'fibu/jahre.php', 'jahre'],
-        ['PDF-Export', 'fibu/pdf.php', 'pdf'],
+        ['Abschluss', [
+            ['Jahresabschluss', 'fibu/abschluss.php', 'abschluss'],
+            ['Geschäftsjahre', 'fibu/jahre.php', 'jahre'],
+            ['Steuer-Export', 'fibu/pdf.php', 'pdf'],
+        ]],
         ['Einstellungen', 'fibu/modus.php', 'modus'],
     ],
     default => [],
@@ -155,6 +167,14 @@ function euerJahre(int $orgId): array
     $jahre = array_values(array_unique([...$jahre, $jetzt, ...(new Anlagen(db(), $orgId))->euerJahre($jetzt)]));
     rsort($jahre);
     return $jahre;
+}
+
+/** Doppik: Was bei einer Bilanzdifferenz meist zu tun ist, mit Link zur Übernahme, wenn es ein Vorjahr gibt. */
+function anfangsbestaendeHinweis(int $jahr): string
+{
+    global $orgId;
+    return 'Meist fehlen Anfangsbestände: ' . ((new DpJahre(db(), $orgId))->nachJahr($jahr - 1) !== null
+        ? '<a class="underline" href="' . e(url('fibu/abschluss.php', ['jahr' => $jahr - 1])) . '">aus dem Vorjahr übernehmen</a> oder gegen Konto 9000 buchen.' : 'gegen Konto 9000 buchen.');
 }
 
 /** Ein Kennzahl-Block. */

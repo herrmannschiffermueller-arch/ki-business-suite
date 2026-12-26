@@ -331,6 +331,9 @@ final class Anlagen
 
     public function festschreibungAufheben(int $jahr): void
     {
+        if (Jahresabschluss::euerGesperrt($this->pdo, $this->orgId, $jahr)) {
+            throw new EingabeFehler(Jahresabschluss::euerMeldung($jahr));
+        }
         $this->pdo->prepare('DELETE FROM kbs_euer_anlagen_jahre WHERE org_id = ? AND jahr = ?')->execute([$this->orgId, $jahr]);
     }
 
