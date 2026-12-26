@@ -3,6 +3,21 @@
 Alle Pfade relativ zum Ordner der Suite (`ki-business-suite`). Stand: 2026-12-26.
 Hochgeladen wird jeweils die Arbeitskopie. Dateien, die in mehreren Abschnitten stehen, nur einmal hochladen.
 
+## Betreiberangaben konfigurierbar, Neuinstallation (2026-12-26)
+
+Für die Installationsseite `installiere_kbs_neu.php`. Auf hsc-sa.de ändert sich ohne neue Einträge in `config.server.php` nichts. Keine Datenbankänderung.
+
+- `lib/Support.php`, `lib/RegistrierungsRechnung.php`, `lib/Avv.php`, `lib/RechtsPdf.php`, `lib/SuiteHilfe.php`
+- `includes/funktionen.php`, `includes/anmelde-bot.php`
+- `lib/Freigabe.php`, `lib/KundeWerden.php`, `lib/PlattformAbrechnung.php`
+- `includes/kopf.php`, `includes/bootstrap.php`
+
+**Abweichend von der üblichen Reihenfolge `includes/funktionen.php` zuerst hochladen**, vor `includes/bootstrap.php` und vor `lib/Freigabe.php`, `lib/KundeWerden.php` und `lib/PlattformAbrechnung.php`: Sie rufen neue Funktionen daraus auf.
+
+- `assets/js/assistent-wissen.js`, `support.php`, `anmelden.php`, `bin/agb-pdf.php`
+
+Nicht hochladen: `installiere_kbs_neu.php`, `bin/stimme-paket.php`, `daten/stimme.zip`.
+
 ## FIBU: Jahresabschluss (2026-12-26)
 
 Neue Seite FIBU → Abschluss → Jahresabschluss, Anfangsbestände, Sperre für EÜR-Jahre, liquide Mittel ohne Doppelzählung. Neue Tabelle `kbs_fibu_abschluesse`, neue Spalte `kbs_dp_jahre.ergebnis_konto`. **Vorher die `kbs_`-Tabellen sichern.** In dieser Reihenfolge hochladen, zügig hintereinander: Zwischen Schritt 1 und 3 ist noch nichts Neues zu sehen. Sind ältere Abschnitte noch offen, deren `lib/`-Dateien vor `Db.php` hochladen.
@@ -299,7 +314,7 @@ speichern. Der neue AVV sollte vorher rechtlich geprüft werden. Mistral-Zugäng
 - [ ] `assets/js/assistent-wissen.js`
 - [ ] `lib/Db.php`
 
-Webseite (Ordner `Kunden/ki-business-suite-website`): `index.html` und `llms.txt`.
+Webseite (Ordner `ki-business-suite-website`): `index.html` und `llms.txt`.
 
 ## Einrichtungsassistent, Branchen und Vorlagen (2026-12-24)
 

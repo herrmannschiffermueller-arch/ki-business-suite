@@ -43,6 +43,27 @@ function absoluteUrl(string $pfad = '/', array $parameter = []): string
     return $herkunft . url($pfad, $parameter);
 }
 
+/**
+ * Läuft gerade eine Neuinstallation (installiere_kbs_neu.php)? Dann ist außer der Installationsseite nichts erreichbar:
+ * Sonst könnte sich ein Fremder registrieren, bevor die Organisation des Betreibers angelegt ist.
+ */
+function installationLaeuft(string $wurzel, string $skript): bool
+{
+    return is_file($wurzel . '/kbs-installation-zustand.php') && basename($skript) !== 'installiere_kbs_neu.php';
+}
+
+/** Anrede in Meldungen an den Betreiber; der Vorname nur in der ursprünglichen Installation (ohne RECHNUNG_BETREIBER). */
+function betreiberAnrede(): string
+{
+    return defined('RECHNUNG_BETREIBER') ? 'Hallo,' : 'Hallo Herrmann,';
+}
+
+/** Webseite zur Suite (Link am Logo der Anmeldeseite); '' = kein Link. */
+function webseiteUrl(): string
+{
+    return defined('WEBSEITE_URL') ? (string)WEBSEITE_URL : 'https://hsc-sa.de/kbs-webseite/';
+}
+
 function asset(string $pfad): string
 {
     $datei = KBS_WURZEL . '/assets/' . ltrim($pfad, '/');

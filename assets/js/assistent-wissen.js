@@ -14,7 +14,7 @@ window.kbsAssistentWissen = (daten) => {
   const testTage = daten.testTage || 30;
   const verein = pakete.find((p) => p.schluessel === 'verein') || { name: 'Vereinsverwaltung', apps: ['Mitglieder', 'FIBU', 'Archiv', 'Kontakte', 'Projekte', 'Rechnungen', 'Personal', 'Finanzcontrolling', 'Projektcontrolling', 'Wissensdatenbank'], cent: 0 };
   const vereinApps = verein.apps.join(', ');
-  const support = `Telefon **${daten.telefon}** oder E-Mail **${daten.email}**`;
+  const support = daten.telefon ? `Telefon **${daten.telefon}** oder E-Mail **${daten.email}**` : `E-Mail **${daten.email}**`;
 
   // Jedes Thema: feste id (Name der Audiodatei in assets/audio/assistent/), Stichwörter (Wortanfänge genügen, z. B. „regist“ trifft „registrieren“ und „Registrierung“) und Antwort.
   const WISSEN = [

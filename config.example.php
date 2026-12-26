@@ -37,10 +37,20 @@ const BASIS_URL = null;
 const CAPTCHA_MAX = 50000;
 
 // Freigabe neuer Registrierungen: Die Mail mit dem Freigabe-Link geht an FREIGABE_AN.
-const FREIGABE_AN = 'kbs-admin@hsc-sa.de';
+const FREIGABE_AN = 'kbs-admin@example.org';
+// Empfänger der Mail „App-Auswahl geändert“ und der Support-Anfragen
+const AENDERUNG_AN = 'kbs-admin@example.org';
+const SUPPORT_AN = 'support@example.org';
+// Telefonnummer des Supports; '' = keine Telefonnummer anzeigen
+const SUPPORT_TELEFON = '';
+// Link am Logo der Anmeldeseite; '' = kein Link
+const WEBSEITE_URL = '';
+// Unterschrift unter der AVV: PNG relativ zum Ordner der Suite ('' = leere Unterschriftszeile) und Datum dazu
+const AVV_UNTERSCHRIFT = '';
+const AVV_UNTERSCHRIEBEN_AM = '';
 // Öffentliche Adresse für Links in Mails (ohne Schrägstrich am Ende). Auf dem Server Pflicht – auch die Crons
 // (z. B. bin/kuendigungen.php mit dem Download-Link nach dem Vertragsende) bauen ihre Links daraus.
-const OEFFENTLICHE_URL = '';   // z. B. 'https://hsc-sa.de/ki-business-suite'
+const OEFFENTLICHE_URL = '';   // z. B. 'https://example.org/ki-business-suite'
 
 // Mails der Suite (eigenes Design, lib/MailVorlage.php) werden über lib/Mailversand.php und lib/PHPMailer/ verschickt.
 // 'datei' = lokal nichts senden, Mails als HTML nach daten/test-mails/; 'mail' = PHP mail() des Webspace;
@@ -51,25 +61,23 @@ const SMTP_PORT = 587;
 const SMTP_SICHERHEIT = 'tls';
 const SMTP_USER = '';
 const SMTP_PASS = '';
-const SMTP_ABSENDER = '';        // z. B. ki-beratung@hsc-sa.de
+const SMTP_ABSENDER = '';        // z. B. info@example.org
 const SMTP_ABSENDER_NAME = '';   // z. B. KI Business Suite
-// Absender der Betreiber-Mail „App-Auswahl geändert“ sowie der Eingangs- und Bestätigungsmail an den Klienten (ohne Angabe noreply@hsc-sa.de); der SMTP-Zugang muss mit dieser Adresse senden dürfen
-// const MAIL_ABSENDER_NOREPLY = 'noreply@hsc-sa.de';
-// Empfänger der Mail „App-Auswahl geändert“ (ohne Angabe kbs-admin@hsc-sa.de)
-// const AENDERUNG_AN = 'kbs-admin@hsc-sa.de';
+// Absender der Betreiber-Mail „App-Auswahl geändert“ sowie der Eingangs- und Bestätigungsmail an den Klienten; der SMTP-Zugang muss mit dieser Adresse senden dürfen
+const MAIL_ABSENDER_NOREPLY = 'noreply@example.org';
 
-// Anbieterangaben für die AGB (Name, Anschrift, Bankverbindung). Leere Angaben nehmen die Vorgaben aus
-// lib/RegistrierungsRechnung.php (Name, Kontoinhaber, IBAN). Die Rechnungen der Plattform-Abrechnung tragen die
-// Angaben der Betreiber-Organisation (Einstellungen → Organisation).
+// Anbieterangaben für AGB, AVV und Plattform-Rechnungen (Name, Anschrift, Bankverbindung). Ist die Konstante
+// definiert, gelten genau diese Angaben. Die Rechnungen der Plattform-Abrechnung tragen die Angaben der
+// Betreiber-Organisation (Einstellungen → Organisation).
 const RECHNUNG_BETREIBER = [
-    'name' => 'Herrmann Schiffermüller',
+    'name' => 'Muster Betreiber GmbH',
     'strasse' => '',
     'plz_ort' => '',
     'email' => '',
     'steuernummer' => '',
     'ust_id' => '',
-    'kontoinhaber' => 'Herrmann Schiffermüller',
-    'iban' => 'DE03 7656 0060 0008 9406 49',
+    'kontoinhaber' => '',
+    'iban' => '',
     'bic' => '',
     'bank' => '',
 ];

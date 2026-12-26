@@ -51,7 +51,7 @@ require_once __DIR__ . '/seitenleiste.php';
       <span class="hidden shrink-0 whitespace-nowrap font-kopf text-[15px] font-normal opacity-80 sm:block">(<?= e($org['kennung']) ?>)</span>
     </a>
     <div class="ml-auto hidden items-center gap-1 lg:flex">
-      <a href="<?= e(url('support.php')) ?>" class="nav-link flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium no-underline"<?= $app === 'support' ? ' aria-current="page"' : '' ?> title="Support: Telefon <?= e(Support::TELEFON) ?> oder Formular" aria-label="Support"><?= supportSymbol() ?><span class="hidden xl:inline">Support</span></a>
+      <a href="<?= e(url('support.php')) ?>" class="nav-link flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium no-underline"<?= $app === 'support' ? ' aria-current="page"' : '' ?> title="<?= e(Support::telefon() !== '' ? 'Support: Telefon ' . Support::telefon() . ' oder Formular' : 'Support: Formular') ?>" aria-label="Support"><?= supportSymbol() ?><span class="hidden xl:inline">Support</span></a>
       <a href="<?= e(url('einstellungen/index.php')) ?>" class="nav-link flex h-9 items-center gap-2 rounded-md px-2 text-sm no-underline"<?= $app === 'einstellungen' ? ' aria-current="page"' : '' ?> title="Einstellungen und Profil">
         <?= profilbildHtml($kopfBenutzer, 'size-7 bg-white/15 text-xs ring-2 ring-white/25') ?>
         <span class="max-w-[9rem] truncate"><?= e($kopfBenutzer['name']) ?></span>

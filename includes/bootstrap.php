@@ -32,6 +32,12 @@ require __DIR__ . '/funktionen.php';
 
 date_default_timezone_set('Europe/Berlin');
 
+if (PHP_SAPI !== 'cli' && installationLaeuft(KBS_WURZEL, (string)($_SERVER['SCRIPT_FILENAME'] ?? ''))) {
+    http_response_code(503);
+    header('Retry-After: 600');
+    exit('Diese Installation wird gerade eingerichtet. Bitte versuche es später noch einmal.');
+}
+
 if (PHP_SAPI !== 'cli') {
     sicherheitsKoepfe();
     sitzungStarten();

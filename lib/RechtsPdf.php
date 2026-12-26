@@ -103,7 +103,9 @@ final class RechtsPdf
             $y -= 8;
             $pdf->text('Datum: ' . $unterschrift['datum'], $links, $y, 9.5);
             $y -= 52;
-            $pdf->bild($unterschrift['bild'], $links, $y, 165, 165 * 52 / 206);
+            if ($unterschrift['bild'] !== '') {
+                $pdf->bild($unterschrift['bild'], $links, $y, 165, 165 * 52 / 206);
+            }
             $y -= 4;
             $pdf->linie($links, $y, $links + 220, $y);
             $y -= 13;

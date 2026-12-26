@@ -35,12 +35,16 @@ function anmeldeBotDaten(bool $mitPreisen = true): array
             $audio[$id] = asset('audio/assistent/' . $id . '.mp3');
         }
     }
+    // Diese beiden Aufnahmen nennen Telefon und E-Mail des Betreibers: bei eigenen Angaben liest der Browser vor.
+    if (defined('SUPPORT_TELEFON')) {
+        unset($audio['support'], $audio['nicht-gefunden']);
+    }
     return [
         'apps' => $apps,
         'pakete' => $pakete,
         'testTage' => Apps::TEST_TAGE,
-        'telefon' => Support::TELEFON,
-        'email' => Support::EMAIL,
+        'telefon' => Support::telefon(),
+        'email' => Support::empfaenger(),
         'registrieren' => url('registrieren.php'),
         'passwort' => url('passwort-neu.php'),
         'audio' => $audio,

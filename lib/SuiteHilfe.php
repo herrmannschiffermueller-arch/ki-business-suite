@@ -157,7 +157,7 @@ final class SuiteHilfe
             'AGB und AVV: Die Allgemeinen Geschäftsbedingungen (' . Agb::DATEI . ') und die Auftragsverarbeitungsvereinbarung nach Art. 28 DSGVO (' . Avv::DATEI . ') werden bei der Registrierung bestätigt und sind dort sowie unter Einstellungen → Apps & Kosten bzw. „Kunde werden“ als PDF verlinkt. '
             . 'Der KI-Assistent zeigt einzelne Paragraphen im Wortlaut – einfach nach dem Thema fragen, z. B. „Kündigung in den AGB“, „Haftung“ oder „Unterauftragsverarbeiter in der AVV“.'],
         'Support' => ['support hilfe kontakt anrufen telefon hotline fehler melden problem frage rückruf ansprechpartner',
-            'Support: In der Kopfzeile führt „Support“ (im Menü auf dem Handy ebenfalls) zur Support-Seite. Telefon: ' . Support::TELEFON . ', E-Mail: ' . Support::EMAIL . '. '
+            'Support: In der Kopfzeile führt „Support“ (im Menü auf dem Handy ebenfalls) zur Support-Seite. {support}. '
             . 'Über das Formular gehen Thema, Betreff und Anliegen samt Name, Rolle und Organisation an den Support; auf Wunsch mit Rückrufbitte. Man bekommt eine Eingangsbestätigung mit Vorgangsnummer per E-Mail.'],
         'Anmeldung und Sicherheit' => ['anmelden abmelden organisations-id kennung kbs registrieren registrierung freigabe passwort vergessen sperre roboter captcha sitzung erstpasswort willkommensmail zugangsdaten benutzer anlegen bearbeiten ändern höchstzahl rechte berechtigung zugriff apps sperren freigeben löschen entfernen abschiedsmail',
             'Anmeldung mit Organisations-ID (Format KBS-123456, steht in der E-Mail zur Registrierung und unter Einstellungen → Organisation), Benutzername und Passwort (mindestens 10 Zeichen mit Ziffer oder Sonderzeichen). Nach 5 Fehlversuchen ist der Benutzername 15 Minuten gesperrt; nach 2 Stunden ohne Aktivität wird man abgemeldet. '
@@ -196,7 +196,9 @@ final class SuiteHilfe
         arsort($wertung);
         $ergebnis = [];
         foreach (array_slice(array_keys($wertung), 0, $woerter === [] ? count(self::THEMEN) : 3) as $thema) {
-            $ergebnis[] = ['thema' => $thema, 'text' => self::THEMEN[$thema][1]];
+            // {support} erst hier einsetzen: Telefon und Adresse kommen aus der Konfiguration
+            $kontakt = (Support::telefon() !== '' ? 'Telefon: ' . Support::telefon() . ', ' : '') . 'E-Mail: ' . Support::empfaenger();
+            $ergebnis[] = ['thema' => $thema, 'text' => str_replace('{support}', $kontakt, self::THEMEN[$thema][1])];
         }
         return $ergebnis;
     }

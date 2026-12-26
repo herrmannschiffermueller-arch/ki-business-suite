@@ -6,14 +6,14 @@ declare(strict_types=1);
  * Bankverbindung und Zahlungsziel. Früher ging hier eine Rechnung als PDF mit der Registrierungsmail hinaus; seit der
  * Plattform-Abrechnung kommt die erste Rechnung mit dem Vertragsstart (PlattformAbrechnung::vertragsstart()).
  *
- * Die Angaben kommen aus config.php (RECHNUNG_BETREIBER, siehe config.example.php); fehlende werden mit den Vorgaben
- * unten ergänzt.
+ * Die Angaben kommen aus config.php (RECHNUNG_BETREIBER, siehe config.example.php). Ist die Konstante definiert,
+ * gelten für Name, Kontoinhaber und IBAN keine Vorgaben; sonst gelten die Angaben unten.
  */
 final class RegistrierungsRechnung
 {
     public const ZAHLUNGSZIEL_TAGE = 14;
 
-    /** Vorgaben für den Rechnungssteller (einzeln in config.php überschreibbar). */
+    /** Vorgaben für den Rechnungssteller, solange RECHNUNG_BETREIBER nicht definiert ist. */
     public const BETREIBER = [
         'name' => 'Herrmann Schiffermüller',
         'zusatz' => 'KI Business Suite',
@@ -33,6 +33,10 @@ final class RegistrierungsRechnung
     {
         $konfig = defined('RECHNUNG_BETREIBER') && is_array(constant('RECHNUNG_BETREIBER')) ? constant('RECHNUNG_BETREIBER') : [];
         $b = self::BETREIBER;
+        // Eine eigene Angabe des Betreibers ersetzt die Person vollständig: nichts aus den Vorgaben auffüllen.
+        if (defined('RECHNUNG_BETREIBER')) {
+            $b = array_merge($b, ['name' => '', 'kontoinhaber' => '', 'iban' => '']);
+        }
         foreach ($konfig as $k => $v) {
             if (array_key_exists($k, $b) && is_string($v) && trim($v) !== '') {
                 $b[$k] = trim($v);

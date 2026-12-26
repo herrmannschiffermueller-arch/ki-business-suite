@@ -417,7 +417,7 @@ final class PlattformAbrechnung
     {
         return [
             'betreff' => 'Vertrag gestartet, Abrechnung nicht eingeschaltet: ' . $org['name'],
-            'anrede' => 'Hallo Herrmann,',
+            'anrede' => betreiberAnrede(),
             'text' => 'der Vertrag der Organisation „' . $org['name'] . '“ hat begonnen bzw. sie ist wieder freigeschaltet. Die Plattform-Abrechnung '
                 . 'ist aber nicht eingeschaltet (Plattform-Verwaltung, Abschnitt „Abrechnung“), deshalb wurde keine Rechnung erstellt (jährlich: jetzt fällig; '
                 . 'monatlich: ab dem nächsten 1., bei Beginn am 1. sofort). Bitte die Rechnungen selbst stellen oder die Abrechnung einschalten; '

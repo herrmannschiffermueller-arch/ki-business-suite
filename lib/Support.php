@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Benutzer und die Plattform-Administratoren). Eine Anfrage geht als Mail im Design der Suite an das Support-Postfach
  * (Antworten gehen direkt an den Absender), der Absender bekommt eine Eingangsbestätigung mit Vorgangsnummer.
  *
- * Empfänger überschreibbar mit SUPPORT_AN in config.php (z. B. für Tests).
+ * Empfänger überschreibbar mit SUPPORT_AN in config.php, Telefonnummer mit SUPPORT_TELEFON ('' = keine Anzeige).
  */
 final class Support
 {
@@ -24,6 +24,18 @@ final class Support
 
     /** Höchstens so viele Anfragen je Sitzung und Stunde (gegen versehentliches Mehrfachsenden). */
     public const MAX_JE_STUNDE = 5;
+
+    /** Angezeigte Telefonnummer; '' = diese Installation hat keine. */
+    public static function telefon(): string
+    {
+        return defined('SUPPORT_TELEFON') ? trim((string)SUPPORT_TELEFON) : self::TELEFON;
+    }
+
+    /** Wählfolge für tel:-Links. */
+    public static function telefonLink(): string
+    {
+        return defined('SUPPORT_TELEFON') ? (string)preg_replace('/[^0-9+]/', '', (string)SUPPORT_TELEFON) : self::TELEFON_LINK;
+    }
 
     public static function empfaenger(): string
     {
@@ -126,11 +138,11 @@ final class Support
                 ['Thema', self::THEMEN[$w['thema']]],
                 ['Betreff', $w['betreff']],
             ],
-            'nachsatz' => 'Eilt es? Sie erreichen uns auch telefonisch unter ' . self::TELEFON . '. Bitte nennen Sie dabei die Vorgangsnummer.',
+            'nachsatz' => self::telefon() !== '' ? 'Eilt es? Sie erreichen uns auch telefonisch unter ' . self::telefon() . '. Bitte nennen Sie dabei die Vorgangsnummer.' : '',
             'gruss' => 'Viele Grüße',
             'absender' => 'Ihr Support der KI Business Suite',
             'von' => Mail::noreply(),
-            'antwort' => self::EMAIL,
+            'antwort' => self::empfaenger(),
         ];
     }
 

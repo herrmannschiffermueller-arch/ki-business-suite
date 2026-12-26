@@ -86,7 +86,11 @@ eingangKopf('Anmelden', 'hanse', '', suiteCss());
 
   <section class="waben flex items-center justify-center px-4 py-8 sm:px-8">
     <div class="w-full max-w-md">
-      <a href="https://hsc-sa.de/kbs-webseite/" class="mx-auto mb-5 block w-52"><img src="<?= e(asset('img/kbs-logo.webp')) ?>" width="456" height="327" alt="KI Business Suite – Intelligente und automatisierte Lösungen für Unternehmen, zur Website" class="h-auto w-full"></a>
+      <?php if (webseiteUrl() !== ''): ?>
+      <a href="<?= e(webseiteUrl()) ?>" class="mx-auto mb-5 block w-52"><img src="<?= e(asset('img/kbs-logo.webp')) ?>" width="456" height="327" alt="KI Business Suite – Intelligente und automatisierte Lösungen für Unternehmen, zur Website" class="h-auto w-full"></a>
+      <?php else: ?>
+      <div class="mx-auto mb-5 w-52"><img src="<?= e(asset('img/kbs-logo.webp')) ?>" width="456" height="327" alt="KI Business Suite – Intelligente und automatisierte Lösungen für Unternehmen" class="h-auto w-full"></div>
+      <?php endif; ?>
 
       <h1 class="text-[1.9rem] font-semibold">Anmelden</h1>
       <p class="mt-2 text-sm text-leise">Mit der Organisations-ID aus der Registrierungsmail und deinem Benutzernamen.</p>

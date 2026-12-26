@@ -145,16 +145,40 @@ final class Avv
         ];
     }
 
+    /**
+     * Unterschriftsblock des Auftragsverarbeiters. Ohne AVV_UNTERSCHRIFT der heutige Anbieter; sonst der Name aus
+     * RECHNUNG_BETREIBER, mit eigenem Unterschriftsbild (samt Datum) nur, wenn die Datei vorhanden ist.
+     *
+     * @return array{ueberschrift:string, zeilen:string[], name:string, datum:string, bild:string}
+     */
+    public static function unterschrift(): array
+    {
+        // Das Unterschriftsbild des heutigen Anbieters liegt nicht im öffentlichen Repository.
+        $eigenes = __DIR__ . '/signatur/herrmann-schiffermueller.png';
+        $da = is_file($eigenes);
+        $block = [
+            'ueberschrift' => 'Unterschrift des Auftragsverarbeiters',
+            'zeilen' => ['Für den Auftragsverarbeiter (Anbieter der KI Business Suite):'],
+            'name' => 'Herrmann Schiffermüller',
+            'datum' => $da ? self::UNTERSCHRIEBEN_AM : '',
+            'bild' => $da ? $eigenes : '',
+        ];
+        if (!defined('AVV_UNTERSCHRIFT')) {
+            return $block;
+        }
+        $datei = (string)AVV_UNTERSCHRIFT;
+        $bild = $datei !== '' && is_file(KBS_WURZEL . '/' . $datei) ? KBS_WURZEL . '/' . $datei : '';
+        return [
+            'name' => RegistrierungsRechnung::betreiber()['name'],
+            'datum' => $bild !== '' && defined('AVV_UNTERSCHRIEBEN_AM') ? (string)AVV_UNTERSCHRIEBEN_AM : '',
+            'bild' => $bild,
+        ] + $block;
+    }
+
     /** Das PDF als Zeichenkette. */
     public static function pdf(): string
     {
         return RechtsPdf::erzeugen('Auftragsverarbeitungsvereinbarung', 'Auftragsverarbeitungsvereinbarung',
-            'nach Art. 28 DSGVO zur Nutzung der KI Business Suite', self::STAND, 'AVV KI Business Suite', self::abschnitte(), [
-            'ueberschrift' => 'Unterschrift des Auftragsverarbeiters',
-            'zeilen' => ['Für den Auftragsverarbeiter (Anbieter der KI Business Suite):'],
-            'name' => 'Herrmann Schiffermüller',
-            'datum' => self::UNTERSCHRIEBEN_AM,
-            'bild' => __DIR__ . '/signatur/herrmann-schiffermueller.png',
-        ]);
+            'nach Art. 28 DSGVO zur Nutzung der KI Business Suite', self::STAND, 'AVV KI Business Suite', self::abschnitte(), self::unterschrift());
     }
 }

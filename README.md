@@ -720,6 +720,36 @@ Anwendungen geteilt wird.
 4. `php -S localhost:8010 router.php` (der Router sperrt dieselben Pfade wie `.htaccess`) → http://localhost:8010/registrieren.php
 5. Tests: `php tests/run.php [Filter]` – jeder Lauf legt eine eigene Datenbank `ki_business_suite_test_<Prozessnummer>` an und löscht sie am Ende wieder; mehrere Läufe können gleichzeitig laufen (nur gegen lokale Datenbank).
    Der KI-Assistent wird mit einer Attrappe statt eines echten KI-Anbieters getestet.
+   Die Tests erwarten eine `config.php` ohne Betreiberangaben: aus der Vorlage `AENDERUNG_AN`, `SUPPORT_AN`,
+   `SUPPORT_TELEFON`, `WEBSEITE_URL`, `AVV_UNTERSCHRIFT`, `AVV_UNTERSCHRIEBEN_AM`, `MAIL_ABSENDER_NOREPLY` und
+   `RECHNUNG_BETREIBER` entfernen und `FREIGABE_AN = 'kbs-admin@hsc-sa.de'` setzen.
+
+## Neu installieren (anderer Webspace, andere Domain)
+
+`installiere_kbs_neu.php` richtet eine leere Umgebung ein. Benötigt werden ein Webspace mit Apache (`.htaccess`),
+PHP 8.1+ (`pdo_mysql`, `mbstring`, `openssl`, `curl`, `dom`, `xmlwriter`, `zip`, `fileinfo`, `iconv`, `zlib`),
+eine MariaDB ohne `kbs_`-Tabellen, HTTPS und vier Cronjobs.
+
+1. Auf GitHub das ZIP des Repositorys herunterladen (*Code → Download ZIP*).
+2. Das ZIP und die darin enthaltene `installiere_kbs_neu.php` per FTP in den leeren Zielordner hochladen.
+3. `https://deine-domain/ordner/installiere_kbs_neu.php` aufrufen und den Schritten folgen. Der Installationscode
+   steht in `kbs-installationscode.php` im selben Ordner.
+4. Am Ende die angezeigten Cronjobs beim Anbieter eintragen und AGB sowie AVV prüfen.
+
+Den `DATEN_SCHLUESSEL`, den die Seite anzeigt, getrennt von der Datenbank aufbewahren: ohne ihn sind die Daten verloren.
+Die Seite löscht sich beim Abschluss selbst und arbeitet in einem eingerichteten Ordner nicht mehr.
+
+### Eine so eingerichtete Umgebung aktualisieren
+
+Vorher Datenbank und Ordner sichern und die Cronjobs anhalten. Dann die Dateien des neuen Stands in dieser Reihenfolge
+hochladen: `lib/` ohne `Db.php` (darin `Tresor.php` vor `TresorStatement.php`) → `schema.sql` → `lib/Db.php` → `includes/`,
+`assets/` und Seiten. Kommt `Db.php` vor `schema.sql`, gilt der Datenbankstand als erledigt, obwohl Tabellen fehlen.
+**Nicht** hochladen: `config.server.php`, `daten/`, `AGB-KBS-2026.pdf`, `AVV-KBS-2026.pdf` und `installiere_kbs_neu.php`.
+Danach die Cronjobs wieder einschalten. Haben sich AGB oder AVV geändert, die PDFs mit einem einmaligen Cronjob neu
+erzeugen: `php …/bin/agb-pdf.php --server`.
+
+Die Vorlese-Stimme kommt aus dem GitHub-Release `stimme-1`. Das Paket baut `php bin/stimme-paket.php`; die
+ausgegebene Prüfsumme gehört als `KBS_STIMME_SHA256` in die Installationsseite.
 
 ## Auf den Server bringen (hsc-sa.de/ki-business-suite/)
 

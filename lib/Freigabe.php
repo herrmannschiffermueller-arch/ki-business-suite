@@ -70,7 +70,7 @@ final class Freigabe
     {
         return [
             'betreff' => 'Neue Registrierung in der KI Business Suite: ' . $org['name'],
-            'anrede' => 'Hallo Herrmann,',
+            'anrede' => betreiberAnrede(),
             'text' => 'in der KI Business Suite hat sich eine neue Organisation registriert und wartet auf deine Freigabe. '
                 . 'Bis dahin kann sich niemand aus ihr anmelden.',
             'angaben' => [

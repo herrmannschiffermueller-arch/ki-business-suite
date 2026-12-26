@@ -31,7 +31,7 @@ if (istPost()) {
             throw new EingabeFehler('Bitte eine gültige E-Mail-Adresse für die Antwort angeben.');
         }
         if (!Support::erlaubt($_SESSION)) {
-            throw new EingabeFehler('Du hast in der letzten Stunde schon mehrere Anfragen gesendet. Bitte warte etwas oder ruf uns an: ' . Support::TELEFON . '.');
+            throw new EingabeFehler('Du hast in der letzten Stunde schon mehrere Anfragen gesendet. Bitte warte etwas' . (Support::telefon() !== '' ? ' oder ruf uns an: ' . Support::telefon() : '') . '.');
         }
         $nummer = Support::senden(['email' => $w['email']] + $absender, $w);
         Support::erlaubt($_SESSION, true);
@@ -41,7 +41,7 @@ if (istPost()) {
         $fehler = $ex->getMessage();
     } catch (Throwable $ex) {
         error_log('[KBS] Support-Anfrage nicht verschickt: ' . $ex->getMessage());
-        $fehler = 'Die Anfrage konnte gerade nicht verschickt werden. Bitte ruf uns an (' . Support::TELEFON . ') oder schreibe an ' . Support::EMAIL . '.';
+        $fehler = 'Die Anfrage konnte gerade nicht verschickt werden. Bitte ' . (Support::telefon() !== '' ? 'ruf uns an (' . Support::telefon() . ') oder ' : '') . 'schreibe an ' . Support::empfaenger() . '.';
     }
 }
 
@@ -49,22 +49,24 @@ $inhalt = function () use ($w, $fehler, $absender): void { ?>
   <?php if ($fehler !== ''): ?><div class="hinweis hinweis-fehler mb-5 max-w-5xl" role="alert"><?= e($fehler) ?></div><?php endif; ?>
   <div class="grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
     <div class="space-y-6">
+      <?php if (Support::telefon() !== ''): ?>
       <section class="karte">
         <div class="karte-kopf"><h2 class="karte-titel">Anrufen</h2></div>
         <div class="karte-inhalt">
-          <a href="tel:<?= e(Support::TELEFON_LINK) ?>" class="flex items-center gap-3 rounded-xl border border-linie bg-flaeche p-4 no-underline hover:border-akzent">
+          <a href="tel:<?= e(Support::telefonLink()) ?>" class="flex items-center gap-3 rounded-xl border border-linie bg-flaeche p-4 no-underline hover:border-akzent">
             <span class="grid size-11 shrink-0 place-items-center rounded-full bg-akzent-hauch text-akzent-lesbar" aria-hidden="true">
               <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
             </span>
-            <span><span class="block text-xs text-leise">Support-Telefon</span><span class="block font-kopf text-xl font-semibold tabular-nums text-tinte"><?= e(Support::TELEFON) ?></span></span>
+            <span><span class="block text-xs text-leise">Support-Telefon</span><span class="block font-kopf text-xl font-semibold tabular-nums text-tinte"><?= e(Support::telefon()) ?></span></span>
           </a>
           <?php if ($absender['kennung'] !== ''): ?><p class="hilfe mt-3">Bitte halte deine Organisations-ID (<strong class="font-mono"><?= e($absender['kennung']) ?></strong>) bereit.</p><?php endif; ?>
         </div>
       </section>
+      <?php endif; ?>
       <section class="karte">
         <div class="karte-kopf"><h2 class="karte-titel">E-Mail</h2></div>
         <div class="karte-inhalt text-sm">
-          <a href="mailto:<?= e(Support::EMAIL) ?>" class="font-medium text-akzent-lesbar underline underline-offset-2"><?= e(Support::EMAIL) ?></a>
+          <a href="mailto:<?= e(Support::empfaenger()) ?>" class="font-medium text-akzent-lesbar underline underline-offset-2"><?= e(Support::empfaenger()) ?></a>
           <p class="hilfe mt-2">Oder einfach das Formular nutzen – dann sind <?= $absender['organisation'] !== '' ? 'Organisation und ' : '' ?>Absender gleich dabei, und du bekommst eine Vorgangsnummer.</p>
         </div>
       </section>

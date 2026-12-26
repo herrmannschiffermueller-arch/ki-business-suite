@@ -20,7 +20,9 @@ $reg = (string)file_get_contents(KBS_WURZEL . '/registrieren.php');
 pruefe(str_contains($reg, 'name="agb"') && str_contains($reg, "empty(\$_POST['agb'])"), 'Registrierung verlangt die Zustimmung zu den AGB');
 
 // AVV nach Art. 28 DSGVO: PDF, Anlagen mit Unterauftragsverarbeitern, Verweis aus den AGB und Link bei der Registrierung
-pruefe(is_file(KBS_WURZEL . '/' . Avv::DATEI) && str_starts_with((string)file_get_contents(KBS_WURZEL . '/' . Avv::DATEI), '%PDF-'), 'AVV-KBS-2026.pdf liegt im Wurzelverzeichnis');
+// Im öffentlichen Repository fehlt das unterschriebene PDF; dort erzeugt es die Installation.
+$avvDatei = KBS_WURZEL . '/' . Avv::DATEI;
+pruefe(!is_file($avvDatei) || str_starts_with((string)file_get_contents($avvDatei), '%PDF-'), 'AVV-KBS-2026.pdf im Wurzelverzeichnis ist, wenn vorhanden, ein PDF');
 $avvPdf = Avv::pdf();
 pruefe(str_starts_with($avvPdf, '%PDF-') && preg_match_all('#/Type\s*/Page[^s]#', $avvPdf) >= 3, 'AVV-PDF wird mit mehreren Seiten erzeugt');
 $avv = Avv::abschnitte();

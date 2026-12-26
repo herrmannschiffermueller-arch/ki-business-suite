@@ -177,7 +177,7 @@ final class KundeWerden
         $sofort = $ab['monate'] > 1 || PlattformAbrechnung::amErsten($heute);
         return [
             'betreff' => 'Neuer Kunde nach dem Testzeitraum: ' . $org['name'],
-            'anrede' => 'Hallo Herrmann,',
+            'anrede' => betreiberAnrede(),
             'text' => 'die Organisation „' . $org['name'] . '“ hat nach dem Testzeitraum die Zahlungsweise gewählt und ist jetzt Kunde. '
                 . 'Die Apps sind freigeschaltet'
                 . ($ab['brutto'] <= 0 ? '; eine Rechnung ist nicht nötig (0,00 €).'
@@ -282,7 +282,7 @@ final class KundeWerden
         ];
         return [
             'betreff' => 'Die Zahlungsweise in der KI Business Suite wurde geändert: ' . $geaendertVon['name'] . ' – ' . $org['name'],
-            'anrede' => 'Hallo Herrmann,',
+            'anrede' => betreiberAnrede(),
             'text' => $geaendertVon['name'] . ' hat für die Organisation „' . $org['name'] . '“ die Zahlungsweise in der KI Business Suite geändert. '
                 . ($zwAb !== null ? 'Die Zahlungsweise wechselt zum ' . $zwAb . '.' : 'Der vorgemerkte Wechsel der Zahlungsweise ist zurückgenommen.')
                 . "\n\nDie Plattform-Abrechnung berücksichtigt die Änderung automatisch.",
