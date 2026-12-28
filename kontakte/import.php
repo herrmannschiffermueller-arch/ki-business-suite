@@ -70,9 +70,11 @@ if (istPost()) {
             if ($sitzung === null || !hash_equals((string)$sitzung['token'], (string)($_POST['token'] ?? ''))) {
                 throw new EingabeFehler('Die Vorschau ist abgelaufen – bitte die Datei noch einmal hochladen.');
             }
+            $nachgetragen = count(array_keys(array_column($sitzung['zeilen'], 'status'), 'datum', true));
             $anzahl = KontakteImport::importieren(db(), $kontakte, $sitzung['zeilen']);
             unset($_SESSION['kontakte_import']);
-            flash($istFirma ? ($anzahl === 1 ? '1 Firma importiert.' : "$anzahl Firmen importiert.") : ($anzahl === 1 ? '1 Kontakt importiert.' : "$anzahl Kontakte importiert."));
+            flash($istFirma ? ($anzahl === 1 ? '1 Firma importiert.' : "$anzahl Firmen importiert.") : ($anzahl === 1 ? '1 Kontakt importiert.' : "$anzahl Kontakte importiert.")
+                . ($nachgetragen > 0 ? " Bei $nachgetragen vorhandenen " . ($nachgetragen === 1 ? 'Kontakt' : 'Kontakten') . ' „Letzter Auftrag“ nachgetragen.' : ''));
             umleiten('kontakte/index.php');
         }
         if ($aktion === 'verwerfen') {
@@ -90,7 +92,7 @@ $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('kontakte/index.php')) 
 require __DIR__ . '/../includes/kopf.php';
 $feldNamen = ['anrede' => 'Anrede', 'vorname' => 'Vorname', 'nachname' => 'Nachname', 'name' => 'Name', 'firmenname' => 'Firma', 'position' => 'Position',
     'email' => 'E-Mail', 'telefon' => 'Telefon', 'mobil' => 'Mobil', 'fax' => 'Fax', 'strasse' => 'Straße', 'plz' => 'PLZ', 'ort' => 'Ort', 'land' => 'Land',
-    'website' => 'Website', 'ust_id' => 'USt-IdNr.', 'art' => 'Art', 'rolle' => 'Rolle', 'kunde' => 'Kunde', 'lieferant' => 'Lieferant', 'partner' => 'Partner', 'notiz' => 'Notiz'];
+    'website' => 'Website', 'ust_id' => 'USt-IdNr.', 'art' => 'Art', 'rolle' => 'Rolle', 'kunde' => 'Kunde', 'lieferant' => 'Lieferant', 'partner' => 'Partner', 'letzter_auftrag_am' => 'Letzter Auftrag', 'notiz' => 'Notiz'];
 $kachel = fn(string $titel, string $wert, string $zusatz): string => '<div class="karte p-5"><p class="text-sm text-leise">' . e($titel) . '</p>'
     . '<p class="mt-1 font-kopf text-2xl font-semibold text-tinte">' . e($wert) . '</p><p class="mt-1 text-xs text-leise">' . e($zusatz) . '</p></div>';
 ?>
@@ -125,14 +127,15 @@ $kachel = fn(string $titel, string $wert, string $zusatz): string => '<div class
         <p><strong class="text-tinte">2. Prüfen:</strong> Die Vorschau zeigt jede Zeile mit Name, Firma und Kontaktdaten. Zeilen mit Fehlern und Kontakte, die es schon gibt (gleiche E-Mail oder gleicher Name), werden übersprungen. Von der KI gelesene Angaben bitte kurz gegenprüfen.</p>
         <p><strong class="text-tinte">3. Importieren:</strong> Erst mit dem Knopf in der Vorschau werden die Kontakte angelegt. Eine Person wird ihrer Firma zugeordnet, wenn deren Name in der Datei steht und die Firma schon in den Kontakten besteht.</p>
         <?php endif; ?>
-        <p class="rounded-md bg-papier p-3 text-leise">Spalten einer CSV-Datei, die ohne KI gelesen werden: <?= $istFirma ? 'Firma, E-Mail, Telefon, Fax, Straße, PLZ, Ort, Land, Website, USt-IdNr.' : 'Anrede, Vorname, Nachname, Firma, Position, E-Mail, Telefon, Mobil, Fax, Straße, PLZ, Ort, Land, Website' ?>, Rolle (Partner, Kunde, Rechnungskontakt, Geschäftsführer, Administrator), Kunde, Lieferant (ja oder nein), Notiz.
+        <p class="rounded-md bg-papier p-3 text-leise">Spalten einer CSV-Datei, die ohne KI gelesen werden: <?= $istFirma ? 'Firma, E-Mail, Telefon, Fax, Straße, PLZ, Ort, Land, Website, USt-IdNr.' : 'Anrede, Vorname, Nachname, Firma, Position, E-Mail, Telefon, Mobil, Fax, Straße, PLZ, Ort, Land, Website' ?>, Rolle (Partner, Kunde, Rechnungskontakt, Geschäftsführer, Administrator), Kunde, Lieferant (ja oder nein), Letzter Auftrag (Datum), Notiz. Gibt es einen Kontakt schon, wird nur ein jüngeres Datum bei „Letzter Auftrag“ nachgetragen.
           <a class="mt-2 block font-medium text-akzent-lesbar underline" href="<?= e(url('kontakte/import.php', ['vorlage' => 1] + ($istFirma ? ['typ' => 'firma'] : []))) ?>">Vorlage herunterladen (CSV)</a></p>
       </div>
     </section>
   </div>
 <?php else:
     $zeilen = $sitzung['zeilen'];
-    $zaehl = array_count_values(array_column($zeilen, 'status')) + ['ok' => 0, 'vorhanden' => 0, 'fehler' => 0];
+    $mitDatum = in_array('letzter_auftrag_am', $sitzung['spalten'], true);
+    $zaehl = array_count_values(array_column($zeilen, 'status')) + ['ok' => 0, 'datum' => 0, 'vorhanden' => 0, 'fehler' => 0];
     ?>
   <section class="karte">
     <div class="karte-kopf flex-wrap gap-2">
@@ -140,23 +143,25 @@ $kachel = fn(string $titel, string $wert, string $zusatz): string => '<div class
       <span class="text-sm text-leise"><?= ($sitzung['quelle'] ?? 'csv') === 'ki' ? 'Vom KI-Assistenten gelesen – bitte prüfen. ' : '' ?>Erkannte Spalten: <?= e(implode(', ', array_map(fn($s) => $feldNamen[$s] ?? $s, $sitzung['spalten']))) ?></span>
     </div>
     <div class="karte-inhalt">
-      <div class="grid gap-3 sm:grid-cols-3">
+      <div class="grid gap-3 <?= $zaehl['datum'] > 0 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3' ?>">
         <?= $kachel('Werden angelegt', (string)$zaehl['ok'], $wort) ?>
+        <?= $zaehl['datum'] > 0 ? $kachel('Datum nachtragen', (string)$zaehl['datum'], 'nur „Letzter Auftrag“') : '' ?>
         <?= $kachel('Schon vorhanden', (string)$zaehl['vorhanden'], 'werden übersprungen') ?>
         <?= $kachel('Mit Fehler', (string)$zaehl['fehler'], 'werden übersprungen') ?>
       </div>
     </div>
     <div class="overflow-x-auto"><table class="tabelle">
-      <thead><tr><th>Zeile</th><th><?= $istFirma ? 'Firma' : 'Name' ?></th><?= $istFirma ? '' : '<th>Firma</th>' ?><th>E-Mail</th><th>Ort</th><th>Status</th></tr></thead>
+      <thead><tr><th>Zeile</th><th><?= $istFirma ? 'Firma' : 'Name' ?></th><?= $istFirma ? '' : '<th>Firma</th>' ?><th>E-Mail</th><th>Ort</th><?= $mitDatum ? '<th>Letzter Auftrag</th>' : '' ?><th>Status</th></tr></thead>
       <tbody>
-      <?php foreach ($zeilen as $z): $w = $z['werte']; $ok = $z['status'] === 'ok'; $firma = $w['typ'] === 'firma'; ?>
+      <?php foreach ($zeilen as $z): $w = $z['werte']; $ok = in_array($z['status'], ['ok', 'datum'], true); $firma = $w['typ'] === 'firma'; ?>
         <tr class="<?= $ok ? '' : 'opacity-70' ?>">
           <td class="text-leise"><?= (int)$z['nr'] ?></td>
           <td class="font-medium text-tinte"><?= e($istFirma || $firma ? (string)$w['firmenname'] : trim($w['vorname'] . ' ' . $w['nachname'])) ?></td>
           <?php if (!$istFirma): ?><td class="text-leise"><?= e($firma ? '' : (string)$w['firmenname']) ?></td><?php endif; ?>
           <td><?= e((string)$w['email']) ?></td>
           <td class="text-leise"><?= e((string)$w['ort']) ?></td>
-          <td><?= $ok ? '<span class="badge badge-akzent">wird angelegt</span>' . ($z['grund'] !== '' ? ' <span class="text-xs text-leise">' . e($z['grund']) . '</span>' : '')
+          <?php if ($mitDatum): ?><td class="whitespace-nowrap"><?= e(KontakteImport::datum((string)($w['letzter_auftrag_am'] ?? '')) !== null ? datumDe($w['letzter_auftrag_am']) : (string)($w['letzter_auftrag_am'] ?? '')) ?></td><?php endif; ?>
+          <td><?= $ok ? '<span class="badge badge-akzent">' . ($z['status'] === 'datum' ? 'Datum wird nachgetragen' : 'wird angelegt') . '</span>' . ($z['grund'] !== '' ? ' <span class="text-xs text-leise">' . e($z['grund']) . '</span>' : '')
               : '<span class="badge">' . ($z['status'] === 'vorhanden' ? 'übersprungen' : 'Fehler') . '</span> <span class="text-xs text-leise">' . e($z['grund']) . '</span>' ?></td>
         </tr>
       <?php endforeach; ?>
@@ -165,7 +170,7 @@ $kachel = fn(string $titel, string $wert, string $zusatz): string => '<div class
     <form method="post" class="flex flex-wrap items-center justify-between gap-2 border-t border-linie px-5 py-4">
       <?= csrfFeld() ?><input type="hidden" name="token" value="<?= e((string)$sitzung['token']) ?>">
       <button name="aktion" value="verwerfen" class="btn btn-rand" formnovalidate>Andere Datei wählen</button>
-      <button name="aktion" value="importieren" class="btn btn-primaer"<?= $zaehl['ok'] === 0 ? ' disabled' : '' ?>><?= $istFirma ? ($zaehl['ok'] === 1 ? '1 Firma importieren' : (int)$zaehl['ok'] . ' Firmen importieren') : ($zaehl['ok'] === 1 ? '1 Kontakt importieren' : (int)$zaehl['ok'] . ' Kontakte importieren') ?></button>
+      <button name="aktion" value="importieren" class="btn btn-primaer"<?= $zaehl['ok'] + $zaehl['datum'] === 0 ? ' disabled' : '' ?>><?= $zaehl['ok'] === 0 && $zaehl['datum'] > 0 ? 'Daten nachtragen' : ($istFirma ? ($zaehl['ok'] === 1 ? '1 Firma importieren' : (int)$zaehl['ok'] . ' Firmen importieren') : ($zaehl['ok'] === 1 ? '1 Kontakt importieren' : (int)$zaehl['ok'] . ' Kontakte importieren')) ?></button>
     </form>
   </section>
 <?php endif; ?>

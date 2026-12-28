@@ -65,6 +65,13 @@ final class Marketing
                 throw new EingabeFehler("Das Feld „{$feld}“ ist zu lang (höchstens {$max} Zeichen).");
             }
         }
+        // Kampagnen mit Anlass (Bestandskunden): nie ein Follow-up oder Zählpixel, statt dessen die Anrufliste
+        if ($id !== null && ($this->kampagne($id)['anlass'] ?? '') !== '') {
+            unset($d['followup'], $d['tracking']);
+            if ($w['betreff_vorlage'] === '' || $w['text_vorlage'] === '') {
+                throw new EingabeFehler('Bitte Betreff und Text der Mail nicht leeren. Die Entwürfe entstehen daraus.');
+            }
+        }
         $tage = trim((string)($d['followup_tage'] ?? ''));
         $w['followup_tage'] = !empty($d['followup']) ? (int)$tage : null;
         if ($w['followup_tage'] !== null) {
@@ -286,6 +293,28 @@ final class Marketing
         return (bool)$stmt->fetchColumn();
     }
 
+    /**
+     * Welche dieser Adressen stehen auf der Sperrliste?
+     * @param list<string> $emails
+     * @return list<string>
+     */
+    public function gesperrteAus(array $emails): array
+    {
+        $treffer = [];
+        foreach (array_chunk($emails, 500) as $teil) {
+            $hashes = [];
+            foreach ($teil as $email) {
+                $hashes[$this->emailHash($email)][] = $email;
+            }
+            $stmt = $this->pdo->prepare('SELECT email_hash FROM kbs_mkt_sperrliste WHERE org_id = ? AND email_hash IN (' . implode(',', array_fill(0, count($hashes), '?')) . ')');
+            $stmt->execute([$this->orgId, ...array_keys($hashes)]);
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $h) {
+                array_push($treffer, ...$hashes[$h]);
+            }
+        }
+        return $treffer;
+    }
+
     /** Adresse sperren; offene Empfänger mit dieser Adresse werden ebenfalls gesperrt. */
     public function sperren(string $email, string $grund = 'abgemeldet'): void
     {
@@ -295,6 +324,7 @@ final class Marketing
         }
         $this->pdo->prepare('INSERT IGNORE INTO kbs_mkt_sperrliste (org_id, email_hash, email, grund, erstellt_am) VALUES (?, ?, ?, ?, ?)')
             ->execute([$this->orgId, $this->emailHash($email), Tresor::zu($this->orgId, $email), $grund === 'manuell' ? 'manuell' : 'abgemeldet', date('Y-m-d H:i:s')]);
+        (new Werbestatus($this->pdo, $this->orgId))->ausSperrliste($email, 'widersprochen', $grund === 'manuell' ? 'Von Hand auf die Sperrliste gesetzt' : 'Abmeldelink in einer Mail');
         $stmt = $this->pdo->prepare("SELECT id, email FROM kbs_mkt_empfaenger WHERE org_id = ? AND status IN ('neu','entwurf','ausgelassen','fehler')");
         $stmt->execute([$this->orgId]);
         foreach ($stmt->fetchAll() as $e) {
@@ -311,8 +341,16 @@ final class Marketing
         return $stmt->fetchAll();
     }
 
+    /** Sperre aufheben: Der Werbestatus ist danach ungeklärt, eine frühere Einwilligung lebt nicht wieder auf. */
     public function entsperren(int $id): void
     {
+        $stmt = $this->pdo->prepare('SELECT email FROM kbs_mkt_sperrliste WHERE id = ? AND org_id = ?');
+        $stmt->execute([$id, $this->orgId]);
+        $email = $stmt->fetchColumn();
+        if ($email === false) {
+            return;
+        }
+        (new Werbestatus($this->pdo, $this->orgId))->ausSperrliste((string)$email, 'ungeklaert', 'Sperre aufgehoben');
         $this->pdo->prepare('DELETE FROM kbs_mkt_sperrliste WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
     }
 
@@ -363,8 +401,10 @@ final class Marketing
             if ($upd->rowCount() !== 1) {
                 continue;
             }
-            if ($this->gesperrt($e['email'])) {
-                $this->pdo->prepare("UPDATE kbs_mkt_empfaenger SET status = 'gesperrt' WHERE id = ?")->execute([(int)$e['id']]);
+            $verbot = $this->versandVerbot($k, $org, $e['email']);
+            if ($verbot !== null) {
+                $this->pdo->prepare('UPDATE kbs_mkt_empfaenger SET status = ?, fehler = ? WHERE id = ?')
+                    ->execute([$verbot, $verbot === 'ausgelassen' ? Tresor::zu($this->orgId, 'Nicht gesendet: Werbestatus ungeklärt') : null, (int)$e['id']]);
                 continue;
             }
             try {
@@ -373,6 +413,7 @@ final class Marketing
                     ->execute([date('Y-m-d H:i:s', $jetzt ?? time()), (int)$e['id']]);
                 $this->verlauf($e, 'Marketing-Mail „' . $e['betreff'] . '“ (Kampagne „' . $k['name'] . '“) gesendet.', (int)$k['erstellt_von']);
                 $gesendet++;
+                $this->pauseMerken($k, $org, $e, $jetzt ?? time());
             } catch (Throwable $ex) {
                 $this->pdo->prepare('UPDATE kbs_mkt_empfaenger SET fehler = ? WHERE id = ?')->execute([Tresor::zu($this->orgId, mb_substr($ex->getMessage(), 0, 500)), (int)$e['id']]);
                 $fehler++;
@@ -384,6 +425,34 @@ final class Marketing
                 ->execute([date('Y-m-d H:i:s', $jetzt ?? time()), $kampagneId, $this->orgId]);
         }
         return ['gesendet' => $gesendet, 'fehler' => $fehler, 'offen' => $offen];
+    }
+
+    /**
+     * Letzte Prüfung unmittelbar vor jeder Mail; gibt den Status zurück, den der Empfänger statt der Mail bekommt, oder null.
+     * Bestandskunden-Kampagnen brauchen eine Einwilligung oder die Bestandskunden-Ausnahme, auch wenn der Pilot inzwischen aus ist.
+     */
+    private function versandVerbot(array $kampagne, array $org, string $email): ?string
+    {
+        if ($this->gesperrt($email)) {
+            return 'gesperrt';
+        }
+        if ($kampagne['anlass'] === '' && !Bestandskunden::pilot($org)) {
+            return null;
+        }
+        $status = (new Werbestatus($this->pdo, $this->orgId))->status('mail', $email);
+        return match (true) {
+            $status === 'widersprochen' => 'gesperrt',
+            $status === 'ungeklaert' && $kampagne['anlass'] !== '' => 'ausgelassen',
+            default => null,
+        };
+    }
+
+    /** Für die Bestandskunden-Vorschläge: Der Kunde wurde gerade angeschrieben. */
+    private function pauseMerken(array $kampagne, array $org, array $empfaenger, int $jetzt): void
+    {
+        if ($empfaenger['kontakt_id'] && ($kampagne['anlass'] !== '' || Bestandskunden::pilot($org))) {
+            (new Bestandskunden($this->pdo, $this->orgId))->angeschrieben((int)$empfaenger['kontakt_id'], date('Y-m-d H:i:s', $jetzt));
+        }
     }
 
     /** Gescheiterte Mails einer laufenden oder versendeten Kampagne erneut einreihen. */
@@ -425,6 +494,7 @@ final class Marketing
         $id = (new Crm($this->pdo, $this->orgId))->speichern(null, ['titel' => mb_substr(($k['name'] ?? 'Marketing') . ' – ' . $e['name'], 0, 190),
             'kontakt_id' => (int)$e['kontakt_id'], 'phase' => 'neu', 'verantwortlich_id' => $benutzerId,
             'notiz' => 'Aus der Marketing-Kampagne „' . ($k['name'] ?? '') . '“.']);
+        $this->pdo->prepare('UPDATE kbs_mkt_empfaenger SET chance_id = ? WHERE id = ? AND org_id = ?')->execute([$id, $empfaengerId, $this->orgId]);
         $this->antwortErhalten($empfaengerId, $benutzerId);
         return $id;
     }
@@ -550,11 +620,12 @@ final class Marketing
         // Zuerst vormerken: kein zweites Follow-up, auch wenn der Versand scheitert (Fehler steht im Protokoll).
         $upd = $this->pdo->prepare('UPDATE kbs_mkt_empfaenger SET followup_am = ? WHERE id = ? AND followup_am IS NULL');
         $upd->execute([date('Y-m-d H:i:s', $jetzt), $empfaengerId]);
-        if ($upd->rowCount() !== 1 || $this->gesperrt($e['email'])) {
+        if ($upd->rowCount() !== 1 || $this->versandVerbot($k, $org, $e['email']) !== null) {
             return false;
         }
         $betreff = trim($k['followup_betreff']) !== '' ? $this->einsetzen($k['followup_betreff'], $e) : 'Re: ' . $e['betreff'];
         MarketingMail::senden(MarketingMail::konfig($org), $org, $this->absenderName($k), $e, $betreff, $this->einsetzen($k['followup_text'], $e), (bool)$k['tracking'], (int)$k['erstellt_von']);
+        $this->pauseMerken($k, $org, $e, $jetzt);
         $this->verlauf($e, 'Follow-up „' . $betreff . '“ (Kampagne „' . $k['name'] . '“) gesendet.', (int)$k['erstellt_von']);
         return true;
     }

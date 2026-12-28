@@ -91,6 +91,23 @@ final class Rechnungen
     }
 
     /**
+     * Rechnungen, die für einen Auftrag stehen: gestellt, nicht storniert und nicht durch gestellte Gutschriften ganz aufgehoben.
+     * @return list<array{id:int, kontakt_id:?int, chance_id:?int, datum:string, faellig_am:string, status:string}>
+     */
+    public function gueltige(): array
+    {
+        $stmt = $this->pdo->prepare("SELECT bezug_id, netto FROM kbs_rechnungen WHERE org_id = ? AND art = 'gutschrift' AND status IN ('offen','bezahlt') AND bezug_id IS NOT NULL");
+        $stmt->execute([$this->orgId]);
+        $gut = [];
+        foreach ($stmt->fetchAll() as $g) {
+            $gut[(int)$g['bezug_id']] = ($gut[(int)$g['bezug_id']] ?? 0) + Geld::ausDb($g['netto']);
+        }
+        $stmt = $this->pdo->prepare("SELECT id, kontakt_id, chance_id, datum, faellig_am, status, netto FROM kbs_rechnungen WHERE org_id = ? AND art = 'rechnung' AND status IN ('offen','bezahlt')");
+        $stmt->execute([$this->orgId]);
+        return array_values(array_filter($stmt->fetchAll(), fn(array $r) => !isset($gut[(int)$r['id']]) || Geld::ausDb($r['netto']) + $gut[(int)$r['id']] > 0));
+    }
+
+    /**
      * Legt eine Gutschrift (Rechnungskorrektur) zu einer gestellten Rechnung als Entwurf an: Kontakt und Steuersatz der
      * Ursprungsrechnung, eine Position mit Einzelpreis −$netto. Nur für die Plattform-Abrechnung, ohne Knopf in der App.
      */

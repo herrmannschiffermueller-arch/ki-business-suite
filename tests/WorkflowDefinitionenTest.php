@@ -6,7 +6,7 @@ $pdo = Db::get();
 pruefe(array_keys(WorkflowKatalog::AUSLOESER) === ['chance_gewonnen', 'rechnung_bezahlt', 'rechnung_ueberfaellig', 'vertrag_kuendigungsfrist', 'bestellung_lieferverzug', 'bestellung_freigegeben',
     'eingangsrechnung_faellig', 'skonto_frist', 'abgleich_abweichung', 'chance_verloren', 'chance_phase_dauer', 'chance_schritt_ueberfaellig',
     'aufgabe_ueberfaellig', 'projekt_abgeschlossen', 'projekt_ende_naht', 'projekt_ampel_rot', 'agil_sprint_ende', 'agil_sprint_ueberfaellig',
-    'agil_ruht', 'meilenstein_ueberfaellig', 'marketing_antwort', 'marketing_auswertung', 'marketing_abmeldung', 'mitarbeiter_angelegt',
+    'agil_ruht', 'meilenstein_ueberfaellig', 'marketing_antwort', 'marketing_auswertung', 'marketing_abmeldung', 'marketing_bestandskunden', 'mitarbeiter_angelegt',
     'personal_frist', 'personal_austritt', 'personal_krank', 'fahrt_luecke', 'fahrt_monat', 'fahrt_km_sprung',
     'fibu_ustva', 'fibu_monat', 'fibu_jahr', 'archiv_frei', 'archiv_pruefung', 'archiv_fehler',
     'personal_antrag_offen']

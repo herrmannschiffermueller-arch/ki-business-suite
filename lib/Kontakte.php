@@ -171,6 +171,25 @@ final class Kontakte
         return [$typ, $w];
     }
 
+    /** „Letzter Auftrag am“ (JJJJ-MM-TT, leer = keines); nicht in der Zukunft. */
+    public static function auftragsdatum(string $wert): ?string
+    {
+        $datum = datumEingabe($wert, 'Datum des letzten Auftrags');
+        if ($datum !== null && $datum > date('Y-m-d')) {
+            throw new EingabeFehler('Das Datum des letzten Auftrags darf nicht in der Zukunft liegen.');
+        }
+        return $datum;
+    }
+
+    /** Datum nachtragen, ohne andere Angaben anzufassen; ein jüngeres bleibt stehen. */
+    public function auftragVermerken(int $id, string $datum): bool
+    {
+        $stmt = $this->pdo->prepare('UPDATE kbs_kontakte SET letzter_auftrag_am = ? WHERE id = ? AND org_id = ? AND (letzter_auftrag_am IS NULL OR letzter_auftrag_am < ?)');
+        $datum = self::auftragsdatum($datum);
+        $stmt->execute([$datum, $id, $this->orgId, $datum]);
+        return $stmt->rowCount() > 0;
+    }
+
     public function speichern(?int $id, array $d): int
     {
         [$typ, $w] = $this->pruefen($d);
@@ -221,6 +240,9 @@ final class Kontakte
         if (array_key_exists('leitweg_id', $d)) {
             $w['leitweg_id'] = mb_substr(trim((string)$d['leitweg_id']), 0, 46);
         }
+        if (array_key_exists('letzter_auftrag_am', $d)) {
+            $w['letzter_auftrag_am'] = self::auftragsdatum((string)$d['letzter_auftrag_am']);
+        }
         $w = Tresor::werteZu($this->orgId, 'kbs_kontakte', $w);
         $alt = $id === null ? null : ($this->nachId($id) ?? throw new EingabeFehler('Kontakt nicht gefunden.'));
         // Lieferantennummer „LI-0001-2026“: einmal beim ersten Mal als Lieferant, je Organisation und Jahr aufsteigend.
@@ -260,13 +282,14 @@ final class Kontakte
 
     public function loeschen(int $id): void
     {
-        $this->nachId($id) ?? throw new EingabeFehler('Kontakt nicht gefunden.');
+        $kontakt = $this->nachId($id) ?? throw new EingabeFehler('Kontakt nicht gefunden.');
         KontaktFoto::entfernen($this->pdo, $this->orgId, $id); // Foto-Datei mit löschen
         // Seine Verträge löscht die Datenbank mit; im Archiv wird das erst nach gelungenem Löschen vermerkt
         $vertraege = $this->pdo->prepare('SELECT id FROM kbs_einkauf_vertraege WHERE kontakt_id = ? AND org_id = ?');
         $vertraege->execute([$id, $this->orgId]);
         $vertraege = $vertraege->fetchAll(PDO::FETCH_COLUMN);
         $this->pdo->prepare('DELETE FROM kbs_kontakte WHERE id = ? AND org_id = ?')->execute([$id, $this->orgId]);
+        (new Werbestatus($this->pdo, $this->orgId))->kontaktGeloescht($kontakt);
         foreach ($vertraege as $vertragId) {
             Archiv::quelleEntferntFallsAktiv($this->pdo, $this->orgId, 'vertrag', (int)$vertragId, null, 'Lieferant gelöscht');
         }

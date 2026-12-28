@@ -41,7 +41,15 @@ final class MarketingAgent
             . '- Firma: ' . ($platzhalter['{firma}'] ?: '–') . "\n- Position: " . ($platzhalter['{position}'] ?: '–') . "\n"
             . '- Briefanrede, mit der der Text beginnen soll: „' . $platzhalter['{anrede}'] . ",“\n\n"
             . "Briefing:\n" . $kampagne['briefing']
-            . (trim($kampagne['text_vorlage']) !== '' ? "\n\nOrientiere dich an dieser Vorlage (Platzhalter durch echte Angaben ersetzen):\nBetreff: {$kampagne['betreff_vorlage']}\n{$kampagne['text_vorlage']}" : '')
+            . match (true) {
+                trim($kampagne['text_vorlage']) === '' && ($kampagne['anlass'] ?? '') === '' => '',
+                // Fester Anlass (MarketingAnlaesse): Die KI passt nur die persönliche Ansprache an
+                ($kampagne['anlass'] ?? '') !== '' => "\n\nKernaussage, die inhaltlich unverändert bleibt (Platzhalter durch echte Angaben ersetzen):\nBetreff: {$kampagne['betreff_vorlage']}\n"
+                    . $kampagne['text_vorlage'] . "\n\n"
+                    . 'Passe nur Anrede, Einstieg und den Bezug auf frühere Aufträge an. Nenne keine Pflichten, Fristen, Preise, Rabatte oder Mängel, die nicht in der Kernaussage stehen. '
+                    . 'Erwähne keine internen Notizen und nicht, dass du Daten ausgewertet hast.',
+                default => "\n\nOrientiere dich an dieser Vorlage (Platzhalter durch echte Angaben ersetzen):\nBetreff: {$kampagne['betreff_vorlage']}\n{$kampagne['text_vorlage']}",
+            }
             . "\n\nPrüfe vorher kurz mit den Werkzeugen, ob es zu diesem Kontakt Verlauf oder Verkaufschancen gibt, und nimm – nur wenn vorhanden – passend Bezug darauf. "
             . 'Rufe zum Schluss entwurf_speichern auf.';
         return $this->ausfuehren($auftrag, false);
@@ -50,6 +58,9 @@ final class MarketingAgent
     /** Vorlage mit Platzhaltern (für das Follow-up oder die Erstmail). @return array{betreff:string, text:string} */
     public function vorlage(array $kampagne, bool $followup): array
     {
+        if (($kampagne['anlass'] ?? '') !== '') {
+            throw new EingabeFehler('Der Text dieser Kampagne kommt aus dem gewählten Anlass. Er lässt sich von Hand ändern.');
+        }
         if (trim($kampagne['briefing']) === '') {
             throw new EingabeFehler('Bitte zuerst das Briefing ausfüllen.');
         }

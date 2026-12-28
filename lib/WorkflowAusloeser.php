@@ -406,6 +406,17 @@ final class WorkflowAusloeser
                     $ids[] = [$orgId, 'v' . date('Y-m', strtotime($heute))];
                 }
                 break;
+            case 'marketing_bestandskunden':
+                // Ab dem eingestellten Tag des Monats, wenn es Kunden zum Anschreiben oder Klären gibt (Anlass „b<JJJJ-MM>:<Monate>“)
+                $org = (new Organisationen($pdo))->nachId($orgId);
+                if ($org !== null && Bestandskunden::pilot($org) && (int)date('j', strtotime($heute)) >= (int)($parameter['tag'] ?? 1)) {
+                    $monate = (int)($parameter['monate'] ?? Bestandskunden::MONATE_STANDARD);
+                    $t = (new Bestandskunden($pdo, $orgId))->treffer($monate, $heute);
+                    if ($t['moeglich'] !== [] || $t['klaeren'] !== []) {
+                        $ids[] = [$orgId, 'b' . date('Y-m', strtotime($heute)) . ':' . $monate];
+                    }
+                }
+                break;
             case 'archiv_pruefung':
                 // Letzte Prüfung (ohne Prüfung: erster Eintrag) liegt länger als X Tage zurück; Anlass „p<Datum>“
                 $archiv = Archiv::fuerOrg($pdo, $orgId);

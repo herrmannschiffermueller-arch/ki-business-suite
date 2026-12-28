@@ -33,23 +33,25 @@ final class KontakteImport
         'ustidnr' => 'ust_id', 'ustid' => 'ust_id', 'umsatzsteuerid' => 'ust_id', 'umsatzsteueridentifikationsnummer' => 'ust_id',
         'rolle' => 'rolle', 'kontaktrolle' => 'rolle',
         'kunde' => 'kunde', 'lieferant' => 'lieferant', 'partner' => 'partner',
+        'letzterauftrag' => 'letzter_auftrag_am', 'letzterauftragam' => 'letzter_auftrag_am', 'letzterechnung' => 'letzter_auftrag_am',
+        'letzterechnungam' => 'letzter_auftrag_am', 'letzterkauf' => 'letzter_auftrag_am',
         'notiz' => 'notiz', 'bemerkung' => 'notiz', 'anmerkung' => 'notiz', 'kommentar' => 'notiz', 'notizen' => 'notiz',
     ];
 
     /** Spaltenköpfe der Vorlage für Firmen („Firmen importieren“). */
-    public const VORLAGE_FIRMEN = "Firma;E-Mail;Rechnungsmail;Telefon;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Kunde;Lieferant;Partner;Notiz\r\n"
-        . "Muster GmbH;info@muster.example;;0981 12345;0981 12346;Hauptstraße 1;91541;Rothenburg;Deutschland;www.muster.example;DE123456789;;ja;nein;nein;Wichtiger Kunde\r\n"
-        . "Beispiel AG;kontakt@beispiel.example;;0911 5555;;Marktplatz 2;90402;Nürnberg;Deutschland;www.beispiel.example;;;nein;ja;nein;\r\n";
+    public const VORLAGE_FIRMEN = "Firma;E-Mail;Rechnungsmail;Telefon;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Kunde;Lieferant;Partner;Letzter Auftrag;Notiz\r\n"
+        . "Muster GmbH;info@muster.example;;0981 12345;0981 12346;Hauptstraße 1;91541;Rothenburg;Deutschland;www.muster.example;DE123456789;;ja;nein;nein;14.10.2025;Wichtiger Kunde\r\n"
+        . "Beispiel AG;kontakt@beispiel.example;;0911 5555;;Marktplatz 2;90402;Nürnberg;Deutschland;www.beispiel.example;;;nein;ja;nein;;\r\n";
 
     /** Spaltenköpfe der Vorlage für Personen („Kontakte importieren“). */
-    public const VORLAGE_PERSONEN = "Anrede;Vorname;Nachname;Firma;Position;E-Mail;Rechnungsmail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;Rolle;Kunde;Lieferant;Partner;Notiz\r\n"
-        . "Frau;Erika;Beispiel;Muster GmbH;Einkaufsleitung;erika@muster.example;rechnung@muster.example;0981 12347;0170 1234567;;;;;;;Rechnungskontakt;ja;nein;nein;\r\n"
-        . "Herr;Max;Solo;;;max@solo.example;;;0171 7654321;;Am Markt 2;91541;Rothenburg;Deutschland;;;ja;nein;nein;Ohne Firma\r\n";
+    public const VORLAGE_PERSONEN = "Anrede;Vorname;Nachname;Firma;Position;E-Mail;Rechnungsmail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;Rolle;Kunde;Lieferant;Partner;Letzter Auftrag;Notiz\r\n"
+        . "Frau;Erika;Beispiel;Muster GmbH;Einkaufsleitung;erika@muster.example;rechnung@muster.example;0981 12347;0170 1234567;;;;;;;Rechnungskontakt;ja;nein;nein;;\r\n"
+        . "Herr;Max;Solo;;;max@solo.example;;;0171 7654321;;Am Markt 2;91541;Rothenburg;Deutschland;;;ja;nein;nein;03.06.2025;Ohne Firma\r\n";
 
     /** Spaltenköpfe der gemischten Vorlage (Firmen und Personen in einer Datei, über die KI-Erkennung oder die Spalte „Art“). */
-    public const VORLAGE = "Art;Anrede;Vorname;Nachname;Firma;Position;E-Mail;Rechnungsmail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Kunde;Lieferant;Partner;Notiz\r\n"
-        . "Firma;;;;Muster GmbH;;info@muster.example;;0981 12345;;0981 12346;Hauptstraße 1;91541;Rothenburg;Deutschland;www.muster.example;DE123456789;;ja;nein;nein;Wichtiger Kunde\r\n"
-        . "Person;Frau;Erika;Beispiel;Muster GmbH;Einkaufsleitung;erika@muster.example;rechnung@muster.example;0981 12347;0170 1234567;;;;;;;;Rechnungskontakt;ja;nein;nein;\r\n";
+    public const VORLAGE = "Art;Anrede;Vorname;Nachname;Firma;Position;E-Mail;Rechnungsmail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Kunde;Lieferant;Partner;Letzter Auftrag;Notiz\r\n"
+        . "Firma;;;;Muster GmbH;;info@muster.example;;0981 12345;;0981 12346;Hauptstraße 1;91541;Rothenburg;Deutschland;www.muster.example;DE123456789;;ja;nein;nein;14.10.2025;Wichtiger Kunde\r\n"
+        . "Person;Frau;Erika;Beispiel;Muster GmbH;Einkaufsleitung;erika@muster.example;rechnung@muster.example;0981 12347;0170 1234567;;;;;;;;Rechnungskontakt;ja;nein;nein;;\r\n";
 
     private static function schluessel(string $text): string
     {
@@ -120,6 +122,19 @@ final class KontakteImport
             throw new EingabeFehler('Die Datei enthält keine Kontakte (nur die Kopfzeile).');
         }
         return ['zeilen' => $zeilen, 'spalten' => array_values(array_unique($zuordnung))];
+    }
+
+    /** Datum einer Importdatei (JJJJ-MM-TT oder T.M.JJJJ, auch mit Uhrzeit) als JJJJ-MM-TT; null, wenn es keines ist. */
+    public static function datum(string $wert): ?string
+    {
+        $wert = (string)preg_replace('/[ T]\d{1,2}:\d{2}(:\d{2})?$/', '', trim($wert));
+        [$j, $m, $t] = match (true) {
+            (bool)preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $wert, $x) => [(int)$x[1], (int)$x[2], (int)$x[3]],
+            (bool)preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/', $wert, $x) => [(int)$x[3], (int)$x[2], (int)$x[1]],
+            (bool)preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{2})$/', $wert, $x) => [2000 + (int)$x[3], (int)$x[2], (int)$x[1]],
+            default => [0, 0, 0],
+        };
+        return checkdate($m, $t, $j) ? sprintf('%04d-%02d-%02d', $j, $m, $t) : null;
     }
 
     private static function ja(string $wert): ?bool
@@ -216,7 +231,7 @@ final class KontakteImport
     }
 
     /**
-     * Vorschau: jede Zeile prüfen ($nur = „firma“: nur Firmen, „person“: nur Personen, leer: beides). Status „ok“ (wird importiert), „vorhanden“ (Dublette, wird übersprungen) oder „fehler“ (mit Grund).
+     * Vorschau: jede Zeile prüfen ($nur = „firma“: nur Firmen, „person“: nur Personen, leer: beides). Status „ok“ (wird importiert), „vorhanden“ (Dublette, wird übersprungen), „datum“ (vorhanden, bekommt nur das jüngere Datum des letzten Auftrags; „kontakt_id“) oder „fehler“ (mit Grund).
      * @return list<array{nr:int, status:string, grund:string, werte:array}>
      */
     public static function pruefen(Kontakte $kontakte, array $zeilen, string $nur = ''): array
@@ -226,7 +241,7 @@ final class KontakteImport
         foreach ($kontakte->liste('', '', '', 100000) as $k) {
             foreach (self::dublettenSchluessel(['typ' => $k['typ'], 'firmenname' => $k['typ'] === 'firma' ? $k['firmenname'] : ($k['firma_name'] ?? ''),
                 'vorname' => $k['vorname'], 'nachname' => $k['nachname'], 'email' => $k['email']]) as $schluessel) {
-                $bekannt[$schluessel] = true;
+                $bekannt[$schluessel] = $k;
             }
             if ($k['typ'] === 'firma') {
                 $firmen[mb_strtolower(trim((string)$k['firmenname']))] = true;
@@ -236,6 +251,14 @@ final class KontakteImport
         foreach ($nur === 'person' ? [] : $zeilen as $z) {
             if (self::deuten($z, $nur)['typ'] === 'firma' && trim((string)($z['firmenname'] ?? '')) !== '') {
                 $dateiFirmen[mb_strtolower(trim((string)$z['firmenname']))] = true;
+            }
+        }
+        // Steht ein Kunde mehrmals in der Datei (z. B. je Auftrag eine Zeile), zählt das jüngste Datum
+        $juengstes = [];
+        foreach ($zeilen as $z) {
+            $datum = self::datum((string)($z['letzter_auftrag_am'] ?? ''));
+            foreach ($datum === null || $datum > date('Y-m-d') ? [] : self::dublettenSchluessel(self::deuten($z, $nur) + ['vorname' => '', 'nachname' => '', 'firmenname' => '']) as $s) {
+                $juengstes[$s] = max($juengstes[$s] ?? '', $datum);
             }
         }
         $aus = [];
@@ -257,9 +280,24 @@ final class KontakteImport
                 }
                 $pruefung = $d;
                 $pruefung['firma_id'] = null; // Firma wird erst beim Import zugeordnet
+                unset($pruefung['letzter_auftrag_am']); // eigene Prüfung unten: Ein unlesbares Datum hält den Kontakt nicht auf
                 $kontakte->pruefen($pruefung);
                 $schluessel = self::dublettenSchluessel($d);
+                $angabe = trim((string)($d['letzter_auftrag_am'] ?? ''));
+                $datum = self::datum($angabe);
+                $hinweis = $angabe === '' || ($datum !== null && $datum <= date('Y-m-d')) ? ''
+                    : 'Letzter Auftrag „' . $angabe . '“ ' . ($datum === null ? 'ist kein Datum' : 'liegt in der Zukunft') . ' und wird nicht übernommen';
+                $d['letzter_auftrag_am'] = max(array_map(fn($s) => $juengstes[$s] ?? '', $schluessel));
                 $inDateiDoppelt = array_filter($schluessel, fn($s) => isset($inDatei[$s])) !== [];
+                // Name vor E-Mail: Eine Sammeladresse kann mehreren Kontakten gehören
+                $da = array_values(array_filter(array_map(fn($s) => $bekannt[$s] ?? null, array_reverse($schluessel))))[0] ?? null;
+                if (!$inDateiDoppelt && $da !== null && $d['letzter_auftrag_am'] > (string)$da['letzter_auftrag_am']) {
+                    foreach ($schluessel as $s) {
+                        $inDatei[$s] = true;
+                    }
+                    $aus[] = ['nr' => $nr, 'status' => 'datum', 'grund' => 'gibt es schon – letzter Auftrag wird ' . datumDe($d['letzter_auftrag_am']), 'kontakt_id' => (int)$da['id'], 'werte' => $anzeige + $d];
+                    continue;
+                }
                 if ($inDateiDoppelt || array_filter($schluessel, fn($s) => isset($bekannt[$s])) !== []) {
                     $aus[] = ['nr' => $nr, 'status' => 'vorhanden', 'grund' => $inDateiDoppelt ? 'steht in der Datei doppelt' : 'gibt es schon', 'werte' => $anzeige + $d];
                     continue;
@@ -272,6 +310,7 @@ final class KontakteImport
                 if ($d['typ'] === 'person' && $firma !== '' && !isset($firmen[$firma]) && !isset($dateiFirmen[$firma])) {
                     $grund = 'Firma „' . $d['firmenname'] . '“ gibt es nicht – ohne Firma anlegen';
                 }
+                $grund = implode('; ', array_filter([$grund, $hinweis]));
                 $aus[] = ['nr' => $nr, 'status' => 'ok', 'grund' => $grund, 'werte' => $anzeige + $d];
             } catch (EingabeFehler $ex) {
                 $aus[] = ['nr' => $nr, 'status' => 'fehler', 'grund' => $ex->getMessage(), 'werte' => $anzeige + $d];
@@ -280,12 +319,17 @@ final class KontakteImport
         return $aus;
     }
 
-    /** Legt die Zeilen mit Status „ok“ an (alles oder nichts, Firmen zuerst). Gibt die Anzahl zurück. */
+    /** Legt die Zeilen mit Status „ok“ an und trägt bei „datum“ den letzten Auftrag nach (alles oder nichts, Firmen zuerst). Gibt die Anzahl der angelegten zurück. */
     public static function importieren(PDO $pdo, Kontakte $kontakte, array $geprueft): int
     {
         $anzahl = 0;
         $pdo->beginTransaction();
         try {
+            foreach ($geprueft as $z) {
+                if ($z['status'] === 'datum') {
+                    $kontakte->auftragVermerken((int)$z['kontakt_id'], (string)$z['werte']['letzter_auftrag_am']);
+                }
+            }
             $firmenIds = [];
             foreach ($kontakte->liste('', 'firma', '', 100000) as $f) {
                 $firmenIds[mb_strtolower(trim((string)$f['firmenname']))] = (int)$f['id'];

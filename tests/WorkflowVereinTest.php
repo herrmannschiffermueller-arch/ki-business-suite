@@ -12,7 +12,8 @@ pruefe(in_array('workflows', array_column(menueGruppen($zeile), 0), true), 'Vere
 $namen = array_keys(WorkflowKatalog::imPaket($zeile));
 pruefe(array_intersect(['rechnung_ueberfaellig', 'projekt_abgeschlossen', 'mitarbeiter_angelegt', 'fibu_monat', 'archiv_frei'], $namen) === ['rechnung_ueberfaellig', 'projekt_abgeschlossen', 'mitarbeiter_angelegt', 'fibu_monat', 'archiv_frei']
     && array_intersect(['chance_gewonnen', 'vertrag_kuendigungsfrist', 'marketing_antwort', 'fahrt_luecke', 'agil_ruht'], $namen) === [], 'Verein: nur Auslöser der Apps im Paket');
-pruefe(count(WorkflowKatalog::imPaket(['paket' => 'komplett'])) === count(WorkflowKatalog::AUSLOESER), 'Komplettes Paket: alle Auslöser');
+pruefe(count(WorkflowKatalog::imPaket(['paket' => 'komplett', 'mkt_pilot' => 1])) === count(WorkflowKatalog::AUSLOESER)
+    && !isset(WorkflowKatalog::imPaket(['paket' => 'komplett'])['marketing_bestandskunden']), 'Komplettes Paket: alle Auslöser, der des Piloten nur mit Schalter');
 
 $def = $wd->liste();
 pruefe($def !== [] && array_diff(array_column($def, 'ausloeser'), $namen) === [], 'Verein: Vorlagen nur mit passenden Auslösern');

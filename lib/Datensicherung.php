@@ -44,7 +44,7 @@ final class Datensicherung
 
     public const GESCHUETZT = [
         'kbs_organisationen', 'kbs_benutzer', 'kbs_archiv', 'kbs_archiv_protokoll', 'kbs_archiv_kette', 'kbs_zaehler',
-        'kbs_mkt_sperrliste', 'kbs_mail_zugaenge', 'kbs_agent_zugaenge', 'kbs_konnektor_apps',
+        'kbs_mkt_sperrliste', 'kbs_mkt_werbestatus', 'kbs_mkt_vorschlaege', 'kbs_mail_zugaenge', 'kbs_agent_zugaenge', 'kbs_konnektor_apps',
         'kbs_konnektor_verbindungen', 'kbs_agent_persoenlich', 'kbs_kalender', 'kbs_agent_freigaben',
         'kbs_agent_uploads', 'kbs_agent_medien', 'kbs_posteingang_treffer', 'kbs_mkt_webanfragen', 'kbs_wissen_protokoll', 'kbs_personal_erinnert', 'kbs_termin_erinnert',
     ];
@@ -254,6 +254,11 @@ final class Datensicherung
             $this->einspielen($stand);
             Db::erNummernNachvergeben($this->pdo);
             file_put_contents("$ordner/pausiert", date('Y-m-d H:i:s'));
+            try {
+                WorkflowVorlagen::nachlegen($this->pdo, $this->orgId); // Vorlagen, die es beim Sichern noch nicht gab
+            } catch (Throwable $e) {
+                error_log('Workflow-Vorlagen nach dem Zurückspielen: ' . $e->getMessage()); // der Stand ist eingespielt, das zählt
+            }
         } finally {
             @unlink("$ordner/sperre");
         }

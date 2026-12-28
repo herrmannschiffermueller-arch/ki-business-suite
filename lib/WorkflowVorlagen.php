@@ -152,6 +152,12 @@ final class WorkflowVorlagen
             'schritte' => [['typ' => 'hinweis',
                 'text' => "Auswertung der Kampagne „{name}“ (versendet am {gesendet_am}): {auswertung}. Bitte Antworten nachfassen, Adressen mit Versandfehler prüfen und entscheiden, ob eine weitere Runde sinnvoll ist."]],
         ],
+        // Nur im Piloten (WorkflowKatalog::imPaket()), dort gleich eingeschaltet
+        'marketing_bestandskunden' => [
+            'name' => 'Bestandskunden ansprechen', 'bereich' => 'marketing', 'ausloeser' => 'marketing_bestandskunden', 'parameter' => ['monate' => 12, 'tag' => 1], 'aktiv' => true,
+            'schritte' => [['typ' => 'hinweis',
+                'text' => '{anzahl} Kunden hatten seit {monate} Monaten keinen Auftrag. {erlaubt} dürft ihr anschreiben, {ungeklaert} sind noch zu klären.']],
+        ],
         'marketing_abmeldung' => [
             'name' => 'Abmeldung dokumentieren', 'bereich' => 'marketing', 'ausloeser' => 'marketing_abmeldung', 'parameter' => [],
             'schritte' => [['typ' => 'hinweis',

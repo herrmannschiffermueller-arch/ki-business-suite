@@ -59,7 +59,7 @@ final class Db
     }
 
     /** Stand des Schemas; ändert er sich, rüstet die erste Anfrage die Datenbank nach (siehe aktualisieren()). */
-    public const SCHEMA_STAND = '2026-12-26-jahresabschluss';
+    public const SCHEMA_STAND = '2026-12-27-bestandskunden';
 
     public static function get(): PDO
     {
@@ -281,6 +281,7 @@ final class Db
             ],
             'kbs_organisationen' => [
                 'vertraege_archiv_mitglieder' => 'TINYINT(1) NOT NULL DEFAULT 0',
+                'mkt_pilot' => 'TINYINT(1) NOT NULL DEFAULT 0',
                 'assistent_beendet_am' => 'DATETIME NULL DEFAULT NULL',
                 'assistent_ohne' => "VARCHAR(100) NOT NULL DEFAULT ''",
                 'freigabe_status' => "ENUM('wartend','freigegeben','gesperrt','beendet') NOT NULL DEFAULT 'freigegeben' AFTER agent_modell",
@@ -331,6 +332,17 @@ final class Db
                 'partner' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER lieferant',
                 'erechnung' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER notiz',
                 'leitweg_id' => 'TEXT NULL AFTER erechnung',
+                'letzter_auftrag_am' => 'DATE NULL DEFAULT NULL AFTER leitweg_id',
+            ],
+            // Marketing: Bestandskunden ansprechen
+            'kbs_mkt_kampagnen' => [
+                'anlass' => "VARCHAR(40) NOT NULL DEFAULT '' AFTER status",
+                'abgleich_am' => 'DATETIME NULL DEFAULT NULL AFTER gesendet_am',
+            ],
+            'kbs_mkt_empfaenger' => [
+                'chance_id' => 'INT UNSIGNED NULL DEFAULT NULL AFTER followup_am, ADD CONSTRAINT fk_kbs_mkt_e_chance FOREIGN KEY (chance_id) REFERENCES kbs_crm_chancen (id) ON DELETE SET NULL',
+                'anruf' => "ENUM('erreicht','nicht_erreicht','chance','keine_anrufe') NULL DEFAULT NULL AFTER chance_id",
+                'anruf_am' => 'DATETIME NULL DEFAULT NULL AFTER anruf',
             ],
             'kbs_crm_chancen' => [
                 'unterlagen_erstellt' => 'TINYINT(1) NOT NULL DEFAULT 0 AFTER verantwortlich_id',

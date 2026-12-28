@@ -1,7 +1,61 @@
 # Upload-Liste für Hetzner – KI Business Suite
 
-Alle Pfade relativ zum Ordner der Suite (`ki-business-suite`). Stand: 2026-12-26.
+Alle Pfade relativ zum Ordner der Suite (`ki-business-suite`). Stand: 2026-12-27.
 Hochgeladen wird jeweils die Arbeitskopie. Dateien, die in mehreren Abschnitten stehen, nur einmal hochladen.
+
+## Marketing: Bestandskunden ansprechen, im Piloten (2026-12-27)
+
+Neue Tabellen `kbs_mkt_werbestatus` und `kbs_mkt_vorschlaege`, neue Spalten in `kbs_organisationen`, `kbs_kontakte`, `kbs_mkt_kampagnen` und `kbs_mkt_empfaenger`. **Vorher die `kbs_`-Tabellen sichern.** In dieser Reihenfolge hochladen. Für andere Organisationen kommt nur das Feld „Letzter Auftrag am“ hinzu (Kontakt und Import). Zwischen Schritt 1 und 3 lassen sich Kontakte kurz nicht speichern, deshalb zügig hochladen.
+
+**1. Klassen**
+
+- [ ] `lib/Agent.php`
+- [ ] `lib/Bestandskunden.php` (neu)
+- [ ] `lib/Datensicherung.php`
+- [ ] `lib/Kontakte.php`
+- [ ] `lib/KontakteImport.php`
+- [ ] `lib/KontakteKi.php`
+- [ ] `lib/Marketing.php`
+- [ ] `lib/MarketingAgent.php`
+- [ ] `lib/MarketingAnlaesse.php` (neu)
+- [ ] `lib/OrgExport.php`
+- [ ] `lib/Plattform.php`
+- [ ] `lib/Rechnungen.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `lib/Tresor.php`
+- [ ] `lib/Werbestatus.php` (neu)
+- [ ] `lib/WorkflowAusloeser.php`
+- [ ] `lib/WorkflowKatalog.php`
+- [ ] `lib/WorkflowVorlagen.php`
+
+**2. Schema**
+
+- [ ] `schema.sql`
+
+**3. Datenbank-Umstellung, danach die Suite einmal öffnen**
+
+- [ ] `lib/Db.php`
+
+**4. Seiten**
+
+- [ ] `assets/css/app.css`
+- [ ] `includes/funktionen.php`
+- [ ] `index.php`
+- [ ] `kontakte/ansehen.php`
+- [ ] `kontakte/bearbeiten.php`
+- [ ] `kontakte/import.php`
+- [ ] `kontakte/werbestatus.php` (neu)
+- [ ] `marketing/_marketing.php`
+- [ ] `marketing/anrufliste.php` (neu)
+- [ ] `marketing/kampagne.php`
+- [ ] `marketing/vorschlaege.php` (neu)
+- [ ] `plattform/index.php`
+
+**Danach**
+
+- [ ] Cronjob `bin/cron.php` läuft (Monatsprüfung)
+- [ ] Zwölf Texte in `lib/MarketingAnlaesse.php` fachlich freigeben, Werbestatus und Texte anwaltlich prüfen lassen
+- [ ] Erst dann in der Plattform-Verwaltung den Piloten für einzelne Betriebe einschalten
 
 ## Betreiberangaben konfigurierbar, Neuinstallation (2026-12-26)
 

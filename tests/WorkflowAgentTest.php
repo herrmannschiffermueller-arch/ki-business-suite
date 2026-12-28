@@ -39,7 +39,7 @@ pruefe(in_array('workflow_vorschlagen', Agent::SCHREIBEND, true) && !isset(Agent
     'Werkzeug ist schreibend, rollenbasiert (nicht an eine App gebunden) und benannt');
 $w = array_values(array_filter(Agent::werkzeuge(), fn($t) => $t['name'] === 'workflow_vorschlagen'))[0];
 pruefe(str_contains($w['description'], 'Verkaufschance gewonnen') && str_contains($w['description'], '{verzug_tage}') && str_contains($w['description'], 'Administrator')
-    && $w['input_schema']['properties']->ausloeser['enum'] === array_keys(WorkflowKatalog::AUSLOESER)
+    && $w['input_schema']['properties']->ausloeser['enum'] === array_keys(array_filter(WorkflowKatalog::AUSLOESER, fn($a) => empty($a['pilot'])))
     && str_contains($w['description'], 'mail_senden = E-Mail senden'),
     'Werkzeugbeschreibung und Enums stammen aus dem Katalog');
 $props = $w['input_schema']['properties']->schritte['items']['properties'];

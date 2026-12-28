@@ -18,4 +18,4 @@ foreach ([
 }
 pruefe(in_array('unterschrift', $spalten('kbs_benutzer'), true), 'Spalte kbs_benutzer.unterschrift');
 pruefe(in_array('brief_online', $spalten('kbs_benutzer'), true), 'Spalte kbs_benutzer.brief_online');
-pruefe(Db::SCHEMA_STAND === '2026-12-26-jahresabschluss', 'Schema-Stand angehoben');
+pruefe(Db::SCHEMA_STAND === '2026-12-27-bestandskunden', 'Schema-Stand angehoben');

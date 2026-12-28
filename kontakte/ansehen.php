@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/bootstrap.php';
 $ich = anmeldungPflicht();
 $orgId = $ich['org_id'];
 $kontakte = new Kontakte(db(), $orgId);
@@ -64,10 +64,22 @@ $zeile = fn(string $label, string $wert) => $wert === '' ? '' : '<div class="gri
           <?= $zeile('Website', $website ? '<a href="' . e($website) . '" rel="noopener noreferrer" target="_blank">' . e(preg_replace('#^https?://#', '', $website)) . '</a>' : '') ?>
           <?= $zeile('Firma', $firma ? '<a href="' . e(url('kontakte/ansehen.php', ['id' => $firma['id']])) . '">' . e($firma['firmenname']) . '</a>' : '') ?>
           <?= $zeile('USt-IdNr.', e($k['ust_id'])) ?>
+          <?= $zeile('Letzter Auftrag', e(datumDe($k['letzter_auftrag_am'] ?? null))) ?>
         </dl>
         <?php if (trim((string)$k['notiz']) !== ''): ?><p class="mt-4 whitespace-pre-line rounded-md bg-papier p-3 text-sm"><?= e($k['notiz']) ?></p><?php endif; ?>
       </div>
     </section>
+    <?php if (Bestandskunden::pilot($ich['org'])): $ws = new Werbestatus(db(), $orgId); ?>
+      <section class="karte">
+        <div class="karte-kopf"><h2 class="karte-titel">Werbestatus</h2></div>
+        <ul class="divide-y divide-linie">
+          <?php foreach ([['E-Mail', 'mail', $k['email']], ['Telefon', 'telefon', $k['telefon']], ['Mobil', 'telefon', $k['mobil']]] as [$art, $kanal, $adresse]): if (trim((string)$adresse) === '') { continue; } ?>
+            <li class="flex items-center justify-between gap-3 px-5 py-2.5 text-sm"><span class="text-leise"><?= e($art) ?></span><span class="flex items-center gap-2"><?= werbestatusBadge($ws->status($kanal, (string)$adresse)) ?><a class="btn btn-geist btn-klein h-11 sm:h-8" href="<?= e(url('kontakte/werbestatus.php', ['ids' => [$id], 'kanal' => $kanal])) ?>" aria-label="Werbestatus <?= e($art) ?> ändern">Ändern</a></span></li>
+          <?php endforeach; ?>
+          <?php if (trim($k['email'] . $k['telefon'] . $k['mobil']) === ''): ?><li class="px-5 py-4 text-sm text-leise">Ohne E-Mail-Adresse und Telefonnummer gibt es nichts zu klären.</li><?php endif; ?>
+        </ul>
+      </section>
+    <?php endif; ?>
     <?php if ($k['typ'] === 'firma'): ?>
       <section class="karte">
         <div class="karte-kopf"><h2 class="karte-titel">Ansprechpartner</h2><a class="text-sm text-akzent-lesbar" href="<?= e(url('kontakte/bearbeiten.php', ['firma' => $id])) ?>">Person hinzufügen</a></div>

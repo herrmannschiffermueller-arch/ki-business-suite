@@ -143,6 +143,13 @@ if (istPost()) {
                 flash('„' . $org['name'] . '“ – ' . $ex->getMessage() . ' Es wurde nichts gespeichert.', 'fehler');
             }
         }
+    } elseif ($aktion === 'mkt_pilot') {
+        $org = $plattform->organisation($orgId);
+        if ($org !== null) {
+            $an = isset($_POST['mkt_pilot']);
+            $plattform->pilotSetzen($orgId, $an);
+            flash('„' . $org['name'] . '“: Bestandskunden-Vorschläge ' . ($an ? 'eingeschaltet.' : 'ausgeschaltet. Vorhandene Kampagnen und Werbestatus bleiben.'));
+        }
     } elseif ($aktion === 'max_benutzer') {
         // Höchstzahl aktiver Benutzer einer Organisation (Standard 20)
         $org = $plattform->organisation($orgId);
@@ -636,6 +643,16 @@ eingangKopf('Plattform-Verwaltung', 'hanse', 'bg-papier', suiteCss());
               </div>
               <button type="submit" name="aktion" value="max_benutzer" class="btn btn-rand">Speichern</button>
             </form>
+            <?php if (Apps::an($o, 'marketing')): ?>
+              <form method="post" class="flex items-end gap-2 lg:w-full">
+                <?= csrfFeld() ?><input type="hidden" name="org" value="<?= (int)$o['id'] ?>"><input type="hidden" name="filter" value="<?= e($filter) ?>">
+                <label class="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-sm text-tinte">
+                  <input type="checkbox" name="mkt_pilot" value="1" class="size-4 shrink-0 accent-akzent"<?= (int)$o['mkt_pilot'] === 1 ? ' checked' : '' ?>>
+                  Pilot: Bestandskunden-Vorschläge
+                </label>
+                <button type="submit" name="aktion" value="mkt_pilot" class="btn btn-rand">Speichern</button>
+              </form>
+            <?php endif; ?>
             <?php ['art' => $loeschArt, 'grund' => $loeschGrund] = Plattform::sofortLoeschbar($o, $kdg); ?>
             <?php if ($loeschArt === 'manuell' && $betreiberFehlt): ?>
               <p class="text-xs leading-relaxed text-leise lg:w-full" role="note">Löschen geht erst, wenn deine eigene Organisation als <code>KBS_EIGENE_ORG</code> in der Konfiguration steht (jetzt <?= e(KBS_EIGENE_ORG) ?>).</p>

@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS kbs_organisationen (
   termin_url VARCHAR(255) NULL DEFAULT NULL,  -- Terminlink, wenn die sendende Person keinen eigenen hat
   mail_web_zusatz VARCHAR(255) NULL DEFAULT NULL,  -- Web-Adresse in der Mailsignatur statt der Website
   assistent_beendet_am DATETIME NULL DEFAULT NULL,  -- Einrichtungsassistent beendet (abgewählt oder alles erledigt)
+  mkt_pilot TINYINT(1) NOT NULL DEFAULT 0,  -- 1 = Bestandskunden-Vorschläge im Marketing (Plattform-Verwaltung, lib/Bestandskunden.php)
   assistent_ohne VARCHAR(100) NOT NULL DEFAULT '',  -- abgehakte Schritte, z. B. „kalender,ki“
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -170,6 +171,7 @@ CREATE TABLE IF NOT EXISTS kbs_kontakte (
   `notiz` TEXT NULL,
   erechnung TINYINT(1) NOT NULL DEFAULT 0,        -- erhält E-Rechnungen (Firma oder Person ohne Firma)
   `leitweg_id` TEXT NULL,                     -- Behörden: Leitweg-ID, schaltet die E-Rechnung ein
+  letzter_auftrag_am DATE NULL DEFAULT NULL,  -- von Hand oder per Import, für Aufträge außerhalb der Suite
   foto VARCHAR(40) NULL DEFAULT NULL,         -- Dateiname des Fotos/Logos unter daten/kontaktfotos (verschlüsselt abgelegt)
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   geaendert_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -693,9 +695,11 @@ CREATE TABLE IF NOT EXISTS kbs_mkt_kampagnen (
   followup_tage SMALLINT UNSIGNED NULL DEFAULT NULL,  -- NULL = kein Follow-up
   tracking TINYINT(1) NOT NULL DEFAULT 0,   -- Öffnungen zählen (nur mit Einwilligung der Empfänger)
   status ENUM('entwurf','versand','versendet') NOT NULL DEFAULT 'entwurf',
+  anlass VARCHAR(40) NOT NULL DEFAULT '',   -- Schlüssel aus MarketingAnlaesse, leer = gewöhnliche Kampagne
   erstellt_von INT UNSIGNED NULL DEFAULT NULL,
   erstellt_am DATETIME NOT NULL,
   gesendet_am DATETIME NULL DEFAULT NULL,
+  abgleich_am DATETIME NULL DEFAULT NULL,   -- „Wer hat sich schon gemeldet?“ vor der Anrufliste beantwortet
   PRIMARY KEY (id),
   KEY idx_kbs_mkt_k_org (org_id, status),
   CONSTRAINT fk_kbs_mkt_k_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
@@ -717,11 +721,15 @@ CREATE TABLE IF NOT EXISTS kbs_mkt_empfaenger (
   geoeffnet_am DATETIME NULL DEFAULT NULL,
   geantwortet_am DATETIME NULL DEFAULT NULL,
   followup_am DATETIME NULL DEFAULT NULL,
+  chance_id INT UNSIGNED NULL DEFAULT NULL,  -- aus dieser Mail entstandene Verkaufschance
+  anruf ENUM('erreicht','nicht_erreicht','chance','keine_anrufe') NULL DEFAULT NULL,
+  anruf_am DATETIME NULL DEFAULT NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_kbs_mkt_e_token (token),
   KEY idx_kbs_mkt_e_k (org_id, kampagne_id, status),
   CONSTRAINT fk_kbs_mkt_e_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
   CONSTRAINT fk_kbs_mkt_e_k FOREIGN KEY (kampagne_id) REFERENCES kbs_mkt_kampagnen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_mkt_e_chance FOREIGN KEY (chance_id) REFERENCES kbs_crm_chancen (id) ON DELETE SET NULL,
   CONSTRAINT fk_kbs_mkt_e_kontakt FOREIGN KEY (kontakt_id) REFERENCES kbs_kontakte (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -735,6 +743,43 @@ CREATE TABLE IF NOT EXISTS kbs_mkt_sperrliste (
   PRIMARY KEY (id),
   UNIQUE KEY uq_kbs_mkt_s (org_id, email_hash),
   CONSTRAINT fk_kbs_mkt_s_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Werbestatus je Adresse und Kanal (lib/Werbestatus.php): Es wird nur angehängt, der letzte Eintrag gilt. kontakt_id
+-- bewusst ohne Fremdschlüssel: Ein Widerspruch gilt der Adresse und überlebt den Kontakt.
+CREATE TABLE IF NOT EXISTS kbs_mkt_werbestatus (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  kanal ENUM('mail','telefon') NOT NULL,
+  adresse_hash CHAR(64) NOT NULL,           -- HMAC der Mailadresse bzw. der vereinheitlichten Nummer
+  kontakt_id INT UNSIGNED NULL DEFAULT NULL,
+  `adresse` TEXT NULL,
+  status ENUM('ungeklaert','einwilligung','bestandskunde','mutmasslich','widersprochen') NOT NULL,
+  `quelle` TEXT NOT NULL,
+  `begruendung` TEXT NOT NULL,
+  stand_am DATE NOT NULL,                   -- seit wann der Status gilt, z. B. Tag der Einwilligung
+  benutzer_id INT UNSIGNED NULL DEFAULT NULL,
+  erstellt_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_mkt_w (org_id, kanal, adresse_hash, id),
+  KEY idx_kbs_mkt_w_kontakt (org_id, kontakt_id),
+  CONSTRAINT fk_kbs_mkt_w_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Entscheidungen über vorgeschlagene Bestandskunden (lib/Bestandskunden.php): lösen die Pause bis zum nächsten Vorschlag aus
+CREATE TABLE IF NOT EXISTS kbs_mkt_vorschlaege (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  kontakt_id INT UNSIGNED NOT NULL,         -- der Kunde: Firma oder Person ohne Firma
+  entscheidung ENUM('angenommen','uebersprungen','angeschrieben') NOT NULL,
+  entschieden_am DATETIME NOT NULL,
+  benutzer_id INT UNSIGNED NULL DEFAULT NULL,
+  kampagne_id INT UNSIGNED NULL DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_mkt_v (org_id, kontakt_id, entschieden_am),
+  CONSTRAINT fk_kbs_mkt_v_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_mkt_v_kontakt FOREIGN KEY (kontakt_id) REFERENCES kbs_kontakte (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_mkt_v_kampagne FOREIGN KEY (kampagne_id) REFERENCES kbs_mkt_kampagnen (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------- Mitglieder (Vereinsverwaltung, lib/Mitglieder.php) ----------

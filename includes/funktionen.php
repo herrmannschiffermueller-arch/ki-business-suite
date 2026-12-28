@@ -511,6 +511,13 @@ function workflowNachMarketingAntwort(int $empfaengerId): void
     }
 }
 
+/** Marke zum Werbestatus einer Adresse (Pilot „Bestandskunden ansprechen“). */
+function werbestatusBadge(string $status): string
+{
+    $klasse = match ($status) { 'einwilligung', 'bestandskunde', 'mutmasslich' => 'badge-plus', 'widersprochen' => 'badge-minus', default => 'badge-warn' };
+    return '<span class="badge ' . $klasse . '">' . e(Werbestatus::STATUS[$status] ?? $status) . '</span>';
+}
+
 /** Auslöser „Mitarbeiter angelegt“ für eigene Workflows (Läufe nur für Administratoren); ein Fehler darf das Speichern nie stören. */
 function workflowNachMitarbeiter(int $mitarbeiterId): void
 {

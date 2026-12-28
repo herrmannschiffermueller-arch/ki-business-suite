@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/bootstrap.php';
 $ich = anmeldungPflicht();
 $kontakte = new Kontakte(db(), $ich['org_id']);
 
@@ -67,6 +67,7 @@ $feld = function (string $name, string $label, string $typ = 'text', string $ext
       <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="lieferant" value="1" class="size-4" <?= $w['lieferant'] ? 'checked' : '' ?>> Lieferant</label>
       <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="partner" value="1" class="size-4" <?= $w['partner'] ? 'checked' : '' ?>> Partner</label>
     </div>
+    <div class="sm:col-span-3"><label class="label" for="f-auftrag">Letzter Auftrag am</label><input class="input" type="date" id="f-auftrag" name="letzter_auftrag_am" max="<?= date('Y-m-d') ?>" value="<?= e((string)($w['letzter_auftrag_am'] ?? '')) ?>"><p class="hilfe">Nur nötig, wenn es dazu keine Rechnung in der Suite gibt.</p></div>
     <div class="sm:col-span-6" data-nur="firma"><?= $feld('firmenname', 'Firmenname *', 'text', 'required' . ($istFirma ? ' autofocus' : '')) ?></div>
     <div class="sm:col-span-6" data-rolle="rechnungskontakt"><?= $feld('rechnungsmail', 'Rechnungsmail', 'email') ?><p class="hilfe">Dorthin gehen Rechnungen und Gutschriften, auch wenn sie an die Firma gerichtet sind. Leer lassen, um die normale E-Mail zu verwenden.</p></div>
       <div class="sm:col-span-2" data-nur="person"><label class="label" for="f-anrede">Anrede</label><select class="select" id="f-anrede" name="anrede"><?= optionen(array_combine(Kontakte::ANREDEN, ['–', 'Frau', 'Herr', 'Divers']), $w['anrede']) ?></select></div>

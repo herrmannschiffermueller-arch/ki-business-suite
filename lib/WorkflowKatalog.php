@@ -41,6 +41,10 @@ final class WorkflowKatalog
         'marketing_auswertung' => ['name' => 'Kampagne wurde vor einigen Tagen versendet', 'art' => 'zeit', 'bezug' => 'kampagne', 'bereiche' => ['marketing'],
             'parameter' => ['tage' => [7, 1, 90]], 'parameter_namen' => ['tage' => 'Tage nach Versand'], 'ohne_kontakt' => true],
         'marketing_abmeldung' => ['name' => 'Abmeldung von Marketing-Mails', 'art' => 'ereignis', 'bezug' => 'mkt_empfaenger', 'bereiche' => ['marketing'], 'parameter' => []],
+        // Bezug ist die Organisation (Anlass je Monat). 'pilot': nur bei eingeschaltetem Pilotschalter (Bestandskunden::pilot())
+        'marketing_bestandskunden' => ['name' => 'Kunden ohne aktuellen Auftrag', 'art' => 'zeit', 'bezug' => 'organisation', 'bereiche' => ['marketing'],
+            'parameter' => ['monate' => [12, 3, 36], 'tag' => [1, 1, 28]], 'parameter_namen' => ['monate' => 'Monate ohne Auftrag', 'tag' => 'Tag im Monat'],
+            'bereich_fest' => true, 'ohne_kontakt' => true, 'pilot' => true],
         // Personaldaten: Bereich fest, Läufe nur für Administratoren (die App Personal ist auch für die Selbstbedienung offen)
         // Personaldaten wie personal_frist: Bereich fest, Läufe nur für Administratoren. Ereignis beim Anlegen (Anlass leer = ein Lauf je Mitarbeiter)
         'mitarbeiter_angelegt' => ['name' => 'Mitarbeiter angelegt', 'art' => 'ereignis', 'bezug' => 'mitarbeiter', 'bereiche' => ['personal'], 'parameter' => [],
@@ -86,7 +90,7 @@ final class WorkflowKatalog
     public static function imPaket(array $org): array
     {
         $ohne = Apps::paketOhne($org['paket'] ?? null);
-        return array_filter(self::AUSLOESER, fn($a) => array_diff($a['bereiche'], $ohne) !== []);
+        return array_filter(self::AUSLOESER, fn($a) => array_diff($a['bereiche'], $ohne) !== [] && (empty($a['pilot']) || Bestandskunden::pilot($org)));
     }
 
     /**
@@ -214,7 +218,7 @@ final class WorkflowKatalog
         'organisation' => ['{zeitraum}' => 'Zeitraum der Voranmeldung', '{frist}' => 'Abgabefrist', '{tage}' => 'Tage bis zur Frist bzw. seit Jahresende', '{ust}' => 'Umsatzsteuer-Zahllast',
             '{monat}' => 'Monat des Abschlusses', '{buchungen}' => 'Zahl der Buchungen', '{einnahmen}' => 'Einnahmen (netto)', '{ausgaben}' => 'Ausgaben (netto)', '{jahr}' => 'Geschäftsjahr',
             '{anzahl}' => 'Zahl der Einträge', '{speicher}' => 'Größe der Einträge', '{letzte_pruefung}' => 'Letzte Integritätsprüfung', '{fehler}' => 'Zahl der Fehler der Prüfung',
-            '{kette}' => 'Zustand der Protokollkette'],
+            '{kette}' => 'Zustand der Protokollkette', '{monate}' => 'Monate ohne Auftrag', '{erlaubt}' => 'Kunden mit Werbeerlaubnis', '{ungeklaert}' => 'Kunden mit offenen Angaben'],
         'agil_projekt' => ['{projekt}' => 'Name des Projekts', '{sprint}' => 'Nummer des Sprints', '{ziel}' => 'Sprintziel', '{ende}' => 'Sprintende',
             '{offen}' => 'Offene Stories im Sprint', '{tage}' => 'Tage ohne Änderung', '{letzte_aenderung}' => 'Letzte Änderung'],
         'mkt_empfaenger' => ['{name}' => 'Name des Empfängers', '{kampagne}' => 'Name der Kampagne'],
@@ -374,7 +378,7 @@ final class WorkflowKatalog
                 }
                 $modus = (string)($org['fibu_modus'] ?? '');
                 $leer = ['{zeitraum}' => '', '{frist}' => '', '{tage}' => '', '{ust}' => '', '{monat}' => '', '{buchungen}' => '', '{einnahmen}' => '', '{ausgaben}' => '', '{jahr}' => '',
-                    '{anzahl}' => '', '{speicher}' => '', '{letzte_pruefung}' => '', '{fehler}' => '', '{kette}' => ''];
+                    '{anzahl}' => '', '{speicher}' => '', '{letzte_pruefung}' => '', '{fehler}' => '', '{kette}' => '', '{monate}' => '', '{erlaubt}' => '', '{ungeklaert}' => ''];
                 $heuteTs = strtotime(date('Y-m-d'));
                 $monate = [1 => 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
                 // Anlass „uq<JJJJ>-<Quartal>“ bzw. „um<JJJJ>-<MM>“ (mit „v1“ bei Dauerfristverlängerung): Umsatzsteuer-Voranmeldung
@@ -404,6 +408,14 @@ final class WorkflowKatalog
                     return ['titel' => 'Monatsabschluss Buchhaltung ' . $name,
                         'werte' => ['{monat}' => $name, '{buchungen}' => (string)$s['buchungen'], '{einnahmen}' => Geld::format($s['einnahmen'], true),
                             '{ausgaben}' => Geld::format($s['ausgaben'], true)] + $leer, 'kontakt_id' => null, 'link' => url('fibu/index.php')];
+                }
+                // Anlass „b<JJJJ-MM>:<Monate>“: Bestandskunden ohne Auftrag (aktueller Stand, nicht der vom Auslösen)
+                if (preg_match('/^b\d{4}-\d{2}:(\d{1,2})$/', $anlass, $bk) === 1) {
+                    $t = (new Bestandskunden($pdo, $orgId))->treffer(max(Bestandskunden::MONATE_MIN, min(Bestandskunden::MONATE_MAX, (int)$bk[1])), date('Y-m-d'));
+                    $erlaubt = count($t['moeglich']);
+                    $offen = count($t['klaeren']);
+                    return ['titel' => 'Kunden ohne aktuellen Auftrag', 'werte' => ['{anzahl}' => (string)($erlaubt + $offen), '{monate}' => $bk[1], '{erlaubt}' => (string)$erlaubt,
+                        '{ungeklaert}' => (string)$offen] + $leer, 'kontakt_id' => null, 'link' => url('marketing/vorschlaege.php', ['monate' => (int)$bk[1]])];
                 }
                 // Anlass „v<JJJJ-MM>“ (Archiv: Einträge frei zur Vernichtung), „p<Datum>“ (Prüfung überfällig), „f<Datum>“ (Prüfung fehlerhaft)
                 if (preg_match('/^([vpf])(\d{4}-\d{2}(?:-\d{2})?)$/', $anlass, $ar) === 1) {

@@ -69,6 +69,7 @@ final class Tresor
         'kbs_mkt_kampagnen' => ['name', 'briefing', 'betreff_vorlage', 'text_vorlage', 'followup_betreff', 'followup_text'],
         'kbs_mkt_empfaenger' => ['email', 'name', 'betreff', 'text', 'fehler'],
         'kbs_mkt_sperrliste' => ['email'],
+        'kbs_mkt_werbestatus' => ['adresse', 'quelle', 'begruendung'],
         'kbs_fahrzeuge' => ['kennzeichen', 'bezeichnung'],
         'kbs_fahrer' => ['name'],
         'kbs_fahrten' => ['start_ort', 'ziel', 'zweck', 'partner'],

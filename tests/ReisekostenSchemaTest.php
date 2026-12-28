@@ -23,4 +23,4 @@ foreach ($tabellen as $t) {
     pruefe(in_array($t, Datensicherung::SICHERN, true), "$t wird gesichert");
 }
 pruefe(Tresor::SPALTEN['kbs_reisen'] === ['person_name', 'iban', 'anlass', 'ziel', 'grund', 'freigegeben_name'], 'Persönliche Angaben der Reise verschlüsselt');
-pruefe(Db::SCHEMA_STAND === '2026-12-26-jahresabschluss', 'Schema-Stand angehoben');
+pruefe(Db::SCHEMA_STAND === '2026-12-27-bestandskunden', 'Schema-Stand angehoben');

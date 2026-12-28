@@ -56,7 +56,7 @@ if (istPost()) {
                 if ($m->antwortErhalten((int)($_POST['empfaenger'] ?? 0), $benutzerId)) {
                     workflowNachMarketingAntwort((int)$_POST['empfaenger']);
                 }
-                flash('Antwort vermerkt – an diesen Empfänger geht kein Follow-up mehr.');
+                flash($k['anlass'] !== '' ? 'Antwort vermerkt. Dieser Kunde kommt nicht auf die Anrufliste.' : 'Antwort vermerkt – an diesen Empfänger geht kein Follow-up mehr.');
                 $zurueck();
             case 'chance':
                 if (!appAn('crm')) {
@@ -79,6 +79,11 @@ $zaehl = array_count_values(array_column($empfaenger, 'status'));
 $kiAn = MarketingAgent::verfuegbar($ich['org']);
 $ohneEntwurf = array_map(fn($e) => (int)$e['id'], array_filter($empfaenger, fn($e) => $e['status'] === 'neu'));
 
+// Kampagne aus den Bestandskunden-Vorschlägen; Werbestatus nur im Piloten bzw. bei Anlass
+$mitAnlass = $k !== null && $k['anlass'] !== '';
+$werbestatus = $k !== null && ($mitAnlass || Bestandskunden::pilot($ich['org'])) ? (new Werbestatus(db(), $ich['org_id']))->statusListe('mail', array_column($empfaenger, 'email')) : [];
+$ungeklaert = count(array_filter($empfaenger, fn($e) => in_array($e['status'], ['neu', 'entwurf'], true) && ($werbestatus[$e['email']] ?? '') === 'ungeklaert'));
+
 $titel = $k ? $k['name'] : 'Neue Kampagne';
 $unter = 'kampagnen';
 $zusatzSkripte = ['js/marketing.js'];
@@ -96,7 +101,7 @@ $feldText = fn(string $name) => e((string)($w[$name] ?? ''));
   </div>
 <?php endif; ?>
 
-<div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+<div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
 <form method="post" class="space-y-6" id="kampagne-form" data-kampagne="<?= (int)($k['id'] ?? 0) ?>">
   <?= csrfFeld() ?>
   <input type="hidden" name="aktion" value="speichern">
@@ -114,9 +119,12 @@ $feldText = fn(string $name) => e((string)($w[$name] ?? ''));
         <div class="mt-3 space-y-3">
           <div><label class="label" for="f-bv">Betreff</label><input class="input" id="f-bv" name="betreff_vorlage" value="<?= $feldText('betreff_vorlage') ?>" maxlength="200"></div>
           <div><label class="label" for="f-tv">Text</label><textarea class="textarea min-h-40" id="f-tv" name="text_vorlage" maxlength="8000" placeholder="{anrede},&#10;&#10;…"><?= $feldText('text_vorlage') ?></textarea></div>
-          <?php if ($kiAn && $bearbeitbar && $k): ?><button type="button" class="btn btn-rand btn-klein" data-mkt-vorlage="erst" data-ziel-betreff="f-bv" data-ziel-text="f-tv">Vorlage vom KI-Agenten schreiben lassen</button><?php endif; ?>
+          <?php if ($kiAn && $bearbeitbar && $k && !$mitAnlass): ?><button type="button" class="btn btn-rand btn-klein" data-mkt-vorlage="erst" data-ziel-betreff="f-bv" data-ziel-text="f-tv">Vorlage vom KI-Agenten schreiben lassen</button><?php endif; ?>
         </div>
       </details>
+      <?php if ($mitAnlass): ?>
+      <p class="text-sm text-text">Statt einer zweiten Mail gibt es <?= Bestandskunden::ANRUF_NACH_TAGEN ?> Tage nach dem Versand eine Anrufliste.</p>
+      <?php else: ?>
       <div class="rounded-lg border border-linie p-3">
         <label class="flex items-center gap-2 text-sm font-medium text-tinte"><input type="checkbox" name="followup" value="1" class="size-4 accent-akzent" <?= $w['followup_tage'] ? 'checked' : '' ?>> Follow-up an alle ohne Antwort nach
           <input class="input h-8 w-16 text-center" type="number" min="1" max="60" name="followup_tage" value="<?= e((string)($w['followup_tage'] ?: 7)) ?>" aria-label="Tage bis zum Follow-up"> Tagen</label>
@@ -127,9 +135,10 @@ $feldText = fn(string $name) => e((string)($w[$name] ?? ''));
           <p class="text-xs text-leise">Das Follow-up wird mit dem Versand freigegeben und geht automatisch an alle, die nicht geantwortet und sich nicht abgemeldet haben. Antworten vermerkt ihr unten mit „Antwort erhalten“.</p>
         </div>
       </div>
+      <?php endif; ?>
       <p class="text-xs text-leise">Platzhalter: <?= implode(', ', array_map(fn($p, $t) => '<code title="' . e($t) . '">' . e($p) . '</code>', array_keys(Marketing::PLATZHALTER), Marketing::PLATZHALTER)) ?></p>
-      <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="tracking" value="1" class="mt-0.5 size-4 accent-akzent" <?= $w['tracking'] ? 'checked' : '' ?>>
-        <span><span class="font-medium text-tinte">Öffnungen zählen</span><br><span class="text-xs text-leise">Fügt ein Zählpixel ein. Nur einschalten, wenn die Empfänger in die Messung eingewilligt haben (DSGVO, § 25 TDDDG).</span></span></label>
+      <?php if (!$mitAnlass): ?><label class="flex items-start gap-2 text-sm"><input type="checkbox" name="tracking" value="1" class="mt-0.5 size-4 accent-akzent" <?= $w['tracking'] ? 'checked' : '' ?>>
+        <span><span class="font-medium text-tinte">Öffnungen zählen</span><br><span class="text-xs text-leise">Fügt ein Zählpixel ein. Nur einschalten, wenn die Empfänger in die Messung eingewilligt haben (DSGVO, § 25 TDDDG).</span></span></label><?php endif; ?>
     </div>
     <?php if ($bearbeitbar): ?>
     <div class="flex justify-between gap-2 border-t border-linie px-5 py-3">
@@ -163,8 +172,8 @@ $feldText = fn(string $name) => e((string)($w[$name] ?? ''));
         <tbody>
         <?php foreach ($empfaenger as $e): ?>
           <tr data-empfaenger="<?= (int)$e['id'] ?>">
-            <td><span class="font-medium text-tinte"><?= e($e['name']) ?></span><br><span class="text-xs text-leise"><?= e($e['email']) ?></span></td>
-            <td class="whitespace-nowrap" data-status><?= mktStatusBadge($e['status']) ?><?= $e['status'] === 'fehler' && $e['fehler'] ? '<br><span class="text-xs text-minus">' . e(kurz((string)$e['fehler'], 80)) . '</span>' : '' ?></td>
+            <td><span class="font-medium text-tinte"><?= e($e['name']) ?></span><br><span class="text-xs text-leise"><?= e($e['email']) ?></span><?= isset($werbestatus[$e['email']]) ? '<br>' . werbestatusBadge($werbestatus[$e['email']]) : '' ?></td>
+            <td class="whitespace-nowrap" data-status><?= mktStatusBadge($e['status']) ?><?= in_array($e['status'], ['fehler', 'ausgelassen'], true) && $e['fehler'] ? '<br><span class="text-xs text-minus">' . e(kurz((string)$e['fehler'], 80)) . '</span>' : '' ?></td>
             <td class="text-sm" data-betreff><?= e(kurz((string)$e['betreff'], 60)) ?></td>
             <?php if (!$bearbeitbar): ?>
               <td class="whitespace-nowrap text-xs text-leise"><?= $e['gesendet_am'] ? e(date('d.m.Y H:i', strtotime((string)$e['gesendet_am']))) : '' ?><?= $e['followup_am'] ? '<br>Follow-up ' . e(date('d.m.Y', strtotime((string)$e['followup_am']))) : '' ?></td>
@@ -195,6 +204,9 @@ $feldText = fn(string $name) => e((string)($w[$name] ?? ''));
         <p class="text-sm text-text">
           <?= (int)($zaehl['entwurf'] ?? 0) ?> Entwürfe bereit, <?= count($ohneEntwurf) ?> ohne Entwurf, <?= (int)($zaehl['ausgelassen'] ?? 0) ?> ausgelassen<?= !empty($zaehl['gesperrt']) ? ', ' . (int)$zaehl['gesperrt'] . ' abgemeldet (werden nicht angeschrieben)' : '' ?>.
         </p>
+        <?php if ($ungeklaert > 0): ?>
+          <div class="hinweis hinweis-warn">Bei <?= $ungeklaert === 1 ? '1 Empfänger' : $ungeklaert . ' Empfängern' ?> ist der Werbestatus ungeklärt. <?= $mitAnlass ? 'Ungeklärte Kontakte werden nicht angeschrieben.' : 'Bitte vor dem Versand prüfen, ob ihr dorthin Werbung schicken dürft.' ?></div>
+        <?php endif; ?>
         <?php if ($ohneEntwurf !== []): ?>
           <div>
             <button type="button" class="btn btn-akzent" data-mkt-entwuerfe="<?= e(implode(',', $ohneEntwurf)) ?>"><?= $kiAn ? 'Entwürfe vom KI-Agenten erstellen' : 'Entwürfe aus der Vorlage erstellen' ?> (<?= count($ohneEntwurf) ?>)</button>
@@ -214,8 +226,16 @@ $feldText = fn(string $name) => e((string)($w[$name] ?? ''));
           <p class="mt-1 text-xs text-leise">Bitte die Seite geöffnet lassen. Die Mails gehen in Schritten zu je <?= Marketing::SENDEN_JE_SCHRITT ?> über euer Postfach.</p>
         </div>
       <?php else: ?>
-        <p class="text-sm text-text">Versendet am <?= e(date('d.m.Y H:i', strtotime((string)$k['gesendet_am']))) ?>: <?= (int)($zaehl['gesendet'] ?? 0) ?> gesendet<?= !empty($zaehl['fehler']) ? ', <span class="text-minus">' . (int)$zaehl['fehler'] . ' gescheitert</span>' : '' ?><?= !empty($zaehl['gesperrt']) ? ', ' . (int)$zaehl['gesperrt'] . ' abgemeldet' : '' ?>.
+        <p class="text-sm text-text">Versendet am <?= e(date('d.m.Y H:i', strtotime((string)$k['gesendet_am']))) ?>: <?= (int)($zaehl['gesendet'] ?? 0) ?> gesendet<?= !empty($zaehl['fehler']) ? ', <span class="text-minus">' . (int)$zaehl['fehler'] . ' gescheitert</span>' : '' ?><?= !empty($zaehl['gesperrt']) ? ', ' . (int)$zaehl['gesperrt'] . ' abgemeldet' : '' ?><?= !empty($zaehl['ausgelassen']) ? ', ' . (int)$zaehl['ausgelassen'] . ' ausgelassen' : '' ?>.
           <?= $k['followup_tage'] ? 'Follow-up nach ' . (int)$k['followup_tage'] . ' Tagen an alle ohne Antwort.' : '' ?></p>
+        <?php if ($mitAnlass): $erg = (new Bestandskunden(db(), $ich['org_id']))->ergebnis((int)$k['id']); ?>
+          <dl class="divide-y divide-linie rounded-lg border border-linie text-sm">
+            <?php foreach (['Angenommene Vorschläge' => 'angenommen', 'Zuvor übersprungen' => 'uebersprungen', 'Verkaufschancen' => 'chancen', 'Folgeaufträge mit Rechnung' => 'auftraege'] as $text => $feld): ?>
+              <div class="flex justify-between gap-4 px-4 py-2"><dt class="text-leise"><?= e($text) ?></dt><dd class="font-medium tabular-nums text-tinte"><?= (int)$erg[$feld] ?></dd></div>
+            <?php endforeach; ?>
+          </dl>
+          <?php if (Bestandskunden::pilot($ich['org'])): ?><a class="btn btn-rand" href="<?= e(url('marketing/anrufliste.php', ['kampagne' => $k['id']])) ?>">Anrufliste öffnen</a><?php endif; ?>
+        <?php endif; ?>
         <?php if (!empty($zaehl['fehler'])): ?>
           <form method="post"><?= csrfFeld() ?><input type="hidden" name="aktion" value="wiederholen"><button class="btn btn-rand">Gescheiterte erneut senden</button></form>
         <?php endif; ?>

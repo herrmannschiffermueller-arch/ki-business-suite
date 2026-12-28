@@ -86,7 +86,7 @@ final class Agent
         // Workflow-Vorschläge: nur Auslöser, die im Paket der Organisation eintreten können
         foreach ($werkzeuge as &$w) {
             if ($w['name'] === 'workflow_vorschlagen') {
-                $w['input_schema']['properties']->ausloeser['enum'] = array_keys(WorkflowKatalog::imPaket($org));
+                $w['input_schema']['properties']->ausloeser['enum'] = array_keys(array_filter(WorkflowKatalog::imPaket($org), fn($a) => empty($a['pilot'])));
             }
         }
         unset($w);
@@ -756,8 +756,9 @@ final class Agent
      */
     private static function workflowWerkzeug(callable $objekt): array
     {
+        $alle = array_filter(WorkflowKatalog::AUSLOESER, fn($a) => empty($a['pilot'])); // Pilotfunktionen schlägt der Assistent nicht vor
         $ausloeser = [];
-        foreach (WorkflowKatalog::AUSLOESER as $k => $a) {
+        foreach ($alle as $k => $a) {
             $p = $a['parameter'] === [] ? null : reset($a['parameter']);
             $ausloeser[] = "{$k} = {$a['name']} (Bereich: " . implode(', ', $a['bereiche']) . '; Platzhalter: ' . implode(' ', array_keys(WorkflowKatalog::platzhalter($a['bezug'])))
                 . ($p !== null ? "; Parameter tage {$p[1]} bis {$p[2]}, Standard {$p[0]}" : '') . ')';
@@ -767,7 +768,7 @@ final class Agent
         $eigenschaften = ['typ' => ['type' => 'string', 'enum' => array_keys($vorschlagbar)]];
         foreach ($vorschlagbar as $k => $s) {
             // Bei welchen Auslösern der Schritt geht, und wo welches Feld leer bleiben darf
-            $passend = array_filter(WorkflowKatalog::AUSLOESER, fn($a) => WorkflowKatalog::passt($k, $a));
+            $passend = array_filter($alle, fn($a) => WorkflowKatalog::passt($k, $a));
             $felder = [];
             foreach ($s['felder'] as $feld) {
                 $art = $s['arten'][$feld] ?? null;
@@ -790,7 +791,7 @@ final class Agent
                 };
             }
             $schritte[] = "{$k} = {$s['name']} (Felder: " . implode(', ', $felder)
-                . (count($passend) < count(WorkflowKatalog::AUSLOESER) ? '; nur bei den Auslösern ' . implode(', ', array_keys($passend)) : '')
+                . (count($passend) < count($alle) ? '; nur bei den Auslösern ' . implode(', ', array_keys($passend)) : '')
                 . ($s['app'] !== null ? '; braucht die App ' . $s['app'] : '') . ')';
         }
         return ['name' => 'workflow_vorschlagen',
@@ -802,7 +803,7 @@ final class Agent
             'input_schema' => $objekt([
                 'name' => ['type' => 'string', 'description' => 'Name des Workflows, höchstens ' . WorkflowDefinitionen::MAX_NAME . ' Zeichen'],
                 'bereich' => ['type' => 'string', 'description' => 'Bereich passend zum Auslöser, z. B. bestellungen'],
-                'ausloeser' => ['type' => 'string', 'enum' => array_keys(WorkflowKatalog::AUSLOESER)],
+                'ausloeser' => ['type' => 'string', 'enum' => array_keys($alle)],
                 'parameter' => ['type' => 'object', 'properties' => (object)['tage' => ['type' => 'integer']], 'additionalProperties' => false],
                 'schritte' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => $eigenschaften, 'required' => ['typ'], 'additionalProperties' => false]],
             ], ['name', 'bereich', 'ausloeser', 'schritte'])];

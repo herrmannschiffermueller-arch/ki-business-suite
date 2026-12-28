@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require __DIR__ . '/includes/bootstrap.php';
+require_once __DIR__ . '/includes/bootstrap.php';
 $ich = anmeldungPflicht();
 $orgId = $ich['org_id'];
 $org = $ich['org'];
@@ -84,6 +84,13 @@ if ($wissenZahlen['freigabe'] > 0 || $wissenZahlen['pruefen'] > 0) {
 if ($personalOffen !== []) {
     $n = count($personalOffen);
     $wichtig[] = ['bg-warn', $n === 1 ? '1 Antrag ist offen' : "$n Anträge sind offen", 'Urlaub oder Abwesenheit', 'Entscheiden', url('personal/abwesenheiten.php') . '#antraege'];
+}
+// Pilot „Bestandskunden ansprechen“: sieben Tage nach dem Versand abgleichen und anrufen
+if (isset($an['marketing']) && Bestandskunden::pilot($org)) {
+    foreach (array_slice((new Bestandskunden(db(), $orgId))->anruflisteFaellig($heute), 0, 3) as $k) {
+        $wichtig[] = ['bg-warn', 'Anrufliste für „' . $k['name'] . '“ ist fällig', $k['abgleich_am'] === null ? 'Zuerst abhaken, wer sich schon gemeldet hat' : 'Kunden ohne Antwort anrufen',
+            'Öffnen', url('marketing/anrufliste.php', ['kampagne' => $k['id']])];
+    }
 }
 $notizFaellig = (new Notizen(db(), $orgId, (int)$ich['benutzer_id']))->faelligAnzahl();
 if ($notizFaellig > 0) {

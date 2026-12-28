@@ -101,7 +101,7 @@ final class Plattform
     {
         $orgs = $this->pdo->query('SELECT id, kennung, name, rechtsform, branche, plz, ort, email, website, logo_datei, freigabe_status, freigabe_schluessel,
             freigegeben_am, vertrag_beginn, apps_aus, app_preise, testzeitraum, zahlungsweise, paket, laufzeit_beginn, abrechnung_ab, zahlungsweise_neu, zahlungsweise_ab,
-            max_benutzer, erstellt_am, (SELECT COUNT(*) FROM kbs_benutzer b WHERE b.org_id = o.id) AS benutzer_anzahl,
+            max_benutzer, mkt_pilot, erstellt_am, (SELECT COUNT(*) FROM kbs_benutzer b WHERE b.org_id = o.id) AS benutzer_anzahl,
             (SELECT COUNT(*) FROM kbs_benutzer b WHERE b.org_id = o.id AND b.aktiv = 1) AS benutzer_aktiv,
             (SELECT MAX(letzte_anmeldung) FROM kbs_benutzer b WHERE b.org_id = o.id) AS letzte_anmeldung
             FROM kbs_organisationen o')->fetchAll();
@@ -135,6 +135,27 @@ final class Plattform
         }
         $org['admin'] = $this->ersterAdmin($orgId);
         return $org;
+    }
+
+    /** Pilotschalter für die Bestandskunden-Vorschläge im Marketing (Bestandskunden::pilot()). */
+    public function pilotSetzen(int $orgId, bool $an): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE kbs_organisationen SET mkt_pilot = ? WHERE id = ? AND mkt_pilot <> ?');
+        $stmt->execute([$an ? 1 : 0, $orgId, $an ? 1 : 0]);
+        if ($stmt->rowCount() === 0) {
+            return; // unverändert: Was der Betrieb am Workflow eingestellt hat, bleibt
+        }
+        // Legt beim Einschalten den Monats-Workflow an und schaltet ihn beim Ausschalten ab; ein vorhandener läuft wieder an
+        WorkflowVorlagen::nachlegen($this->pdo, $orgId);
+        $org = $this->organisation($orgId);
+        if ($an && $org !== null && Bestandskunden::pilot($org)) {
+            $definitionen = new WorkflowDefinitionen($this->pdo, $orgId);
+            foreach ($definitionen->liste() as $d) {
+                if ($d['ausloeser'] === 'marketing_bestandskunden') {
+                    $definitionen->aktivSetzen((int)$d['id'], true, ['rolle' => 'admin']);
+                }
+            }
+        }
     }
 
     private function ersterAdmin(int $orgId): array
