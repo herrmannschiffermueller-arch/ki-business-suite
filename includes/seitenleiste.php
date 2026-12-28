@@ -159,13 +159,22 @@ function seitenleisteHtml(array $menue, string $app, array $zaehler = [], ?array
             . '</summary><div class="ml-2 border-l border-linie pb-1 pl-2">' . $inhalt . '</div></details>';
     };
 
+    // Direkter Link auf der Ebene der Kategorien (gleiche Schrift, ohne Klappe und Pfeil)
+    $direkt = static fn(string $text, string $pfad, bool $aktiv): string => '<a href="' . e(url($pfad))
+        . '" class="mt-1 flex items-center rounded-md px-2.5 py-2 text-sm font-semibold no-underline ' . ($aktiv ? 'bg-primaer text-primaer-text' : 'text-tinte hover:bg-primaer/5')
+        . '"' . ($aktiv ? ' aria-current="page"' : '') . '><span class="truncate">' . e($text) . '</span></a>';
+
     // Übersicht, Kontakte, Kommunikation und KI-Assistent stehen oben, danach die Kategorien (die Überschrift „Einkauf“ aus dem Pull-Down Finanzen
-    // ist eine eigene), die Workflows unter „Automatisierung“ und die Einstellungen
+    // ist eine eigene), die Workflows unter „Automatisierung“ und die Einstellungen. Marketing steht als direkter Link zwischen den Kategorien.
     $einzeln = [];
     $kategorien = [];
     $kommunikation = [];
     $symbole = ['kommunikation/index.php' => 'email', 'kommunikation/konnektoren.php' => 'konnektoren', 'kommunikation/briefe.php' => 'brief'];
     foreach ($menue as [$schluessel, $text, $pfad, $eintraege]) {
+        if ($schluessel === 'marketing') {
+            $kategorien[$text] = $direkt($text, $pfad, $schluessel === $app);
+            continue;
+        }
         if ($pfad !== null) {
             $einzeln[$schluessel] = [$text, $pfad, $schluessel, $schluessel === $app];
             continue;
@@ -198,7 +207,7 @@ function seitenleisteHtml(array $menue, string $app, array $zaehler = [], ?array
     }
     $gruppen = '';
     foreach ($kategorien as $name => $apps) {
-        $gruppen .= $kategorie((string)$name, $apps);
+        $gruppen .= is_string($apps) ? $apps : $kategorie((string)$name, $apps);
     }
     return '<nav aria-label="Apps">' . $oben . '<div class="mt-3 border-t border-linie pt-2">' . $gruppen . '</div>'
         . '<div class="mt-4 border-t border-linie pt-3">' . $eintrag('Einstellungen', 'einstellungen/index.php', 'einstellungen', $app === 'einstellungen')

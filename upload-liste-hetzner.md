@@ -1,7 +1,15 @@
 # Upload-Liste für Hetzner – KI Business Suite
 
-Alle Pfade relativ zum Ordner der Suite (`ki-business-suite`). Stand: 2026-12-27.
+Alle Pfade relativ zum Ordner der Suite (`ki-business-suite`). Stand: 2026-12-28.
 Hochgeladen wird jeweils die Arbeitskopie. Dateien, die in mehreren Abschnitten stehen, nur einmal hochladen.
+
+## Seitenleiste: Marketing als eigener Eintrag (2026-12-28)
+
+Keine Änderung an der Datenbank. Beide Dateien aus `includes/` gemeinsam hochladen, sonst fehlt Marketing kurz in der Seitenleiste.
+
+- [ ] `includes/seitenleiste.php`
+- [ ] `includes/funktionen.php`
+- [ ] `lib/SuiteHilfe.php`
 
 ## Marketing: Bestandskunden ansprechen, im Piloten (2026-12-27)
 

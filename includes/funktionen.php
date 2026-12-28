@@ -331,8 +331,9 @@ function menueGruppen(array $org): array
             ['start', 'Übersicht', 'index.php', []],
             // Einkauf gehört zum Paket Finanzen und steht als Abschnitt (Überschrift ohne Link) im Pull-Down Finanzen
             ['finanzen', 'Finanzen', null, [...$fibu, $app('rechnungen', 'Rechnungen'), ['Einkauf', null, '', null], $app('lieferanten', 'Lieferanten'), $app('anfragen', 'Anfragen'), $app('ausschreibungen', 'Ausschreibungen'), $app('bestellungen', 'Bestellungen'), $app('eingangsrechnungen', 'Eingangsrechnungen'), $app('vertraege', 'Verträge'), $app('ausgaben', 'Ausgaben')]],
-            // Gruppen nach Fachbereich: Finanzen, Vertrieb, Arbeit (agile Projekte liegen unter Projekte)
-            ['vertrieb', 'Vertrieb', null, [$app('crm', 'CRM'), $app('marketing', 'Marketing')]],
+            // Gruppen nach Fachbereich: Finanzen, Vertrieb, Arbeit (agile Projekte liegen unter Projekte); Marketing ist ein eigener Eintrag
+            ['vertrieb', 'Vertrieb', null, [$app('crm', 'CRM')]],
+            ['marketing', 'Marketing', 'marketing/index.php', []],
             ['arbeit', 'Arbeit', null, [$app('projekte', 'Projekte'), $app('fahrtenbuch', 'Fahrtenbuch'), $app('reisekosten', 'Reisekosten'), $app('personal', 'Personal')]],
         ];
     }

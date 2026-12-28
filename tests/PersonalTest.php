@@ -87,10 +87,13 @@ $gesendet = [];
 $p->entscheiden($zweiter, false, 'Betriebsferien sind schon belegt.', $adminId);
 pruefe($p->abwesenheit($zweiter)['status'] === 'abgelehnt' && str_contains($gesendet[0]['m']['betreff'], 'abgelehnt')
     && in_array(['Antwort', 'Betriebsferien sind schon belegt.'], $gesendet[0]['m']['angaben'], true), 'Abgelehnt, Mail nennt den Grund');
-$dritter = $p->beantragen(['mitarbeiter_id' => $mia, 'art' => 'urlaub', 'von' => '2026-12-28', 'bis' => '2026-12-30'], $miaB);
+// Stornieren vergleicht mit dem heutigen Tag: daher ein Montag im Juli des Folgejahres (keine Feiertage) statt eines festen Datums
+$montag = new DateTimeImmutable('first monday of july ' . ((int)date('Y') + 1));
+$dritter = $p->beantragen(['mitarbeiter_id' => $mia, 'art' => 'urlaub', 'von' => $montag->format('Y-m-d'), 'bis' => $montag->modify('+2 days')->format('Y-m-d')], $miaB);
 erwarteFehler(fn() => $p->stornieren($dritter, false, $teil), 'Nur eigene', 'Fremde Abwesenheit nicht stornierbar');
 $p->stornieren($dritter, false, $mia);
 pruefe($p->abwesenheit($dritter)['status'] === 'storniert', 'Eigener Antrag storniert');
+erwarteFehler(fn() => $p->stornieren($antrag, false, $mia), 'noch nicht begonnene', 'Begonnener Urlaub (August 2026) nicht selbst stornierbar');
 $krank = $p->eintragen(['mitarbeiter_id' => $teil, 'art' => 'krank', 'von' => '2026-06-01', 'bis' => '2026-06-05'], $adminId);
 pruefe($p->abwesenheit($krank)['status'] === 'genehmigt' && (float)$p->abwesenheit($krank)['tage'] === 2.0, 'Admin trägt Krankheit ein (Mo + Mi = 2 Tage)');
 $raster = $p->monat(2026, 8);
