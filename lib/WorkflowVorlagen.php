@@ -51,6 +51,10 @@ final class WorkflowVorlagen
                 'text' => "Die Rechnung {nummer} von {lieferant} über {betrag} ist am {faellig} fällig. Bitte die Zahlung vorbereiten.",
             ]],
         ],
+        'eingangsrechnung_ueberwiesen' => [
+            'name' => 'Überwiesene Eingangsrechnung bezahlen und buchen', 'bereich' => 'eingangsrechnungen', 'ausloeser' => 'eingangsrechnung_ueberwiesen', 'parameter' => [], 'aktiv' => true,
+            'schritte' => [['typ' => 'er_bezahlt'], ['typ' => 'er_buchen']],
+        ],
         'skonto_frist' => [
             'name' => 'Skontofrist nutzen', 'bereich' => 'eingangsrechnungen', 'ausloeser' => 'skonto_frist', 'parameter' => ['tage' => 2],
             'schritte' => [[

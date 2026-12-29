@@ -100,7 +100,8 @@ foreach ($ex->tabellen() as $i => $t) {
 }
 pruefe($alleDa, 'ZIP enthält je Tabelle SQL und CSV');
 $pdfs = array_values(array_filter(array_keys($zip), static fn($n) => str_starts_with($n, 'rechnungen-pdf/')));
-$soll = ["rechnungen-pdf/{$a['nrOffen']}.pdf", "rechnungen-pdf/{$a['nrStorniert']}_storniert.pdf"];
+$mitKunde = static fn(string $nr): string => substr($nr, 0, -5) . '-Ahorn-Kunde-AG' . substr($nr, -5);
+$soll = ["rechnungen-pdf/{$mitKunde($a['nrOffen'])}.pdf", "rechnungen-pdf/{$mitKunde($a['nrStorniert'])}_storniert.pdf"];
 pruefe($pdfs === $soll && $u['rechnungen'] === $soll, 'PDF der gestellten und der stornierten (Zusatz „_storniert“) Rechnung, kein Entwurf');
 pruefe(str_starts_with($zip[$soll[0]] ?? '', '%PDF') && str_starts_with($zip[$soll[1]] ?? '', '%PDF')
     && str_contains($zip[$soll[0]], 'Ahorn') && str_contains($zip[$soll[1]], 'Ahorn'), 'Die PDFs sind echte PDFs der eigenen Rechnungen');

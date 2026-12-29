@@ -237,6 +237,9 @@ final class Kontakte
         if (array_key_exists('erechnung', $d)) {
             $w['erechnung'] = !empty($d['erechnung']) ? 1 : 0;
         }
+        if (array_key_exists('iban', $d)) {
+            $w['iban'] = Eingangsrechnungen::ibanBereinigen((string)$d['iban']);
+        }
         if (array_key_exists('leitweg_id', $d)) {
             $w['leitweg_id'] = mb_substr(trim((string)$d['leitweg_id']), 0, 46);
         }
@@ -283,6 +286,13 @@ final class Kontakte
     public function loeschen(int $id): void
     {
         $kontakt = $this->nachId($id) ?? throw new EingabeFehler('Kontakt nicht gefunden.');
+        // Vor jeder Änderung: Das Löschen nähme die Rechnungen mit, zu denen noch Geld unterwegs sein kann
+        $offen = $this->pdo->prepare("SELECT COUNT(*) FROM kbs_einkauf_ueberweisungen u JOIN kbs_einkauf_eingangsrechnungen r ON r.id = u.rechnung_id AND r.org_id = u.org_id
+            WHERE r.kontakt_id = ? AND u.org_id = ? AND u.status <> 'verworfen'");
+        $offen->execute([$id, $this->orgId]);
+        if ((int)$offen->fetchColumn() > 0) {
+            throw new EingabeFehler('Zu einer Rechnung dieses Lieferanten gibt es eine Überweisung. Er lässt sich nicht löschen.');
+        }
         KontaktFoto::entfernen($this->pdo, $this->orgId, $id); // Foto-Datei mit löschen
         // Seine Verträge löscht die Datenbank mit; im Archiv wird das erst nach gelungenem Löschen vermerkt
         $vertraege = $this->pdo->prepare('SELECT id FROM kbs_einkauf_vertraege WHERE kontakt_id = ? AND org_id = ?');

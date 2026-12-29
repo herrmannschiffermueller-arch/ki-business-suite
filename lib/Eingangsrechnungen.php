@@ -8,6 +8,10 @@ declare(strict_types=1);
  */
 final class Eingangsrechnungen
 {
+    /** Länge der IBAN je Land (SEPA-Raum), damit der folgende BIC nicht mitgelesen wird. */
+    private const IBAN_LAENGEN = ['AT' => 20, 'BE' => 16, 'BG' => 22, 'CH' => 21, 'CY' => 28, 'CZ' => 24, 'DE' => 22, 'DK' => 18, 'EE' => 20, 'ES' => 24, 'FI' => 18,
+        'FR' => 27, 'GB' => 22, 'GR' => 27, 'HR' => 21, 'HU' => 28, 'IE' => 22, 'IS' => 26, 'IT' => 27, 'LI' => 21, 'LT' => 20, 'LU' => 20, 'LV' => 21, 'MT' => 31,
+        'NL' => 18, 'NO' => 15, 'PL' => 28, 'PT' => 25, 'RO' => 24, 'SE' => 24, 'SI' => 19, 'SK' => 24];
     public const STATUS = ['erfasst' => 'Erfasst', 'geprueft' => 'Geprüft', 'freigegeben' => 'Freigegeben', 'bezahlt' => 'Bezahlt'];
     public const STEUERSAETZE = [0, 7, 19];
     /** Zulässige Abweichung der Rechnung vom Angebot in Prozent. */
@@ -60,7 +64,39 @@ final class Eingangsrechnungen
             $tage = (int)($m[1] !== '' ? $m[1] : $m[2]);
             $e['faellig'] = (new DateTimeImmutable($e['datum']))->modify("+{$tage} days")->format('Y-m-d');
         }
+        // Auf „IBAN“ folgt oft gleich der BIC: von hinten kürzen, bis die Prüfziffer stimmt
+        if (preg_match_all('/IBAN\s*[:]?\s*([A-Z]{2}\d{2}(?:[ \t]?[A-Z0-9]){11,40})/i', $text, $treffer)) {
+            foreach ($treffer[1] as $kandidat) {
+                $iban = strtoupper((string)preg_replace('/\s+/', '', $kandidat));
+                // Bekannte Länder haben eine feste Länge; sonst könnte ein längeres Stück zufällig die Prüfziffer erfüllen
+                $laenge = self::IBAN_LAENGEN[substr($iban, 0, 2)] ?? null;
+                for ($n = $laenge ?? min(34, strlen($iban)); $n >= ($laenge ?? 15); $n--) {
+                    if (strlen($iban) >= $n && Organisationen::ibanGueltig(substr($iban, 0, $n))) {
+                        $e['iban'] = substr($iban, 0, $n);
+                        break 2;
+                    }
+                }
+            }
+        }
         return $e;
+    }
+
+    /** IBAN ohne Leerzeichen in Großbuchstaben; leer ist erlaubt, eine falsche Prüfziffer nicht. */
+    public static function ibanBereinigen(string $iban): string
+    {
+        $iban = strtoupper((string)preg_replace('/\s+/', '', $iban));
+        if ($iban !== '' && !Organisationen::ibanGueltig($iban)) {
+            throw new EingabeFehler('Die IBAN ist nicht gültig. Bitte prüfen.');
+        }
+        return $iban;
+    }
+
+    /** Eine ausgelesene IBAN, sofern sie gültig ist und nicht die eigene (die steht z. B. beim Lastschrifteinzug auf Rechnungen), sonst ''. */
+    public function fremdeIban(string $iban): string
+    {
+        $iban = strtoupper((string)preg_replace('/\s+/', '', $iban));
+        $eigene = (string)((new Organisationen($this->pdo))->nachId($this->orgId)['iban'] ?? '');
+        return Organisationen::ibanGueltig($iban) && $iban !== strtoupper((string)preg_replace('/\s+/', '', $eigene)) ? $iban : '';
     }
 
     // ---------- Speichern ----------
@@ -212,21 +248,33 @@ final class Eingangsrechnungen
     public function speichern(?int $id, array $d): int
     {
         $w = $this->werte($d);
+        // Nur setzen, wenn der Aufrufer das Feld kennt: andere Wege lassen die IBAN stehen
+        $iban = array_key_exists('iban', $d) ? self::ibanBereinigen((string)$d['iban']) : null;
+        $ibanSetzen = function (int $rechnung) use ($iban): void {
+            if ($iban !== null) {
+                $this->pdo->prepare('UPDATE kbs_einkauf_eingangsrechnungen SET iban = ? WHERE id = ? AND org_id = ?')
+                    ->execute([Tresor::zu($this->orgId, $iban), $rechnung, $this->orgId]);
+            }
+        };
         if ($id === null) {
-            return $this->transaktion(function () use ($w): int {
+            return $this->transaktion(function () use ($w, $ibanSetzen): int {
                 $nummer = self::naechsteNummer($this->pdo, $this->orgId, (int)substr($w[4], 0, 4));
                 $this->pdo->prepare('INSERT INTO kbs_einkauf_eingangsrechnungen (org_id, er_nummer, kontakt_id, angebot_id, bestellung_id, rechnungsnummer, datum, faellig, netto_cent, ust_satz, brutto_cent, steuer, skonto_prozent, skonto_tage, rohtext, notiz)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute([$this->orgId, $nummer, ...$w]);
-                return (int)$this->pdo->lastInsertId();
+                $neu = (int)$this->pdo->lastInsertId();
+                $ibanSetzen($neu);
+                return $neu;
             });
         }
-        return $this->transaktion(function () use ($id, $w): int {
+        return $this->transaktion(function () use ($id, $w, $ibanSetzen): int {
             if ($this->gesperrt($id)['status'] === 'bezahlt') {
                 throw new EingabeFehler('Eine bezahlte Rechnung lässt sich nicht mehr ändern.');
             }
+            $this->ohneUeberweisung($id);
             // Nach einer Änderung muss die Rechnung neu geprüft werden
             $this->pdo->prepare("UPDATE kbs_einkauf_eingangsrechnungen SET kontakt_id = ?, angebot_id = ?, bestellung_id = ?, rechnungsnummer = ?, datum = ?, faellig = ?, netto_cent = ?, ust_satz = ?, brutto_cent = ?, steuer = ?,
                 skonto_prozent = ?, skonto_tage = ?, rohtext = ?, notiz = ?, status = 'erfasst' WHERE id = ? AND org_id = ?")->execute([...$w, $id, $this->orgId]);
+            $ibanSetzen($id);
             return $id;
         });
     }
@@ -259,13 +307,21 @@ final class Eingangsrechnungen
      * bezahlt, entscheidet nur auf dieser Zeile: Ein vorher gelesener Stand kann durch eine gleichzeitige Anfrage überholt sein.
      * Die Sperre kommt vor jedem anderen Lesen, sonst sähen spätere Abfragen der Transaktion noch den alten Stand.
      */
-    private function gesperrt(int $id): array
+    public function gesperrt(int $id): array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM kbs_einkauf_eingangsrechnungen WHERE id = ? AND org_id = ? FOR UPDATE');
         $stmt->execute([$id, $this->orgId]);
         $zeile = $stmt->fetch() ?: throw new EingabeFehler('Rechnung nicht gefunden.');
         $mitLieferant = $this->nachId($id) ?? throw new EingabeFehler('Rechnung nicht gefunden.');
         return array_merge($mitLieferant, $zeile);
+    }
+
+    /** Solange eine Überweisung vorbereitet oder ausgeführt ist, bleiben die Angaben der Rechnung, wie sie überwiesen werden. */
+    private function ohneUeberweisung(int $id): void
+    {
+        if ((new Ueberweisungen($this->pdo, $this->orgId))->fuerRechnung($id) !== null) {
+            throw new EingabeFehler('Zu dieser Rechnung gibt es eine Überweisung. Bitte unter „Überweisungen“ erst bestätigen oder verwerfen.');
+        }
     }
 
     public function nachId(int $id): ?array
@@ -290,6 +346,7 @@ final class Eingangsrechnungen
             if ($this->gesperrt($id)['status'] === 'bezahlt') {
                 throw new EingabeFehler('Eine bezahlte Rechnung lässt sich nicht löschen.');
             }
+            $this->ohneUeberweisung($id);
             // Dateien der Rechnung (hochgeladene PDFs und Bilder) liegen auf der Platte und verschwinden nicht mit der Zeile
             $dateien = new EingangsrechnungDateien($this->pdo, $this->orgId);
             foreach ($dateien->liste($id) as $d) {
@@ -389,6 +446,7 @@ final class Eingangsrechnungen
         }
         $this->transaktion(function () use ($id, $status): void {
             $r = $this->gesperrt($id);
+            $this->ohneUeberweisung($id);
             if ($r['status'] === 'bezahlt') {
                 throw new EingabeFehler('Eine bezahlte Rechnung lässt sich nicht mehr ändern.');
             }
@@ -423,6 +481,7 @@ final class Eingangsrechnungen
         }
         return $this->transaktion(function () use ($id, $datum, $kontoId, $kategorieId, $euer, $direkt, $doppik): int {
             $r = $this->gesperrt($id); // zugleich Schutz gegen doppelt abgeschickte Formulare
+            $this->ohneUeberweisung($id);
             if ($r['status'] === 'bezahlt') {
                 throw new EingabeFehler('Die Rechnung ist schon bezahlt.');
             }
@@ -437,29 +496,71 @@ final class Eingangsrechnungen
                 }
             }
             $betrag = (int)$r['brutto_cent'] - self::skonto($r, $datum);
-            $text = mb_substr('Eingangsrechnung ' . ($r['rechnungsnummer'] !== '' ? $r['rechnungsnummer'] : $r['er_nummer']) . ' ' . $r['firmenname'], 0, 255);
-            $ku = $this->pdo->prepare('SELECT kleinunternehmer FROM kbs_organisationen WHERE id = ?');
-            $ku->execute([$this->orgId]);
-            $kleinunternehmer = (int)$ku->fetchColumn() === 1;
-            $teile = $kleinunternehmer ? [[0, $betrag]] : self::aufteilen(self::steuerzeilen($r), $betrag);
-
-            $buchung = $dpBuchung = null;
-            if ($euer && $kontoId !== null && $kategorieId !== null) {
-                $fibu = new Euer($this->pdo, $this->orgId);
-                foreach ($teile as [$satz, $anteil]) {
-                    // Teilbuchungen unterscheiden: der Satz steht am Ende, auch wenn der Text dafür gekürzt werden muss
-                    $zusatz = count($teile) > 1 ? " ($satz %)" : '';
-                    $neu = $fibu->buchen(['datum' => $datum, 'typ' => 'ausgabe', 'konto_id' => $kontoId, 'kategorie_id' => $kategorieId,
-                        'text' => mb_substr($text, 0, 255 - mb_strlen($zusatz)) . $zusatz, 'brutto' => $anteil, 'ust_satz' => $satz], $kleinunternehmer, null, $r['er_nummer']);
-                    $buchung ??= $neu;
-                }
-            } elseif ($doppik !== null) {
-                $dpBuchung = $this->doppikBuchen($datum, $text, $teile, (string)($doppik['aufwand'] ?? ''), (string)($doppik['geld'] ?? ''), $r['er_nummer']);
-            }
+            [$buchung, $dpBuchung] = $this->zahlungBuchen($r, $datum, $betrag, $euer && $kontoId !== null && $kategorieId !== null ? [$kontoId, $kategorieId] : null, $doppik);
             $this->pdo->prepare("UPDATE kbs_einkauf_eingangsrechnungen SET status = 'bezahlt', bezahlt_am = ?, bezahlt_cent = ?, euer_buchung_id = ?, dp_buchung_id = ? WHERE id = ? AND org_id = ?")
                 ->execute([$datum, $betrag, $buchung, $dpBuchung, $id, $this->orgId]);
 
             return $betrag;
+        });
+    }
+
+    /**
+     * Legt die FIBU-Buchung(en) zu einer Zahlung an. $euer = [Konto, Kategorie] oder $doppik = ['aufwand', 'geld']; ohne beides
+     * entsteht keine Buchung. @return array{0:?int, 1:?int} id der EÜR- bzw. Doppik-Buchung
+     */
+    private function zahlungBuchen(array $r, string $datum, int $betrag, ?array $euer, ?array $doppik): array
+    {
+        $text = mb_substr('Eingangsrechnung ' . ($r['rechnungsnummer'] !== '' ? $r['rechnungsnummer'] : $r['er_nummer']) . ' ' . $r['firmenname'], 0, 255);
+        $ku = $this->pdo->prepare('SELECT kleinunternehmer FROM kbs_organisationen WHERE id = ?');
+        $ku->execute([$this->orgId]);
+        $kleinunternehmer = (int)$ku->fetchColumn() === 1;
+        $teile = $kleinunternehmer ? [[0, $betrag]] : self::aufteilen(self::steuerzeilen($r), $betrag);
+
+        $buchung = $dpBuchung = null;
+        if ($euer !== null) {
+            [$kontoId, $kategorieId] = $euer;
+            $fibu = new Euer($this->pdo, $this->orgId);
+            foreach ($teile as [$satz, $anteil]) {
+                // Teilbuchungen unterscheiden: der Satz steht am Ende, auch wenn der Text dafür gekürzt werden muss
+                $zusatz = count($teile) > 1 ? " ($satz %)" : '';
+                $neu = $fibu->buchen(['datum' => $datum, 'typ' => 'ausgabe', 'konto_id' => $kontoId, 'kategorie_id' => $kategorieId,
+                    'text' => mb_substr($text, 0, 255 - mb_strlen($zusatz)) . $zusatz, 'brutto' => $anteil, 'ust_satz' => $satz], $kleinunternehmer, null, $r['er_nummer']);
+                $buchung ??= $neu;
+            }
+        } elseif ($doppik !== null) {
+            $dpBuchung = $this->doppikBuchen($datum, $text, $teile, (string)($doppik['aufwand'] ?? ''), (string)($doppik['geld'] ?? ''), $r['er_nummer']);
+        }
+        return [$buchung, $dpBuchung];
+    }
+
+    /** Vermerkt die Zahlung, ohne zu buchen (bestätigte Überweisung). */
+    public function markieren(int $id, string $datum, int $betragCent): void
+    {
+        $this->transaktion(function () use ($id, $datum, $betragCent): void {
+            if ($this->gesperrt($id)['status'] === 'bezahlt') {
+                throw new EingabeFehler('Die Rechnung ist schon bezahlt.');
+            }
+            $this->pdo->prepare("UPDATE kbs_einkauf_eingangsrechnungen SET status = 'bezahlt', bezahlt_am = ?, bezahlt_cent = ? WHERE id = ? AND org_id = ?")
+                ->execute([$datum, $betragCent, $id, $this->orgId]);
+        });
+    }
+
+    /** Holt die FIBU-Buchung zu einer schon als bezahlt vermerkten Rechnung nach. @param array $konten ['konto','kategorie'] oder ['aufwand','geld'] */
+    public function buchenBezahlte(int $id, array $konten): void
+    {
+        $this->transaktion(function () use ($id, $konten): void {
+            $r = $this->gesperrt($id);
+            if ($r['status'] !== 'bezahlt' || $r['euer_buchung_id'] !== null || $r['dp_buchung_id'] !== null) {
+                throw new EingabeFehler('Zu dieser Rechnung ist keine Buchung offen.');
+            }
+            $euer = !empty($konten['konto']) && !empty($konten['kategorie']) ? [(int)$konten['konto'], (int)$konten['kategorie']] : null;
+            $doppik = !empty($konten['aufwand']) && !empty($konten['geld']) ? $konten : null;
+            if ($euer === null && $doppik === null) {
+                throw new EingabeFehler('Bitte Konto und Kategorie für die Buchung wählen.');
+            }
+            [$buchung, $dpBuchung] = $this->zahlungBuchen($r, (string)$r['bezahlt_am'], (int)$r['bezahlt_cent'], $euer, $doppik);
+            $this->pdo->prepare('UPDATE kbs_einkauf_eingangsrechnungen SET euer_buchung_id = ?, dp_buchung_id = ? WHERE id = ? AND org_id = ?')
+                ->execute([$buchung, $dpBuchung, $id, $this->orgId]);
         });
     }
 

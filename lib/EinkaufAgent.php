@@ -13,7 +13,8 @@ final class EinkaufAgent
     /** Eckdaten einer Eingangsrechnung: Feld => Beschreibung für das Modell. */
     private const RECHNUNG_FELDER = ['rechnungsnummer' => 'Rechnungsnummer', 'datum' => 'Rechnungsdatum als JJJJ-MM-TT', 'faellig' => 'Fälligkeitsdatum als JJJJ-MM-TT, leer wenn nicht erkennbar',
         'netto' => 'Nettobetrag in der Schreibweise 1.234,56, leer wenn nicht angegeben', 'ust_satz' => 'Umsatzsteuersatz in Prozent: 0, 7 oder 19', 'brutto' => 'Bruttobetrag in der Schreibweise 1.234,56',
-        'skonto_prozent' => 'Skonto in Prozent, leer wenn keins', 'skonto_tage' => 'Skontofrist in Tagen ab Rechnungsdatum, leer wenn keins'];
+        'skonto_prozent' => 'Skonto in Prozent, leer wenn keins', 'skonto_tage' => 'Skontofrist in Tagen ab Rechnungsdatum, leer wenn keins',
+        'iban' => 'IBAN des Lieferanten (Zahlungsempfänger), leer wenn nicht erkennbar'];
 
     public function __construct(private PDO $pdo, private int $orgId, private ?KiModell $modell = null)
     {
@@ -165,7 +166,16 @@ final class EinkaufAgent
                 $aus[$f] = mb_substr($w, 0, 60);
             }
         }
-        return $aus;
+        return $this->ohneEigeneIban($aus);
+    }
+
+    /** @param array<string,string> $werte Ausgelesene Werte; eine ungültige oder die eigene IBAN fällt weg. @return array<string,string> */
+    private function ohneEigeneIban(array $werte): array
+    {
+        if (isset($werte['iban'])) {
+            $werte['iban'] = (new Eingangsrechnungen($this->pdo, $this->orgId))->fremdeIban($werte['iban']);
+        }
+        return array_filter($werte, fn(string $w): bool => $w !== '');
     }
 
     /**
@@ -189,7 +199,7 @@ final class EinkaufAgent
                 $aus[$f] = mb_substr($w, 0, 150);
             }
         }
-        return $aus;
+        return $this->ohneEigeneIban($aus);
     }
 
     /**

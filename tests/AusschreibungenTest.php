@@ -4,7 +4,7 @@ $pdo = Db::get();
 
 pruefe(isset(Apps::SCHALTBAR['ausschreibungen']) && Apps::ausPfad('ausschreibungen/ansehen.php') === 'ausschreibungen' && in_array('ausschreibungen', Apps::PAKETE['komplett'][2], true), 'Ausschreibungen ist eine App im Komplettes Paket');
 $menue = array_column(menueGruppen(['paket' => 'komplett', 'fibu_modus' => 'euer']), 3, 0);
-pruefe(array_column(array_slice($menue['finanzen'], 4), 0) === ['Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Verträge', 'Ausgaben'], 'Menügruppe Einkauf enthält Ausschreibungen');
+pruefe(array_column(array_slice($menue['finanzen'], 4), 0) === ['Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Überweisungen', 'Verträge', 'Ausgaben'], 'Menügruppe Einkauf enthält Ausschreibungen');
 pruefe(array_sum(Ausschreibungen::PROFILE['Standard']) === 100 && count(array_filter(Ausschreibungen::PROFILE, fn($p) => array_sum($p) === 100)) === count(Ausschreibungen::PROFILE), 'Alle Gewichtungsprofile ergeben 100 %');
 
 [$org, $admin] = testOrg($pdo, 'aus-a', 'euer');

@@ -36,7 +36,8 @@ if (isset($an['crm'])) {
 }
 // Workflows (z. B. Chance gewonnen → Rechnung), die auf Prüfung warten oder fehlgeschlagen sind
 $workflowsOffen = (Workflows::chanceGewonnenAktiv($org) ? (new Workflows(db(), $orgId))->anzahlOffen() : 0)
-    + (new WorkflowEngine(db(), $orgId))->anzahlOffen($org);
+    + (new WorkflowEngine(db(), $orgId))->anzahlOffen($org)
+    + (new PosteingangWorkflow(db(), $orgId))->anzahlOffen((int)$ich['benutzer_id']);
 if (isset($an['projekte'])) {
     $proj = new Projekte(db(), $orgId);
     $laufend = $proj->liste('laufend');

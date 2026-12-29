@@ -80,8 +80,8 @@ $adminJahr = KundeWerden::admin($pdo, $jaehrlich);
 $mails = $an($adminJahr['email']);
 pruefe(count($mails) === 1 && $mails[0][1]['von'] === Mail::noreply() && $mails[0][1]['cc'] === [Freigabe::empfaenger()],
     'Eine Mail an den Admin, von noreply, Kopie an den Betreiber');
-pruefe(count($mails[0][2] ?? []) === 2 && str_starts_with((string)$mails[0][2][0]['inhalt'], '%PDF') && $mails[0][2][0]['name'] === $r['nummer'] . '.pdf'
-    && $mails[0][2][1]['name'] === $r['nummer'] . '.xml', 'Rechnungs-PDF und XRechnung im Anhang');
+pruefe(count($mails[0][2] ?? []) === 2 && str_starts_with((string)$mails[0][2][0]['inhalt'], '%PDF') && $mails[0][2][0]['name'] === Rechnungen::dateiname($r)
+    && $mails[0][2][1]['name'] === Rechnungen::dateiname($r, 'xml'), 'Rechnungs-PDF und XRechnung im Anhang');
 pruefe($r['versendet_am'] !== null && $r['versendet_an'] === $adminJahr['email'] && $j['versendet_am'] !== null, 'Versand an der Rechnung vermerkt');
 $kontakt = (new Kontakte($pdo, $betreiber))->nachId((int)$r['kontakt_id']);
 $kundenOrg = $orgs->nachId($jaehrlich);
@@ -298,7 +298,7 @@ pruefe($gr['status'] === 'bezahlt' && (int)$gr['verrechnet'] === 1, 'Ursprungsre
 $mailG1 = $an(KundeWerden::admin($pdo, $g1)['email']);
 pruefe(count($mailG1) === 1 && str_starts_with($mailG1[0][1]['betreff'], 'Gutschrift ' . $gr['nummer']) && $mailG1[0][1]['cc'] === [Freigabe::empfaenger()]
     && !str_contains($mailG1[0][1]['text'], 'Bitte überweisen') && str_contains($mailG1[0][1]['text'], 'verrechnet')
-    && ($mailG1[0][2][0]['name'] ?? '') === $gr['nummer'] . '.pdf', 'Gutschrift per Mail mit PDF, ohne Zahlungsaufforderung, mit Hinweis auf die Verrechnung');
+    && ($mailG1[0][2][0]['name'] ?? '') === Rechnungen::dateiname($gr), 'Gutschrift per Mail mit PDF, ohne Zahlungsaufforderung, mit Hinweis auf die Verrechnung');
 $erg = $a->lauf($g1, '2027-07-02');
 pruefe($erg['geplant'] === 0 && count($gutschriften($g1)) === 1, 'Zweiter Lauf legt keine weitere Gutschrift an');
 

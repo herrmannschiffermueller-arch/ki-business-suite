@@ -44,11 +44,14 @@ $namen = function () use ($archiv, $id): array {
 $nr = $rech->nachId($id)['nummer'];
 Archiv::ablegenFallsAktiv($pdo, $o, $e->xml($id), $nr . '.xml', 'rechnungen', 'buchungsbeleg', 'rechnung', $id, date('Y-m-d'));
 $archiv->bestandUebernehmen();
-pruefe($namen() === [$nr . '.pdf', $nr . '.xml'], 'Nur XML vorhanden: PDF kommt dazu');
+// Die XML unter dem früheren Namen bleibt, das PDF kommt unter dem neuen dazu
+$pdfName = Rechnungen::dateiname($rech->nachId($id));
+$xmlName = Rechnungen::dateiname($rech->nachId($id), 'xml');
+pruefe($namen() === [$nr . '.xml', $pdfName], 'Nur XML vorhanden: PDF kommt dazu');
 $pdo->exec("DELETE FROM kbs_archiv WHERE org_id = $o AND bezug_typ = 'rechnung' AND bezug_id = $id");
 $archiv->bestandUebernehmen();
 $archiv->bestandUebernehmen();
-pruefe($namen() === [$nr . '.pdf', $nr . '.xml'], 'Nichts vorhanden: beide, ohne Dubletten');
+pruefe($namen() === [$pdfName, $xmlName], 'Nichts vorhanden: beide, ohne Dubletten');
 
 // 4: Stornorechnung nimmt die Daten der ursprünglichen Rechnung
 $e->geladen($id);

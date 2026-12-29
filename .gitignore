@@ -28,3 +28,5 @@ daten/unterschriften/
 daten/reise-belege/
 # Paket der Vorlese-Stimme für das GitHub-Release (bin/stimme-paket.php)
 daten/stimme.zip
+# Schema der Deutschen Kreditwirtschaft für die SEPA-Datei (ohne Lizenzangabe, nur lokal; Quelle: ebics.de)
+tests/fixtures/pain.001.001.09.xsd

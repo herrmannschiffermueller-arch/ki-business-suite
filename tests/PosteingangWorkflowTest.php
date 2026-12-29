@@ -54,6 +54,20 @@ Postfachzugriff::$versandFunktion = static function (string $mime) use ($gesende
     }
     $gesendet[] = $mime;
 };
+// Freigabe wie im Browser: alle wartenden Treffer einer Besitzerin senden
+$alleSenden = static function (PosteingangWorkflow $pw, int $benutzer, string $heute): int {
+    $n = 0;
+    foreach (array_reverse($pw->treffer($benutzer, 1000)) as $t) {
+        if ($t['status'] === 'offen') {
+            try {
+                $pw->freigeben((int)$t['id'], $benutzer, $heute);
+                $n++;
+            } catch (EingabeFehler) {
+            }
+        }
+    }
+    return $n;
+};
 $mail = static fn(string $von, string $betreff, string $text, string $mehr = ''): string
     => "From: $von\r\nSubject: $betreff\r\n{$mehr}Content-Type: text/plain; charset=utf-8\r\n\r\n$text\r\n";
 
@@ -89,7 +103,16 @@ $mails[7] = $mail('kunde@extern.test', 'Nichts Besonderes', 'Gruß');
 $mails[8] = $mail('robot@extern.test', 'Reklamation', 'automatisch', "Auto-Submitted: auto-replied\r\n");
 $mails[9] = $mail('anna@pe.test', 'Reklamation', 'von mir selbst');
 $erg = PosteingangWorkflow::lauf($pdo, '2027-03-01');
-pruefe($erg['gesendet'] === 1 && $erg['fehler'] === 0 && count($gesendet) === 1, 'Nur die passende neue Mail löst aus (keine Automatik, nicht vom Postfach selbst)');
+pruefe($erg['neu'] === 1 && $erg['fehler'] === 0, 'Nur die passende neue Mail löst aus (keine Automatik, nicht vom Postfach selbst)');
+$t = $pw->treffer($anna)[0];
+pruefe(count($gesendet) === 0 && $t['status'] === 'offen' && $pw->anzahlOffen($anna) === 1 && $pw->anzahlOffen($admin) === 0, 'Ohne Freigabe geht nichts raus, der Treffer wartet');
+$v = $pw->vorschau((int)$t['id'], $anna);
+pruefe($v['an'] === 'chef@firma.test' && $v['betreff'] === 'Treffer reklamation' && str_contains($v['text'], 'kunde@extern.test') && str_contains($v['text'], 'Frage'), 'Vorschau zeigt Empfänger, Betreff und Text');
+erwarteFehler(fn() => $pw->freigeben((int)$t['id'], $admin), 'nicht gefunden', 'Fremde Treffer lassen sich nicht freigeben');
+erwarteFehler(fn() => $pw->verwerfen((int)$t['id'], $admin), 'nicht gefunden', 'und nicht verwerfen');
+$pw->freigeben((int)$t['id'], $anna, '2027-03-01');
+pruefe(count($gesendet) === 1, 'Freigabe sendet');
+erwarteFehler(fn() => $pw->freigeben((int)$t['id'], $anna), 'wartet nicht', 'Kein zweiter Versand durch erneutes Freigeben');
 $m = (string)$gesendet[0];
 pruefe(str_contains($m, 'To: chef@firma.test') && str_contains($m, 'Subject: Treffer reklamation') && str_contains($m, 'Auto-Submitted: auto-generated')
     && str_contains($m, 'anna@pe.test') && str_contains($m, 'kunde@extern.test'), 'Nachricht: Empfänger, Betreff, Absenderpostfach, Kennzeichnung');
@@ -104,15 +127,17 @@ $pw->speichern($r, ['absender' => '@wichtig.test'] + $daten, $anna);
 $mails[10] = $mail('a@extern.test', 'Mahnung', 'x');
 $mails[11] = $mail('Chefin <c@Wichtig.test>', 'Mahnung', 'x');
 PosteingangWorkflow::lauf($pdo, '2027-03-02');
+$alleSenden($pw, $anna, '2027-03-02');
 pruefe(count($gesendet) === 2 && str_contains((string)$gesendet[1], 'c@Wichtig.test'), 'Absender-Filter');
 $pw->speichern($r, $daten, $anna);
 
 // Versandfehler und erneutes Senden
 $kaputt[0] = true;
 $mails[12] = $mail('a@extern.test', 'Mahnung', 'x');
-$erg = PosteingangWorkflow::lauf($pdo, '2027-03-03');
+PosteingangWorkflow::lauf($pdo, '2027-03-03');
+erwarteFehler(fn() => $pw->freigeben((int)$pw->treffer($anna)[0]['id'], $anna, '2027-03-03'), 'nicht erreichbar', 'Versandfehler wird gemeldet');
 $t = $pw->treffer($anna)[0];
-pruefe($erg['fehler'] === 1 && $t['status'] === 'fehler' && str_contains((string)$t['meldung'], 'nicht erreichbar'), 'Versandfehler steht am Treffer');
+pruefe($t['status'] === 'fehler' && str_contains((string)$t['meldung'], 'nicht erreichbar'), 'Versandfehler steht am Treffer');
 PosteingangWorkflow::lauf($pdo, '2027-03-03');
 pruefe(count($gesendet) === 2, 'Kein automatischer zweiter Versuch');
 erwarteFehler(fn() => $pw->erneutSenden((int)$t['id'], $admin), 'nicht gefunden', 'Fremde Treffer lassen sich nicht senden');
@@ -120,14 +145,28 @@ $kaputt[0] = false;
 $pw->erneutSenden((int)$t['id'], $anna, '2027-03-03');
 pruefe(count($gesendet) === 3 && $pw->treffer($anna)[0]['status'] === 'gesendet', 'Erneut versuchen sendet');
 
-// Obergrenze je Tag
+// Obergrenze je Tag gilt beim Freigeben
 for ($i = 100; $i < 100 + PosteingangWorkflow::JE_TAG + 2; $i++) {
     $mails[$i] = $mail('a@extern.test', "Mahnung $i", 'x');
 }
 $vorher = count($gesendet);
 PosteingangWorkflow::lauf($pdo, '2027-03-04');
-$uebersprungen = (int)$pdo->query("SELECT COUNT(*) FROM kbs_posteingang_treffer WHERE regel_id = $r AND status = 'uebersprungen'")->fetchColumn();
-pruefe(count($gesendet) - $vorher === PosteingangWorkflow::JE_TAG && $uebersprungen === 2, 'Höchstens ' . PosteingangWorkflow::JE_TAG . ' Nachrichten am Tag');
+pruefe(count($gesendet) === $vorher && $alleSenden($pw, $anna, '2027-03-04') === PosteingangWorkflow::JE_TAG && $pw->anzahlOffen($anna) === 2, 'Höchstens ' . PosteingangWorkflow::JE_TAG . ' Nachrichten am Tag, der Rest wartet');
+$wartet = array_values(array_filter($pw->treffer($anna, 1000), fn($t) => $t['status'] === 'offen'));
+erwarteFehler(fn() => $pw->freigeben((int)$wartet[0]['id'], $anna, '2027-03-04'), 'Obergrenze', 'Die Obergrenze wird genannt');
+$vorher = count($gesendet);
+$pw->verwerfen((int)$wartet[0]['id'], $anna);
+erwarteFehler(fn() => $pw->freigeben((int)$wartet[0]['id'], $anna), 'wartet nicht', 'Verworfene Treffer werden nie gesendet');
+pruefe(count($gesendet) === $vorher && $pw->anzahlOffen($anna) === 1, 'Verwerfen sendet nichts');
+// Ein alter wartender Treffer bleibt in der Liste, auch wenn viele neuere gescheiterte davorstehen (Stand danach wiederherstellen)
+$annaRegeln = implode(',', array_map('intval', array_column($pw->regeln($anna), 'id')));
+$stand = $pdo->query("SELECT id, status FROM kbs_posteingang_treffer WHERE regel_id IN ($annaRegeln)")->fetchAll(PDO::FETCH_KEY_PAIR);
+$aelteste = (int)min(array_keys($stand));
+$pdo->exec("UPDATE kbs_posteingang_treffer SET status = IF(id = $aelteste, 'offen', 'fehler') WHERE regel_id IN ($annaRegeln)");
+pruefe(in_array($aelteste, array_map('intval', array_column($pw->treffer($anna, 3), 'id')), true), 'Wartende Treffer stehen vor allen anderen in der Liste');
+foreach ($stand as $id => $status) {
+    $pdo->prepare('UPDATE kbs_posteingang_treffer SET status = ? WHERE id = ?')->execute([$status, $id]);
+}
 
 // Postfach: neue Nummernvergabe und Ausfall
 $gueltig[0] = 2;
@@ -147,6 +186,7 @@ $pw->schalten($f, true, $bob);
 $mails[500] = $mail('a@extern.test', 'Mahnung', 'x');
 $vorher = count($gesendet);
 PosteingangWorkflow::lauf($pdo, '2027-03-06');
+$alleSenden($pw, $bob, '2027-03-06');
 pruefe(count($gesendet) - $vorher === 1 && str_contains((string)$gesendet[$vorher], 'info@pe.test'), 'Organisationspostfach sendet von seiner Adresse');
 $pw->loeschen($f, $admin);
 pruefe((int)$pdo->query("SELECT COUNT(*) FROM kbs_posteingang_treffer WHERE regel_id = $f")->fetchColumn() === 0, 'Löschen entfernt die Treffer mit');
@@ -169,6 +209,7 @@ pruefe(array_map('intval', $z) === [9, 7], 'Stand aus UIDVALIDITY und UIDNEXT');
 $pdo->exec("UPDATE kbs_posteingang_regeln SET letzte_uid = 5 WHERE id = $e");
 $vorher = count($gesendet);
 $erg = PosteingangWorkflow::lauf($pdo, '2027-03-07');
+$alleSenden($pw, $admin, '2027-03-07');
 pruefe($erg['fehler'] === 0 && count($gesendet) - $vorher === 1, 'Echter Abruf: die neue Mail mit dem Wortlaut im Text löst aus');
 $t = $pw->treffer($admin);
 pruefe(count($t) === 1 && $t[0]['absender'] === 'mueller@example.com' && $t[0]['betreff'] === 'Angebot über Seminar', 'Kodierte Kopfzeilen werden gelesen');

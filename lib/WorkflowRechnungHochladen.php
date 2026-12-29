@@ -27,7 +27,7 @@ final class WorkflowRechnungHochladen
         'archiv' => 'Im Archiv abgelegt',
     ];
     /** Felder des Formulars der Kontrollansicht (wie Eingangsrechnungen::speichern). */
-    public const FELDER = ['rechnungsnummer', 'datum', 'faellig', 'netto', 'ust_satz', 'brutto', 'skonto_prozent', 'skonto_tage'];
+    public const FELDER = ['rechnungsnummer', 'datum', 'faellig', 'netto', 'ust_satz', 'brutto', 'skonto_prozent', 'skonto_tage', 'iban'];
 
     /** Nur für Tests: Modell-Attrappe statt des echten KI-Modells. */
     public static ?KiModell $testModell = null;
@@ -82,15 +82,27 @@ final class WorkflowRechnungHochladen
                 throw new EingabeFehler('Der KI-Assistent ist nicht eingeschaltet (Einstellungen → KI-Assistent → „Mit KI-Modell“).');
             }
             $datei = (new EingangsrechnungDateien($this->pdo, $this->orgId))->lesen($dateiId);
-            $werte = (new EinkaufAgent($this->pdo, $this->orgId, self::$testModell))->rechnungDateiAuslesen($datei['inhalt'], $datei['mime']);
+            $agent = new EinkaufAgent($this->pdo, $this->orgId, self::$testModell);
+            $werte = $agent->rechnungDateiAuslesen($datei['inhalt'], $datei['mime']);
             if ($werte === []) {
                 throw new EingabeFehler('Aus der Datei konnten keine Angaben gelesen werden.');
             }
-            $this->pdo->prepare('UPDATE kbs_workflow_schritte SET eingabe = ? WHERE lauf_id = ? AND schritt = ? AND org_id = ?')
-                ->execute([Tresor::zu($this->orgId, json_encode($werte, JSON_UNESCAPED_UNICODE)), $laufId, 'auslesen', $this->orgId]);
-            $this->setzeSchritt($laufId, 'auslesen', 'erledigt', 'Gelesen: ' . implode(', ', array_keys($werte)) . '. Bitte alle Werte prüfen.');
+            $gelesen = implode(', ', array_keys($werte));
+            $this->speichereWerte($laufId, $werte);
+            $this->setzeSchritt($laufId, 'auslesen', 'erledigt', 'Gelesen: ' . $gelesen . '. Bitte alle Werte prüfen.');
         } catch (Throwable $ex) {
             $this->setzeSchritt($laufId, 'auslesen', 'fehler', $this->meldung($ex) . ' Die Felder lassen sich von Hand ausfüllen.');
+            return;
+        }
+        // Unbekannter Lieferant: seine Stammdaten lesen, damit er sich per Klick anlegen lässt. Erst nach dem Speichern oben,
+        // damit ein abgebrochener zweiter Aufruf die Rechnungswerte nicht mitnimmt.
+        if ($this->lieferanten($werte['lieferant'] ?? '')['vorschlag'] === 0) {
+            try {
+                $werte['lieferant_daten'] = $agent->lieferantDateiAuslesen($datei['inhalt'], $datei['mime']);
+                $this->speichereWerte($laufId, $werte);
+            } catch (Throwable) {
+                // Die Rechnungswerte bleiben; angelegt wird dann nur mit dem gelesenen Namen
+            }
         }
     }
 
@@ -138,6 +150,40 @@ final class WorkflowRechnungHochladen
             $l['name'] = self::NAME;
             return $l;
         }, $stmt->fetchAll());
+    }
+
+    /** Stammdaten für einen neuen Lieferanten, wie die KI sie gelesen hat; ohne Namen ein leeres Array. @return array<string,string> */
+    public static function lieferantAngaben(array $werte): array
+    {
+        $daten = is_array($werte['lieferant_daten'] ?? null) ? $werte['lieferant_daten'] : [];
+        $daten['firmenname'] = trim((string)($daten['firmenname'] ?? $werte['lieferant'] ?? ''));
+        return $daten['firmenname'] !== '' ? $daten : [];
+    }
+
+    /**
+     * Legt den von der KI gelesenen Lieferanten an und wählt ihn im Lauf vor; einen vorhandenen Kontakt (USt-ID oder Name)
+     * macht es nur zum Lieferanten. $e: die abgeschickten Rechnungsfelder, damit Korrekturen erhalten bleiben. Gibt die Kontakt-ID zurück.
+     */
+    public function lieferantAnlegen(int $laufId, array $e): int
+    {
+        $lauf = $this->lauf($laufId) ?? throw new EingabeFehler('Workflow nicht gefunden.');
+        if (!in_array($lauf['status'], ['zu_pruefen', 'fehler'], true) || $lauf['schritte']['eintragen']['status'] === 'erledigt'
+            || $lauf['datei'] === null || $lauf['datei']['rechnung_id'] !== null) {
+            throw new EingabeFehler('Zu diesem Workflow lässt sich kein Lieferant mehr anlegen.');
+        }
+        // Die Stammdaten kommen aus dem gespeicherten Lauf, nie aus dem Formular
+        $daten = self::lieferantAngaben($lauf['werte']) ?: throw new EingabeFehler('Die KI hat keinen Lieferanten gelesen – bitte selbst anlegen.');
+        $uebernahme = new ERechnungUebernahme($this->pdo, $this->orgId);
+        $suche = ['name' => $daten['firmenname'], 'ust_id' => $daten['ust_id'] ?? ''];
+        $id = $uebernahme->lieferantFinden($suche) !== null
+            ? $uebernahme->lieferantUebernehmen($suche)
+            : (new Lieferanten($this->pdo, $this->orgId))->anlegen($daten);
+        $eingabe = ['kontakt_id' => $id];
+        foreach (self::FELDER as $f) {
+            $eingabe[$f] = trim((string)($e[$f] ?? $lauf['werte'][$f] ?? ''));
+        }
+        $this->speichereEingabe($laufId, $eingabe);
+        return $id;
     }
 
     /** Lieferanten zur Auswahl (ID => Name) und der am besten passende zum von der KI gelesenen Namen (0 = keiner). @return array{auswahl:array<int,string>, vorschlag:int} */
@@ -256,6 +302,13 @@ final class WorkflowRechnungHochladen
         $klar = $roh !== null && $roh !== '' ? Tresor::auf($roh) : '';
         $d = is_string($klar) && $klar !== '' ? json_decode($klar, true) : null;
         return is_array($d) ? $d : [];
+    }
+
+    /** Die von der KI gelesenen Werte im Schritt „auslesen“, verschlüsselt. */
+    private function speichereWerte(int $laufId, array $werte): void
+    {
+        $this->pdo->prepare('UPDATE kbs_workflow_schritte SET eingabe = ? WHERE lauf_id = ? AND schritt = ? AND org_id = ?')
+            ->execute([Tresor::zu($this->orgId, json_encode($werte, JSON_UNESCAPED_UNICODE)), $laufId, 'auslesen', $this->orgId]);
     }
 
     private function speichereEingabe(int $laufId, array $eingabe): void

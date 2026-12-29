@@ -35,7 +35,7 @@ $lauf = $eng->lauf($rl['id']);
 $r = $eng->chancenRechnung($chance);
 pruefe($lauf['status'] === 'erledigt' && $r['status'] === 'offen' && $r['forderung_buchung_id'] !== null && $r['versendet_am'] !== null,
     'Ausführen stellt, bucht und versendet');
-pruefe(count($mails) === 1 && str_contains(json_encode(array_column($mails[0]['anhaenge'] ?? [], 'name')), $r['nummer'] . '.pdf'), 'Eine Mail mit dem Rechnungs-PDF');
+pruefe(count($mails) === 1 && str_contains(json_encode(array_column($mails[0]['anhaenge'] ?? [], 'name')), Rechnungen::dateiname($r)), 'Eine Mail mit dem Rechnungs-PDF');
 pruefe(WorkflowAusloeser::ereignis($pdo, $org, 'chance_gewonnen', $chance, $admin) === 0, 'Je Chance nur ein Lauf');
 
 $alt = $crm->speichern(null, ['titel' => 'Alt', 'kontakt_id' => $kontakt, 'phase' => 'gewonnen', 'wert' => '500,00']);

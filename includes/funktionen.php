@@ -290,6 +290,10 @@ function menue(): array
             continue;
         }
         $eintraege = array_values(array_filter($eintraege, fn($e) => $e[1] === null || appAn($e[2])));
+        // Überweisungen bearbeiten nur Administratoren
+        if ((anmeldungPflicht()['benutzer']['rolle'] ?? '') !== 'admin') {
+            $eintraege = array_values(array_filter($eintraege, fn($e) => $e[1] !== 'eingangsrechnungen/ueberweisungen.php'));
+        }
         // Überschriften (Pfad null) nur behalten, wenn danach noch ein Eintrag folgt
         foreach ($eintraege as $i => $e) {
             if ($e[1] === null && (!isset($eintraege[$i + 1]) || $eintraege[$i + 1][1] === null)) {
@@ -330,7 +334,7 @@ function menueGruppen(array $org): array
         $gruppen = [
             ['start', 'Übersicht', 'index.php', []],
             // Einkauf gehört zum Paket Finanzen und steht als Abschnitt (Überschrift ohne Link) im Pull-Down Finanzen
-            ['finanzen', 'Finanzen', null, [...$fibu, $app('rechnungen', 'Rechnungen'), ['Einkauf', null, '', null], $app('lieferanten', 'Lieferanten'), $app('anfragen', 'Anfragen'), $app('ausschreibungen', 'Ausschreibungen'), $app('bestellungen', 'Bestellungen'), $app('eingangsrechnungen', 'Eingangsrechnungen'), $app('vertraege', 'Verträge'), $app('ausgaben', 'Ausgaben')]],
+            ['finanzen', 'Finanzen', null, [...$fibu, $app('rechnungen', 'Rechnungen'), ['Einkauf', null, '', null], $app('lieferanten', 'Lieferanten'), $app('anfragen', 'Anfragen'), $app('ausschreibungen', 'Ausschreibungen'), $app('bestellungen', 'Bestellungen'), $app('eingangsrechnungen', 'Eingangsrechnungen'), ['Überweisungen', 'eingangsrechnungen/ueberweisungen.php', 'eingangsrechnungen', 'eingangsrechnungen/ueberweisungen.php'], $app('vertraege', 'Verträge'), $app('ausgaben', 'Ausgaben')]],
             // Gruppen nach Fachbereich: Finanzen, Vertrieb, Arbeit (agile Projekte liegen unter Projekte); Marketing ist ein eigener Eintrag
             ['vertrieb', 'Vertrieb', null, [$app('crm', 'CRM')]],
             ['marketing', 'Marketing', 'marketing/index.php', []],
@@ -371,7 +375,7 @@ function menueAktiv(array $eintrag, string $app): bool
     if ($eintrag[3] !== null && $eintrag[3] !== 'fibu/index.php') {
         return $seite === $eintrag[3];
     }
-    $andere = ['fibu/bilanz.php', 'fibu/guv.php', 'fibu/kassenbuch.php', 'kommunikation/konnektoren.php', 'kommunikation/briefe.php', 'kommunikation/brief.php'];
+    $andere = ['eingangsrechnungen/ueberweisungen.php', 'fibu/bilanz.php', 'fibu/guv.php', 'fibu/kassenbuch.php', 'kommunikation/konnektoren.php', 'kommunikation/briefe.php', 'kommunikation/brief.php'];
     return $eintrag[2] === $app && !in_array($seite, $andere, true);
 }
 

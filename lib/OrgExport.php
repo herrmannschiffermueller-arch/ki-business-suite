@@ -10,8 +10,8 @@ declare(strict_types=1);
  *   sql/NN_<tabelle>.sql            je Tabelle CREATE TABLE und INSERTs mit den Zeilen der Organisation – entschlüsselt,
  *                                   damit die Daten ohne die Schlüssel der Suite lesbar sind
  *   csv/NN_<tabelle>.csv            dieselben Zeilen für Excel (UTF-8 mit BOM, Semikolon, Formeln entschärft)
- *   rechnungen-pdf/<nummer>.pdf     alle gestellten (offenen, bezahlten) Rechnungen, keine Entwürfe;
- *                                   stornierte als <nummer>_storniert.pdf
+ *   rechnungen-pdf/<name>.pdf       alle gestellten (offenen, bezahlten) Rechnungen, keine Entwürfe;
+ *                                   <name> wie RE-00001-Kundenname-2026, stornierte mit Zusatz _storniert
  *   dateien/logo.<png|jpg|webp>     Logo im hochgeladenen Format
  *   dateien/briefpapier/<id>.jpg    Briefpapier der Rechnungsvorlage
  *   dateien/brief-papier/<id>.jpg   Briefpapier der Geschäftsbriefe
@@ -501,7 +501,7 @@ final class OrgExport
     private function rechnungPdfs(array &$storniert): Generator
     {
         $rechnungen = new Rechnungen($this->pdo, $this->orgId);
-        $stmt = $this->pdo->prepare("SELECT id, nummer, status, art, e_xml FROM kbs_rechnungen WHERE org_id = ? AND status <> 'entwurf' ORDER BY id");
+        $stmt = $this->pdo->prepare("SELECT id, nummer, empfaenger, status, art, e_xml FROM kbs_rechnungen WHERE org_id = ? AND status <> 'entwurf' ORDER BY id");
         $stmt->execute([$this->orgId]);
         $vergeben = [];
         foreach ($stmt->fetchAll() as $r) {
@@ -511,7 +511,8 @@ final class OrgExport
             } catch (Throwable $e) {
                 throw new RuntimeException("Das PDF der Rechnung $nummer (ID {$r['id']}) lässt sich nicht erzeugen: " . $e->getMessage(), 0, $e);
             }
-            $name = trim(self::sicher($nummer), '.');
+            // nur die Endung abschneiden: pathinfo() würde einen „/“ in der Nummer als Ordner verstehen
+            $name = $nummer === '' ? '' : trim(self::sicher(substr(Rechnungen::dateiname($r), 0, -4)), '.');
             $name = $name !== '' ? $name : 'rechnung-' . (int)$r['id'];
             // Das PDF selbst trägt keinen Stornovermerk, deshalb steht er im Dateinamen (immer am Ende).
             // Eine Stornorechnung hat den Status „storniert“, ist selbst aber nicht aufgehoben

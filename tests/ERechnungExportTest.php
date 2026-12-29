@@ -25,7 +25,7 @@ $eintrag = function (string $name) use ($roh): string {
     }
     return '';
 };
-$xml = $eintrag('rechnungen-xml/' . $r['nummer'] . '.xml');
+$xml = $eintrag('rechnungen-xml/' . Rechnungen::dateiname($r, 'xml'));
 $liesmich = $eintrag('LIESMICH.txt');
 pruefe($xml === $r['e_xml'] && str_starts_with($xml, '<?xml'), 'Export enthält die XRechnung entschlüsselt');
 pruefe(str_contains($liesmich, 'rechnungen-xml/'), 'LIESMICH erklärt den Ordner');

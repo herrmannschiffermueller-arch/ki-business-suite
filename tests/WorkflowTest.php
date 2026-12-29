@@ -119,7 +119,7 @@ pruefe($l['status'] === 'erledigt' && count(array_filter($l['schritte'], fn($s) 
 pruefe(count($mails) === 1 && $mails[0]['an'] === 'eva@kunde.test' && $mails[0]['an_name'] === 'Eva Kundin' && $mails[0]['betreff'] === 'Rechnung ' . $r['nummer'] . ' – Test wf-a GmbH'
     && str_contains($mails[0]['text'], 'Rechnung ' . $r['nummer'] . ' vom') && !str_contains($mails[0]['text'], 'abmelden') && $mails[0]['kopf'] === [],
     'Mail an die Ansprechpartnerin mit Nummer, ohne Abmeldelink');
-pruefe(($mails[0]['anhaenge'][0]['name'] ?? '') === $r['nummer'] . '.pdf' && str_starts_with((string)$mails[0]['anhaenge'][0]['inhalt'], '%PDF'), 'Rechnungs-PDF als Anhang');
+pruefe(($mails[0]['anhaenge'][0]['name'] ?? '') === Rechnungen::dateiname($r) && str_starts_with((string)$mails[0]['anhaenge'][0]['inhalt'], '%PDF'), 'Rechnungs-PDF als Anhang');
 pruefe($r['versendet_an'] === 'eva@kunde.test' && $r['versendet_am'] !== null, 'Versand an der Rechnung vermerkt');
 pruefe((int)$pdo->query("SELECT COUNT(*) FROM kbs_dp_buchungen WHERE org_id = $a")->fetchColumn() === 1 && $r['nummer'] === 'RE-00001-' . substr($r['datum'], 0, 4),
     'Wiederholung stellt und bucht nicht noch einmal');

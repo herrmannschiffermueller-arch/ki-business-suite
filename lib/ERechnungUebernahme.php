@@ -106,6 +106,7 @@ final class ERechnungUebernahme
             }
         }
         return ['kontakt_id' => $this->lieferantFinden($rechnung['lieferant']) ?? 0] + $w + [
+            'iban' => (new Eingangsrechnungen($this->pdo, $this->orgId))->fremdeIban((string)$rechnung['iban']),
             'rohtext' => mb_substr(Eingangsrechnungen::ohnePraefix(implode("\n", $rechnung['positionen'])), 0, 20000),
             'notiz' => mb_substr(implode(' · ', $teile), 0, 2000),
         ];

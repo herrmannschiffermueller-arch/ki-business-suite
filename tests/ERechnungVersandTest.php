@@ -27,16 +27,16 @@ $r = fn(int $id): array => $rech->nachId($id);
 
 $id = $gestellt($kunde);
 $nr = $r($id)['nummer'];
-pruefe($senden($id, false) === ["$nr.pdf"], 'Abgewählt: nur das PDF, auch wenn der Kontakt E-Rechnungen erhält');
+pruefe($senden($id, false) === [Rechnungen::dateiname($r($id))], 'Abgewählt: nur das PDF, auch wenn der Kontakt E-Rechnungen erhält');
 pruefe($r($id)['e_geladen_am'] === null, 'Ohne XML gilt die E-Rechnung nicht als herausgegeben');
-pruefe($senden($id) === ["$nr.pdf", "$nr.xml"], 'Ohne Angabe zählt der Kontakt: XML direkt hinter dem PDF');
+pruefe($senden($id) === [Rechnungen::dateiname($r($id)), Rechnungen::dateiname($r($id), 'xml')], 'Ohne Angabe zählt der Kontakt: XML direkt hinter dem PDF');
 pruefe($mails[0]['anhaenge'][1]['mime'] === 'application/xml' && $mails[0]['anhaenge'][1]['inhalt'] === $e->xml($id), 'Anhang ist die gespeicherte Datei');
 pruefe($r($id)['e_geladen_am'] !== null, 'Mit XML versendet: als herausgegeben vermerkt');
 
 $ohne = $kon->speichern(null, ['firmenname' => 'Ohne AG', 'erechnung' => '0'] + $daten);
 $id2 = $gestellt($ohne);
-pruefe($senden($id2) === [$r($id2)['nummer'] . '.pdf'] && $r($id2)['e_xml'] === null, 'Kontakt ohne Häkchen: kein XML');
-pruefe($senden($id2, true) === [$r($id2)['nummer'] . '.pdf', $r($id2)['nummer'] . '.xml'], 'Angekreuzt: XML auch ohne Häkchen am Kontakt');
+pruefe($senden($id2) === [Rechnungen::dateiname($r($id2))] && $r($id2)['e_xml'] === null, 'Kontakt ohne Häkchen: kein XML');
+pruefe($senden($id2, true) === [Rechnungen::dateiname($r($id2)), Rechnungen::dateiname($r($id2), 'xml')], 'Angekreuzt: XML auch ohne Häkchen am Kontakt');
 
 // Fehlende Angaben: nichts wird gesendet
 $luecke = $kon->speichern(null, ['firmenname' => 'Lücke AG', 'erechnung' => '0', 'strasse' => ''] + $daten);
@@ -62,7 +62,7 @@ $pdo->exec("UPDATE kbs_rechnungen SET e_stand = NULL, e_xml = NULL WHERE id = $a
 $v = $e->vorschau($alt);
 pruefe($v !== null && $v['stand']['kaeufer']['ort'] === 'Berlin' && $v['brauchtGrund'] === false && $v['brauchtZeitraum'] === false, 'Vorschau der übernommenen Daten');
 erwarteFehler(fn() => $senden($alt), 'bestätigen', 'Alte Rechnung wird nicht stillschweigend nur als PDF gesendet');
-pruefe($r($alt)['versendet_am'] === null && $senden($alt, false) === [$r($alt)['nummer'] . '.pdf'], 'Abgewählt geht das PDF');
+pruefe($r($alt)['versendet_am'] === null && $senden($alt, false) === [Rechnungen::dateiname($r($alt))], 'Abgewählt geht das PDF');
 $kon->speichern($kunde, ['ort' => 'Hamburg'] + $daten);
 pruefe($e->vorschau($alt) === null, 'Abweichende Anschrift: keine E-Rechnung');
 erwarteFehler(fn() => $e->bestaetigen($alt), 'Anschrift', 'Dann auch keine Bestätigung');

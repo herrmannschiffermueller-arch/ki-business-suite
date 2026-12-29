@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/bootstrap.php';
 $ich = anmeldungPflicht();
 $orgId = $ich['org_id'];
 $er = new Eingangsrechnungen(db(), $orgId);
@@ -45,14 +45,21 @@ $dateien = (new EingangsrechnungDateien(db(), $orgId))->liste($id);
 $befunde = $er->pruefung($id);
 $kannFreigeben = !array_filter($befunde, fn($b) => $b['stufe'] === 'fehler');
 $skonto = Eingangsrechnungen::skonto($r, date('Y-m-d'));
+// Solange eine Überweisung besteht, ist die Rechnung gesperrt: die Knöpfe zum Ändern fehlen dann
+$ueberweisung = (new Ueberweisungen(db(), $orgId))->fuerRechnung($id);
+$fest = $r['status'] === 'bezahlt' || $ueberweisung !== null;
 $titel = 'Eingangsrechnung ' . $r['er_nummer'];
 $app = 'eingangsrechnungen';
 $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('eingangsrechnungen/index.php')) . '">Zur Liste</a>'
-    . ($r['status'] !== 'bezahlt' ? '<a class="btn btn-primaer" href="' . e(url('eingangsrechnungen/bearbeiten.php', ['id' => $id])) . '">Bearbeiten</a>' : '');
+    . (!$fest ? '<a class="btn btn-primaer" href="' . e(url('eingangsrechnungen/bearbeiten.php', ['id' => $id])) . '">Bearbeiten</a>' : '');
 require __DIR__ . '/../includes/kopf.php';
-$zeile = fn(string $label, string $wert) => '<div class="grid grid-cols-[9rem_1fr] gap-3 py-2"><dt class="text-leise">' . e($label) . '</dt><dd class="min-w-0 text-tinte">' . $wert . '</dd></div>';
+$zeile = fn(string $label, string $wert) => '<div class="grid grid-cols-[9rem_1fr] gap-3 py-2"><dt class="text-leise">' . e($label) . '</dt><dd class="min-w-0 break-words text-tinte">' . $wert . '</dd></div>';
 $stufen = ['fehler' => 'hinweis hinweis-fehler', 'warnung' => 'hinweis hinweis-fehler', 'info' => 'hinweis'];
 ?>
+<?php if ($ueberweisung !== null && $r['status'] !== 'bezahlt'): ?>
+  <p class="hinweis hinweis-info mb-5">In Überweisung: <?= $ueberweisung['status'] === 'offen' ? 'vorbereitet, noch nicht bezahlt' : 'bei der Bank ausgeführt, noch nicht verbucht' ?>. Solange lässt sich die Rechnung nicht ändern.
+    <?php if ($ich['benutzer']['rolle'] === 'admin'): ?><a href="<?= e(url('eingangsrechnungen/ueberweisungen.php')) ?>">Zu den Überweisungen</a><?php endif; ?></p>
+<?php endif; ?>
 <div class="grid gap-5 lg:grid-cols-3">
   <section class="karte">
     <div class="karte-inhalt">
@@ -65,6 +72,7 @@ $stufen = ['fehler' => 'hinweis hinweis-fehler', 'warnung' => 'hinweis hinweis-f
         <?= $zeile('Netto', e(Geld::format((int)$r['netto_cent'])) . ' €') ?>
         <?= $zeile('Umsatzsteuer', $r['steuer'] === null ? (int)$r['ust_satz'] . ' %' : implode('', array_map(fn($z) => '<span class="block">' . (int)$z[0] . ' %: ' . e(Geld::format($z[2])) . ' € <span class="block text-xs text-leise">auf ' . e(Geld::format($z[1])) . ' € netto</span></span>', Eingangsrechnungen::steuerzeilen($r)))) ?>
         <?= $zeile('Brutto', '<strong>' . e(Geld::format((int)$r['brutto_cent'])) . ' €</strong>') ?>
+        <?= $zeile('IBAN laut Rechnung', (string)$r['iban'] !== '' ? '<span class="break-all">' . e(trim(chunk_split((string)$r['iban'], 4, ' '))) . '</span>' : '–') ?>
         <?php if ($dateien !== []): ?><?= $zeile('Datei', implode('<br>', array_map(fn($d) => '<a href="' . e(url('eingangsrechnungen/datei.php', ['id' => $d['id']])) . '">' . e($d['name']) . '</a> <span class="text-xs text-leise">' . e(Archiv::groesseText($d['groesse'])) . '</span>', $dateien))) ?><?php endif; ?>
         <?= $zeile('Skonto', (float)$r['skonto_prozent'] > 0 ? e(number_format((float)$r['skonto_prozent'], 1, ',', '')) . ' % bis ' . e(date('d.m.Y', strtotime((string)Eingangsrechnungen::skontoBis($r)))) : '–') ?>
         <?php if ($r['status'] === 'bezahlt'): ?><?= $zeile('Bezahlt', e(date('d.m.Y', strtotime($r['bezahlt_am']))) . ' · ' . e(Geld::format((int)$r['bezahlt_cent'])) . ' €' . ($r['euer_buchung_id'] || $r['dp_buchung_id'] ? ' · in der FIBU gebucht' : '')) ?><?php endif; ?>
@@ -76,7 +84,7 @@ $stufen = ['fehler' => 'hinweis hinweis-fehler', 'warnung' => 'hinweis hinweis-f
       <h2 class="mb-3 text-base font-semibold text-tinte">Prüfung</h2>
       <?php foreach ($befunde as $b): ?><p class="<?= $stufen[$b['stufe']] ?> mb-2" role="<?= $b['stufe'] === 'fehler' ? 'alert' : 'note' ?>"><?= e($b['text']) ?></p><?php endforeach; ?>
       <?php if ($befunde === []): ?><p class="text-sm text-leise">Keine Auffälligkeiten.</p><?php endif; ?>
-      <?php if ($r['status'] !== 'bezahlt'): ?>
+      <?php if (!$fest): ?>
         <form method="post" class="mt-4 flex flex-wrap gap-2"><?= csrfFeld() ?>
           <?php if ($r['status'] === 'erfasst'): ?><button class="btn btn-primaer" name="aktion" value="geprueft"<?= $kannFreigeben ? '' : ' disabled' ?>>Als geprüft markieren</button><?php endif; ?>
           <?php if ($r['status'] === 'geprueft'): ?><button class="btn btn-primaer" name="aktion" value="freigegeben"<?= $kannFreigeben ? '' : ' disabled' ?>>Zur Zahlung freigeben</button><?php endif; ?>
@@ -97,7 +105,7 @@ $stufen = ['fehler' => 'hinweis hinweis-fehler', 'warnung' => 'hinweis hinweis-f
 </section>
 <?php endif; ?>
 
-<?php if ($r['status'] === 'freigegeben' || ($r['status'] !== 'bezahlt' && isset($_GET['zahlen']))): ?>
+<?php if (!$fest && ($r['status'] === 'freigegeben' || isset($_GET['zahlen']))): ?>
 <section class="karte mt-5 max-w-3xl" id="zahlung">
   <form method="post" class="karte-inhalt grid gap-4 sm:grid-cols-3">
     <?= csrfFeld() ?><input type="hidden" name="aktion" value="bezahlt">
@@ -117,7 +125,7 @@ $stufen = ['fehler' => 'hinweis hinweis-fehler', 'warnung' => 'hinweis hinweis-f
   </form>
 </section>
 <?php endif; ?>
-<?php if ($r['status'] !== 'bezahlt'): ?>
+<?php if (!$fest): ?>
   <div class="mt-4 flex flex-wrap gap-2">
     <a class="btn btn-primaer" href="<?= e(url('eingangsrechnungen/ansehen.php', ['id' => $id, 'zahlen' => 1])) ?>#zahlung">Rechnung bezahlt</a>
     <form method="post" data-bestaetigen="Rechnung endgültig löschen?"><?= csrfFeld() ?><input type="hidden" name="aktion" value="loeschen"><button class="btn btn-rand">Rechnung löschen</button></form>

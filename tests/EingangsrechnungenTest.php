@@ -4,7 +4,7 @@ $pdo = Db::get();
 
 pruefe(isset(Apps::SCHALTBAR['eingangsrechnungen']) && Apps::ausPfad('eingangsrechnungen/ansehen.php') === 'eingangsrechnungen' && in_array('eingangsrechnungen', Apps::PAKETE['komplett'][2], true), 'Eingangsrechnungen ist eine App im Komplettes Paket');
 $menue = array_column(menueGruppen(['paket' => 'komplett', 'fibu_modus' => 'euer']), 3, 0);
-pruefe(array_column(array_slice($menue['finanzen'], 4), 0) === ['Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Verträge', 'Ausgaben'], 'Menügruppe Einkauf enthält Eingangsrechnungen');
+pruefe(array_column(array_slice($menue['finanzen'], 4), 0) === ['Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Überweisungen', 'Verträge', 'Ausgaben'], 'Menügruppe Einkauf enthält Eingangsrechnungen');
 
 // ---------- Auslesen per Textmuster ----------
 $text = "Stahlwerk Nord GmbH\nRechnung Nr. RE-2026-0815\nRechnungsdatum: 12.11.2026\nNettobetrag: 10.000,00 €\n19 % MwSt: 1.900,00 €\nGesamtbetrag: 11.900,00 €\nZahlbar bis 12.12.2026.\n2 % Skonto bei Zahlung innerhalb von 10 Tagen.";

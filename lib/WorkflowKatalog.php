@@ -21,6 +21,9 @@ final class WorkflowKatalog
         'skonto_frist' => ['name' => 'Skontofrist läuft ab', 'art' => 'zeit', 'bezug' => 'eingangsrechnung', 'bereiche' => ['eingangsrechnungen'],
             'parameter' => ['tage' => [2, 0, 30]]],
         'abgleich_abweichung' => ['name' => 'Abweichung beim 3-Wege-Abgleich', 'art' => 'zeit', 'bezug' => 'eingangsrechnung', 'bereiche' => ['eingangsrechnungen'], 'parameter' => []],
+        // Wird beim Bestätigen einer Überweisung ausgelöst; Geld und Buchung sind Sache der Administratoren
+        'eingangsrechnung_ueberwiesen' => ['name' => 'Eingangsrechnung überwiesen', 'art' => 'ereignis', 'bezug' => 'eingangsrechnung', 'bereiche' => ['eingangsrechnungen'], 'parameter' => [],
+            'nur_admin' => true, 'bereich_fest' => true, 'ueberweisung' => true],
         'chance_verloren' => ['name' => 'Verkaufschance verloren', 'art' => 'ereignis', 'bezug' => 'chance', 'bereiche' => ['crm'], 'parameter' => []],
         'chance_phase_dauer' => ['name' => 'Chance steht lange in derselben Phase', 'art' => 'zeit', 'bezug' => 'chance', 'bereiche' => ['crm'],
             'parameter' => ['tage' => [30, 1, 365]], 'parameter_namen' => ['tage' => 'Tage in der Phase']],
@@ -158,6 +161,12 @@ final class WorkflowKatalog
             'beschreibung' => 'Legt aus der Verkaufschance ein Kundenprojekt an (Status „geplant“). Name, Budget, Start und Projektleitung lassen sich im Lauf vor dem Ausführen ändern; hat die Chance schon ein Projekt, entsteht kein zweites.'],
         'chance_anlegen' => ['name' => 'Verkaufschance anlegen', 'felder' => [], 'labels' => [], 'max' => [], 'bezuege' => ['mkt_empfaenger'], 'app' => 'crm',
             'beschreibung' => 'Legt zum Empfänger (Kontakt) eine Verkaufschance in der Phase „Neu“ an. Titel, Wert und Verantwortliche lassen sich im Lauf vor dem Ausführen ändern; hat der Empfänger schon eine Chance aus einem Workflow, entsteht keine zweite.'],
+        'er_bezahlt' => ['name' => 'Als bezahlt markieren', 'felder' => [], 'labels' => [], 'max' => [], 'bezuege' => ['eingangsrechnung'], 'app' => 'eingangsrechnungen', 'sofort' => true,
+            'nur_bei' => 'ueberweisung', 'ohne_agent' => true,
+            'beschreibung' => 'Setzt die überwiesene Rechnung gleich beim Auslösen auf „bezahlt“, mit Ausführungsdatum und überwiesenem Betrag.'],
+        'er_buchen' => ['name' => 'In FIBU buchen', 'felder' => [], 'labels' => [], 'max' => [], 'bezuege' => ['eingangsrechnung'], 'app' => 'eingangsrechnungen',
+            'nur_bei' => 'ueberweisung', 'ohne_agent' => true,
+            'beschreibung' => 'Bucht die Zahlung in der FIBU. Die Konten werden im Lauf gewählt, gebucht wird erst mit „Workflow ausführen“.'],
         // Die drei Rechnungsschritte arbeiten mit der Rechnung der Verkaufschance. 'sofort': läuft schon beim Auslösen, damit
         // der Entwurf vor „Workflow ausführen“ geprüft und bearbeitet werden kann
         'rechnung_aus_chance' => ['name' => 'Rechnungsentwurf aus der Chance anlegen', 'felder' => [], 'labels' => [], 'max' => [], 'bezuege' => ['chance'], 'app' => 'rechnungen', 'sofort' => true,
@@ -183,6 +192,7 @@ final class WorkflowKatalog
         $schritt = self::SCHRITTE[$typ] ?? null;
         return $schritt !== null
             && !(!empty($schritt['braucht_kontakt']) && !empty($ausloeser['ohne_kontakt']))
+            && (!isset($schritt['nur_bei']) || !empty($ausloeser[$schritt['nur_bei']]))
             && (!isset($schritt['bezuege']) || in_array($ausloeser['bezug'] ?? '', $schritt['bezuege'], true));
     }
 

@@ -59,7 +59,7 @@ final class Db
     }
 
     /** Stand des Schemas; ändert er sich, rüstet die erste Anfrage die Datenbank nach (siehe aktualisieren()). */
-    public const SCHEMA_STAND = '2026-12-27-bestandskunden';
+    public const SCHEMA_STAND = '2026-12-29-ueberweisungen-3';
 
     public static function get(): PDO
     {
@@ -690,6 +690,13 @@ final class Db
         if ((int)$schluessel->fetchColumn() === 0) {
             // In einer Anweisung: Der Fremdschlüssel auf org_id braucht durchgehend einen Index.
             $pdo->exec('ALTER TABLE kbs_workflow_laeufe DROP INDEX uq_kbs_workflow_bezug, ADD UNIQUE KEY uq_kbs_workflow_bezug (org_id, workflow, bezug_typ, bezug_id, anlass)');
+        }
+        // IBAN des Zahlungsempfängers an Eingangsrechnung und Lieferant (Überweisungen)
+        foreach (['kbs_einkauf_eingangsrechnungen' => 'notiz', 'kbs_kontakte' => 'kontaktperson'] as $tabelle => $nach) {
+            $da = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '$tabelle' AND COLUMN_NAME = 'iban'");
+            if ((int)$da->fetchColumn() === 0) {
+                $pdo->exec("ALTER TABLE $tabelle ADD COLUMN `iban` TEXT NULL AFTER `$nach`");
+            }
         }
         Tresor::migrieren($pdo);
         // Workflow-Vorlagen: je Organisation einmal, sobald die nötige App freigeschaltet ist

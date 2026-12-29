@@ -47,6 +47,7 @@ final class Datensicherung
         'kbs_mkt_sperrliste', 'kbs_mkt_werbestatus', 'kbs_mkt_vorschlaege', 'kbs_mail_zugaenge', 'kbs_agent_zugaenge', 'kbs_konnektor_apps',
         'kbs_konnektor_verbindungen', 'kbs_agent_persoenlich', 'kbs_kalender', 'kbs_agent_freigaben',
         'kbs_agent_uploads', 'kbs_agent_medien', 'kbs_posteingang_treffer', 'kbs_mkt_webanfragen', 'kbs_wissen_protokoll', 'kbs_personal_erinnert', 'kbs_termin_erinnert',
+        'kbs_einkauf_ueberweisungen', 'kbs_einkauf_ueberweisungsdateien',
     ];
 
     /** Anzeigename eines Bereichs nach Tabellenanfang (ohne „kbs_“), längster Treffer zuerst. */
@@ -435,6 +436,9 @@ final class Datensicherung
                 // Was inzwischen verschickt wurde, bleibt verschickt – sonst ginge dieselbe Mail ein zweites Mal raus
                 $mails = $this->zeilen("SELECT id, gesendet_am, followup_am FROM kbs_mkt_empfaenger WHERE org_id = ? AND status = 'gesendet'", [$this->orgId]);
                 $kampagnen = $this->zeilen("SELECT id, gesendet_am FROM kbs_mkt_kampagnen WHERE org_id = ? AND status = 'versendet'", [$this->orgId]);
+                // Welche Überweisungen jetzt gebucht sind: nur sie dürfen wieder offen werden, wenn die Buchung im Stand fehlt
+                $gebuchte = array_column($this->zeilen('SELECT u.id FROM kbs_einkauf_ueberweisungen u JOIN kbs_einkauf_eingangsrechnungen r ON r.id = u.rechnung_id AND r.org_id = u.org_id
+                    WHERE u.org_id = ? AND (r.euer_buchung_id IS NOT NULL OR r.dp_buchung_id IS NOT NULL)', [$this->orgId]), 'id');
                 // Zuerst die Zeilen, die nur über ihre Elterntabelle zur Organisation gehören
                 $reihe = array_unique([...array_keys(OrgExport::UEBER_ELTERN), ...array_keys($stand)]);
                 foreach ($reihe as $tabelle) {
@@ -472,6 +476,14 @@ final class Datensicherung
                         ->execute([$k['gesendet_am'], $k['id'], $this->orgId]);
                 }
                 $this->verweiseBereinigen();
+                // Überweisungen bleiben erhalten: Was der zurückgespielte Stand nicht mehr als bezahlt oder gebucht kennt, ist wieder offen.
+                // Eine schon vorher von Hand gelöschte Buchung bleibt erledigt, sonst würde doppelt gebucht
+                $war = $gebuchte === [] ? '0' : 'u.id IN (' . implode(',', array_map('intval', $gebuchte)) . ')';
+                $this->pdo->prepare("UPDATE kbs_einkauf_ueberweisungen u
+                    LEFT JOIN kbs_einkauf_eingangsrechnungen r ON r.id = u.rechnung_id AND r.org_id = u.org_id
+                    SET u.gebucht_am = NULL
+                    WHERE u.org_id = ? AND (r.id IS NULL OR r.status <> 'bezahlt'
+                        OR ($war AND r.euer_buchung_id IS NULL AND r.dp_buchung_id IS NULL))")->execute([$this->orgId]);
                 $this->pdo->commit();
             } catch (Throwable $e) {
                 $this->pdo->rollBack();

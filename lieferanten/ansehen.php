@@ -77,6 +77,7 @@ $anschrift = trim($l['strasse'] . ', ' . trim($l['plz'] . ' ' . $l['ort']), ', '
         <?= $zeile('Fax', e((string)$l['fax'])) ?>
         <?= $zeile('Website', e($l['website'])) ?>
         <?= $zeile('USt-IdNr.', e($l['ust_id'])) ?>
+        <?= $zeile('IBAN', (string)($l['iban'] ?? '') !== '' ? '<span class="break-all">' . e(trim(chunk_split((string)$l['iban'], 4, ' '))) . '</span>' : '') ?>
         <?= $zeile('Notiz', nl2br(e((string)$l['notiz']))) ?>
       </dl>
     </div>

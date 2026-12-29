@@ -276,7 +276,7 @@ final class Workflows
                 $an = trim((string)$e['an']);
                 $rech->perMailSenden($id, $an, (string)($e['betreff'] ?? ''), (string)($e['text'] ?? ''), $benutzerId, $absenderName);
                 // Ohne Angabe sendet perMailSenden() nach der Einstellung am Kontakt
-                $anhang = (new ERechnung($this->pdo, $this->orgId))->erhaelt($r) ? $r['nummer'] . ' als PDF und XRechnung' : $r['nummer'] . '.pdf';
+                $anhang = (new ERechnung($this->pdo, $this->orgId))->erhaelt($r) ? $r['nummer'] . ' als PDF und XRechnung' : Rechnungen::dateiname($r);
                 $this->setzeSchritt($laufId, 'mail', 'erledigt', 'Mit ' . $anhang . ' im Anhang an ' . $an . ' gesendet.', 'rechnung', $id);
             } catch (Throwable $ex) {
                 $this->setzeSchritt($laufId, 'mail', 'fehler', $this->meldung($ex));

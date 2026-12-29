@@ -77,7 +77,7 @@ final class Cronlauf
     {
         @set_time_limit(540);
         $erg = PosteingangWorkflow::lauf($pdo);
-        self::melde("Posteingang-Workflows: {$erg['regeln']} geprüft, {$erg['gesendet']} Nachricht(en) gesendet" . ($erg['fehler'] > 0 ? ", Fehler: {$erg['fehler']}" : ''));
+        self::melde("Posteingang-Workflows: {$erg['regeln']} geprüft, {$erg['neu']} neue Treffer zur Freigabe" . ($erg['fehler'] > 0 ? ", Fehler: {$erg['fehler']}" : ''));
         return $erg['fehler'];
     }
 

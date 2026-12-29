@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
-// Workflow „Stichwort im Posteingang“: eigene Regeln anlegen, schalten und löschen, Treffer ansehen und erneut senden.
+// Workflow „Stichwort im Posteingang“: eigene Regeln anlegen, schalten und löschen; Treffer ansehen, freigeben oder verwerfen.
 // Rechte wie am Postfach (lib/PosteingangWorkflow.php).
-require __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/bootstrap.php';
 $ich = anmeldungPflicht();
 $ichId = (int)$ich['benutzer']['id'];
 $pw = new PosteingangWorkflow(db(), $ich['org_id']);
@@ -28,6 +28,15 @@ if (istPost()) {
             case 'loeschen':
                 $pw->loeschen($id, $ichId);
                 flash('Workflow gelöscht.');
+                break;
+            case 'senden':
+                @set_time_limit(120);
+                $pw->freigeben($id, $ichId);
+                flash('Nachricht gesendet.');
+                break;
+            case 'verwerfen':
+                $pw->verwerfen($id, $ichId);
+                flash('Treffer verworfen. Es wird nichts gesendet.');
                 break;
             case 'erneut':
                 @set_time_limit(120);
@@ -65,7 +74,37 @@ require __DIR__ . '/../includes/kopf.php';
   <?php if ($ich['benutzer']['rolle'] === 'admin'): ?><a class="btn btn-klein btn-rand" href="<?= e(url('workflows/definitionen.php')) ?>">Definitionen</a><?php endif; ?>
   <a class="btn btn-klein btn-primaer" href="<?= e(url('workflows/posteingang.php')) ?>" aria-current="page">Posteingang</a>
 </nav>
-<p class="mb-5 text-justify text-sm text-leise hyphens-auto">Taucht eines der Suchwörter im Betreff oder Text einer neuen Mail auf, geht <strong>ohne weitere Rückfrage</strong> eine Nachricht an die eingetragene Adresse. Geprüft wird alle 5 Minuten (Cron <code>bin/cron.php laufend</code>), höchstens <?= PosteingangWorkflow::JE_TAG ?> Nachrichten je Workflow und Tag. Automatische Antworten werden übergangen.</p>
+<p class="mb-5 text-justify text-sm text-leise hyphens-auto">Taucht eines der Suchwörter im Betreff oder Text einer neuen Mail auf, entsteht ein Treffer mit der fertigen Nachricht. Gesendet wird sie <strong>erst, wenn ihr sie angesehen und freigegeben habt</strong>. Geprüft wird alle 5 Minuten (Cron <code>bin/cron.php laufend</code>), höchstens <?= PosteingangWorkflow::JE_TAG ?> Nachrichten je Workflow und Tag. Automatische Antworten werden übergangen.</p>
+
+<?php $wartend = array_values(array_filter($treffer, fn($t) => $t['status'] === 'offen')); ?>
+<?php if ($wartend !== []): ?>
+<section class="karte mb-5 min-w-0">
+  <div class="karte-kopf"><h2 class="karte-titel">Wartet auf Freigabe</h2><span class="badge badge-warn"><?= count($wartend) ?></span></div>
+  <ul class="divide-y divide-linie">
+    <?php foreach ($wartend as $t): $v = $pw->vorschau((int)$t['id'], $ichId); ?>
+      <li class="grid gap-3 px-5 py-4 [&>*]:min-w-0 lg:grid-cols-[minmax(0,16rem)_auto_minmax(0,1fr)]">
+        <div class="break-words text-sm">
+          <p class="text-leise">Eingegangene Mail</p>
+          <p class="font-medium text-tinte"><?= e(kurz((string)$t['betreff'], 80)) ?></p>
+          <p class="text-leise"><?= e($t['absender']) ?></p>
+          <p class="mt-1 text-leise"><?= e($t['regel_name']) ?> · Suchwort „<?= e($t['suchwort']) ?>“ · <?= e(date('d.m.Y H:i', strtotime($t['erstellt_am']))) ?></p>
+        </div>
+        <svg class="size-5 shrink-0 self-center justify-self-center text-leise rotate-90 lg:rotate-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        <div class="break-words rounded-lg border border-linie bg-papier p-4 text-sm">
+          <p class="text-leise">Diese Nachricht wird gesendet an <strong class="text-tinte"><?= e($v['an']) ?></strong></p>
+          <p class="mt-2 font-medium text-tinte"><?= e($v['betreff']) ?></p>
+          <p class="mt-1 whitespace-pre-line text-tinte"><?= e($v['text']) ?></p>
+          <form method="post" class="mt-3 flex flex-wrap justify-end gap-2">
+            <?= csrfFeld() ?><input type="hidden" name="id" value="<?= (int)$t['id'] ?>">
+            <button class="btn btn-geist" name="aktion" value="verwerfen">Verwerfen</button>
+            <button class="btn btn-primaer" name="aktion" value="senden">Nachricht senden</button>
+          </form>
+        </div>
+      </li>
+    <?php endforeach; ?>
+  </ul>
+</section>
+<?php endif; ?>
 
 <?php if ($regeln !== []): ?>
 <section class="karte mb-5">
@@ -121,11 +160,11 @@ require __DIR__ . '/../includes/kopf.php';
 
 <section class="karte">
   <div class="karte-kopf"><h2 class="karte-titel">Treffer</h2></div>
-  <?php if ($treffer === []): ?>
-    <div class="p-5"><div class="leer">Noch keine Treffer.</div></div>
+  <?php if (count($treffer) === count($wartend)): ?>
+    <div class="p-5"><div class="leer"><?= $wartend === [] ? 'Noch keine Treffer.' : 'Noch nichts gesendet oder verworfen.' ?></div></div>
   <?php else: ?>
   <ul class="divide-y divide-linie">
-    <?php foreach ($treffer as $t): ?>
+    <?php foreach (array_filter($treffer, fn($t) => $t['status'] !== 'offen') as $t): ?>
       <li class="flex flex-wrap items-start justify-between gap-3 px-5 py-3">
         <span class="min-w-0 break-words">
           <span class="block font-medium text-tinte"><?= e(kurz((string)$t['betreff'], 80)) ?></span>

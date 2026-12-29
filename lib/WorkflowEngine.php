@@ -168,6 +168,7 @@ final class WorkflowEngine
                     'rechnung_senden' => $this->rechnungsMailEingabe($schritt, $z['eingabe'] ?? null, (int)$l['bezug_id'], $bezug),
                     'projekt_anlegen' => $this->projektEingabe($z['eingabe'] ?? null, (int)$l['bezug_id']),
                     'chance_anlegen' => $this->chanceEingabe($z['eingabe'] ?? null, $bezug),
+                    'er_buchen' => $this->buchungsEingabe($z['eingabe'] ?? null, (int)$l['bezug_id']),
                     default => null,
                 },
             ];
@@ -254,6 +255,13 @@ final class WorkflowEngine
                     'verantwortlich_id' => is_string($p['verantwortlich_id'] ?? null) ? $p['verantwortlich_id'] : ''];
                 continue;
             }
+            // Ohne Angaben gelten die gespeicherten bzw. vorgeschlagenen Konten; fehlt etwas, meldet es der Schritt
+            if ($s['typ'] === 'er_buchen' && $s['status'] !== 'erledigt') {
+                if (is_array($roh[$s['schritt']] ?? null)) {
+                    $eingaben[$s['schritt']] = self::buchungsEingabeBereinigt($roh[$s['schritt']]);
+                }
+                continue;
+            }
             if (!in_array($s['typ'], self::MAIL_TYPEN, true) || $s['status'] === 'erledigt') {
                 continue;
             }
@@ -305,6 +313,12 @@ final class WorkflowEngine
                 }
                 continue;
             }
+            if ($o['typ'] === 'er_buchen') {
+                if (is_array($eingaben[$o['schritt']] ?? null)) {
+                    $o['eingabe'] = self::buchungsEingabeBereinigt($eingaben[$o['schritt']]);
+                }
+                continue;
+            }
             if ($o['typ'] === 'projekt_anlegen') {
                 $neu = $eingaben[$o['schritt']] ?? null;
                 if (is_array($neu)) {
@@ -334,7 +348,7 @@ final class WorkflowEngine
         $this->pdo->prepare('UPDATE kbs_workflow_laeufe SET ausgefuehrt_von = ?, ausgefuehrt_am = ? WHERE id = ? AND org_id = ?')
             ->execute([isset($benutzer['id']) ? (int)$benutzer['id'] : null, date('Y-m-d H:i:s'), $laufId, $this->orgId]);
         foreach ($offen as $o) {
-            if (in_array($o['typ'], [...self::MAIL_TYPEN, 'projekt_anlegen', 'chance_anlegen'], true)) {
+            if (in_array($o['typ'], [...self::MAIL_TYPEN, 'projekt_anlegen', 'chance_anlegen', 'er_buchen'], true)) {
                 $this->setzeEingabe($laufId, $o['schritt'], $o['eingabe']);
             }
         }
@@ -588,6 +602,36 @@ final class WorkflowEngine
         return ['meldung' => 'Verkaufschance angelegt: ' . (string)($crm->nachId($id)['titel'] ?? '') . '.', 'verweis_typ' => 'chance', 'verweis_id' => $id];
     }
 
+    /** Angaben zum Schritt „In FIBU buchen“: je nach FIBU Konto und Kategorie oder Aufwands- und Geldkonto. @return array{konto:string,kategorie:string,aufwand:string,geld:string} */
+    private static function buchungsEingabeBereinigt(array $e): array
+    {
+        $feld = fn(string $k) => is_scalar($e[$k] ?? null) ? mb_substr(trim((string)$e[$k]), 0, 20) : '';
+        return ['konto' => $feld('konto'), 'kategorie' => $feld('kategorie'), 'aufwand' => $feld('aufwand'), 'geld' => $feld('geld')];
+    }
+
+    /** Gespeicherte Eingaben, sonst die zuletzt für diesen Lieferanten benutzten Konten. */
+    private function buchungsEingabe(?string $gespeichert, int $rechnungId): array
+    {
+        $e = json_decode((string)$gespeichert, true);
+        if (is_array($e)) {
+            return self::buchungsEingabeBereinigt($e);
+        }
+        $r = (new Eingangsrechnungen($this->pdo, $this->orgId))->nachId($rechnungId);
+        return self::buchungsEingabeBereinigt($r === null ? [] : (new Ueberweisungen($this->pdo, $this->orgId))->kontenVorschlag((int)$r['kontakt_id']));
+    }
+
+    /** @return array{meldung:string,verweis_typ:string,verweis_id:int,status?:string} */
+    private function ueberweisungBuchen(array $bezug, array $eingabe, array $benutzer): array
+    {
+        $u = new Ueberweisungen($this->pdo, $this->orgId);
+        $verweis = ['verweis_typ' => 'eingangsrechnung', 'verweis_id' => $bezug['id']];
+        $gebucht = $u->buchen($bezug['id'], array_filter($eingabe, fn($w) => $w !== ''), $benutzer);
+        if ($u->fibu() === '') {
+            return ['meldung' => 'Ohne FIBU wird nicht gebucht.', 'status' => 'uebersprungen'] + $verweis;
+        }
+        return ['meldung' => $gebucht ? 'In der FIBU gebucht.' : 'Die Zahlung war schon gebucht.'] + $verweis;
+    }
+
     private function benutzerName(int $id): string
     {
         return (string)((new Benutzer($this->pdo, $this->orgId))->nachId($id)['name'] ?? '(nicht mehr vorhanden)');
@@ -659,6 +703,8 @@ final class WorkflowEngine
                 . "\n\n" . $fuelle((string)($schritt['text'] ?? '')),
             'chance_schritt' => $fuelle((string)($schritt['text'] ?? '')) . "\n" . self::inTagen((int)($schritt['tage'] ?? 0)),
             'rechnung_aus_chance' => 'Legt beim Auslösen den Rechnungsentwurf aus der Verkaufschance an.',
+            'er_bezahlt' => 'Setzt die Rechnung auf „bezahlt“ (Ausführungsdatum, überwiesener Betrag).',
+            'er_buchen' => 'Bucht die Zahlung in der FIBU mit den gewählten Konten.',
             'bestellung_vermerkt' => 'Setzt die Bestellung auf „bestellt“, wenn in diesem Lauf eine E-Mail gesendet wurde.',
             'chance_anlegen' => 'Legt zum Empfänger eine Verkaufschance in der Phase „Neu“ an (Verantwortlich: wer ausführt, sofern nicht geändert).',
             'projekt_anlegen' => 'Legt aus der Verkaufschance ein Kundenprojekt an (Status „geplant“, Projektleitung: wer ausführt, sofern nicht geändert).',
@@ -742,6 +788,11 @@ final class WorkflowEngine
                 return $this->projektAnlegen($bezug, $eingabe ?? [], $benutzerId);
             case 'bestellung_vermerkt':
                 return $this->bestellungVermerken($laufId, $def, $bezug);
+            case 'er_bezahlt':
+                $neu = (new Ueberweisungen($this->pdo, $this->orgId))->markieren($bezug['id']);
+                return ['meldung' => $neu ? 'Rechnung als bezahlt markiert.' : 'Die Rechnung war schon als bezahlt markiert.', 'verweis_typ' => 'eingangsrechnung', 'verweis_id' => $bezug['id']];
+            case 'er_buchen':
+                return $this->ueberweisungBuchen($bezug, $eingabe ?? [], $benutzer);
         }
         throw new EingabeFehler('Der Schritt-Typ „' . (string)($schritt['typ'] ?? '') . '“ ist unbekannt.');
     }

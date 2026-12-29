@@ -25,7 +25,7 @@ pruefe(array_column($kopfVerein, 0) === ['start', 'kontakte', 'verein', 'wissen'
     'Menü mit Paket Vereinsverwaltung: ohne Finanzen, Vertrieb und Arbeit, mit Workflows, FIBU mit Bilanz und GuV im Pull-Down');
 $kopfPakete = array_column(menueGruppen(['paket' => 'komplett', 'fibu_modus' => 'euer']), 3, 0);
 pruefe(array_column($kopfPakete['vertrieb'], 0) === ['CRM'] && array_column($kopfPakete['arbeit'], 0) === ['Projekte', 'Fahrtenbuch', 'Reisekosten', 'Personal']
-    && array_column($kopfPakete['finanzen'], 0) === ['FIBU', 'Kassenbuch', 'Rechnungen', 'Einkauf', 'Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Verträge', 'Ausgaben']
+    && array_column($kopfPakete['finanzen'], 0) === ['FIBU', 'Kassenbuch', 'Rechnungen', 'Einkauf', 'Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Überweisungen', 'Verträge', 'Ausgaben']
     && $kopfPakete['finanzen'][3][1] === null, 'Pull-Downs wie die Pakete: Finanzen mit Abschnitt Einkauf, Vertrieb ohne Marketing, Arbeit');
 pruefe(array_column(menueGruppen(['paket' => null, 'fibu_modus' => 'euer']), 0) === ['start', 'kontakte', 'finanzen', 'vertrieb', 'marketing', 'arbeit', 'wissen', 'controlling', 'werkzeuge', 'workflows', 'kommunikation', 'webagent'],
     'Menü ohne Paket: Finanzen (mit Abschnitt Einkauf), Vertrieb, Marketing, Arbeit, Workflows, KI-Assistent');

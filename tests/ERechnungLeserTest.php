@@ -329,3 +329,9 @@ pruefe(ERechnungLeser::lesen((string)str_replace('encoding="UTF-8"', "encoding='
 // ---------- Archiv: XML ohne Deklaration bleibt als Text durchsuchbar ----------
 pruefe(str_contains((string)WissenText::auslesen('<liste><name>Muster</name></liste>', 'application/xml', 'liste.xml'), 'Muster'), 'XML ohne Deklaration: Text wie bisher');
 pruefe(WissenText::auslesen('<?xml version="1.0"?><liste/>', 'application/xml', 'liste.xml') === null, 'XML mit Deklaration: wie bisher kein Text');
+
+// Lastschrifteinzug (Zahlungsart 59 oder 49): deutlicher Hinweis vorn, damit nicht zusätzlich überwiesen wird
+foreach (['59', '49'] as $code) {
+    $r = ERechnungLeser::lesen($elErsetze($elCii(), '<ram:TypeCode>58</ram:TypeCode>', "<ram:TypeCode>{$code}</ram:TypeCode>"));
+    pruefe(str_contains($r['hinweise'][0] ?? '', 'Lastschrift eingezogen'), "Zahlungsart {$code}: Hinweis Lastschrift");
+}

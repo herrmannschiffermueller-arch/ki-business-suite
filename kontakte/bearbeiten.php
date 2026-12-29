@@ -10,7 +10,7 @@ if ($id > 0 && $k === null) {
     http_response_code(404);
     exit('Kontakt nicht gefunden.');
 }
-$w = $k ?? array_fill_keys(array_keys(Kontakte::FELDER), '') + ['typ' => ($_GET['typ'] ?? '') === 'firma' ? 'firma' : 'person', 'firma_id' => (int)($_GET['firma'] ?? 0) ?: '', 'kontakt_rolle' => '', 'kunde' => 1, 'lieferant' => 0, 'partner' => 0, 'erechnung' => 0, 'leitweg_id' => '', 'notiz' => '', 'land' => 'Deutschland'];
+$w = $k ?? array_fill_keys(array_keys(Kontakte::FELDER), '') + ['typ' => ($_GET['typ'] ?? '') === 'firma' ? 'firma' : 'person', 'firma_id' => (int)($_GET['firma'] ?? 0) ?: '', 'kontakt_rolle' => '', 'kunde' => 1, 'lieferant' => 0, 'partner' => 0, 'erechnung' => 0, 'leitweg_id' => '', 'iban' => '', 'notiz' => '', 'land' => 'Deutschland'];
 $fehler = '';
 
 if (istPost()) {
@@ -86,6 +86,7 @@ $feld = function (string $name, string $label, string $typ = 'text', string $ext
     <div class="sm:col-span-4" data-adresse><?= $feld('ort', 'Ort') ?></div>
     <div class="sm:col-span-3" data-adresse><div><label class="label" for="f-land">Land</label><?= Laender::auswahl((string)$w['land']) ?></div></div>
     <div class="sm:col-span-3" data-nur="firma"><?= $feld('ust_id', 'USt-IdNr.') ?></div>
+    <div class="sm:col-span-3" data-nur="firma"><?= $feld('iban', 'IBAN (für Überweisungen)', 'text', 'autocomplete="off"') ?></div>
     <div class="sm:col-span-3" data-adresse>
       <label class="flex items-center gap-2 text-sm sm:pt-7"><input type="checkbox" name="erechnung" value="1" class="size-4" <?= !empty($w['erechnung']) ? 'checked' : '' ?>> Erhält E-Rechnungen</label>
       <p class="hilfe">Rechnungen gehen zusätzlich als XRechnung mit.</p>

@@ -235,7 +235,7 @@ $euerKonten = appAn('fibu') && $ich['org']['fibu_modus'] === 'euer' ? (new Euer(
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="erechnung" value="1" class="size-4" <?= $erhaelt || $storno ? 'checked' : '' ?>> XRechnung mitsenden</label>
           <?php endif; ?>
           <?php if ($pflichtHinweis): ?><p class="hilfe">Ab 2027 ist für inländische Unternehmen häufig eine E-Rechnung vorgeschrieben.</p><?php endif; ?>
-          <p class="hilfe">Mit <?= e($r['nummer']) ?>.pdf im Anhang.</p>
+          <p class="hilfe break-words">Mit <?= e(Rechnungen::dateiname($r)) ?> im Anhang.</p>
           <button class="btn btn-primaer w-full" data-bestaetigen="<?= $wort ?> jetzt an den Kunden senden?">Senden</button>
         </form>
       </details>

@@ -771,3 +771,94 @@ Geändert:
 - [ ] `fibu/buchungen.php`
 - [ ] `fibu/kassenbuch.php`
 - [ ] `lib/Db.php` (zuletzt)
+
+## Einkauf: Überweisungen vorbereiten
+
+Mit Datenbankänderung (Schema-Stand 2026-12-29-ueberweisungen-3). Vorher die `kbs_`-Tabellen auf dem Server sichern.
+Reihenfolge: `lib/` ohne `Db.php` → `schema.sql` → `lib/Db.php` → `includes/`, `assets/` und Seiten.
+
+Neu:
+- [ ] `lib/Ueberweisungen.php`
+- [ ] `lib/AgentUeberweisung.php`
+- [ ] `lib/GiroCode.php`
+- [ ] `lib/QrCode.php`
+- [ ] `lib/QrCode-LICENSE.txt`
+- [ ] `lib/SepaDatei.php`
+
+Geändert:
+- [ ] `lib/Tresor.php`
+- [ ] `lib/Agent.php`
+- [ ] `lib/Datensicherung.php`
+- [ ] `lib/ERechnungLeser.php`
+- [ ] `lib/ERechnungUebernahme.php`
+- [ ] `lib/Eingangsrechnungen.php`
+- [ ] `lib/EinkaufAgent.php`
+- [ ] `lib/Kontakte.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `lib/WorkflowEngine.php`
+- [ ] `lib/WorkflowKatalog.php`
+- [ ] `lib/WorkflowRechnungHochladen.php`
+- [ ] `lib/WorkflowVorlagen.php`
+- [ ] `schema.sql`
+- [ ] `lib/Db.php`
+
+Danach Seiten und Oberfläche:
+- [ ] `includes/funktionen.php`
+- [ ] `assets/css/app.css`
+- [ ] `eingangsrechnungen/ueberweisungen.php`
+- [ ] `eingangsrechnungen/ansehen.php`
+- [ ] `eingangsrechnungen/bearbeiten.php`
+- [ ] `eingangsrechnungen/index.php`
+- [ ] `kontakte/bearbeiten.php`
+- [ ] `lieferanten/ansehen.php`
+- [ ] `lieferanten/bearbeiten.php`
+- [ ] `workflows/eigener-lauf.php`
+- [ ] `workflows/rechnung-hochladen.php`
+
+## Eingangsrechnungen: Datei-Upload direkt bei „Rechnung erfassen“ (2026-12-29)
+
+Keine Änderung an der Datenbank. Alle drei Dateien gemeinsam hochladen.
+
+- [ ] `eingangsrechnungen/_upload.php` (neu)
+- [ ] `eingangsrechnungen/hochladen.php`
+- [ ] `eingangsrechnungen/bearbeiten.php`
+
+## Workflow „Rechnung hochladen“: unbekannten Lieferanten per Klick anlegen (2026-12-29)
+
+Keine Änderung an der Datenbank. Gemeinsam hochladen.
+
+- [ ] `lib/WorkflowRechnungHochladen.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `assets/css/app.css`
+- [ ] `workflows/rechnung-hochladen.php`
+
+## „Rechnung erfassen“: E-Rechnung beachtet die gesperrte App „Lieferanten“ (2026-12-29)
+
+Keine Änderung an der Datenbank. Zusammen mit den beiden Abschnitten davor hochladen.
+
+- [ ] `eingangsrechnungen/bearbeiten.php`
+
+## Posteingang-Workflow: erst nach Freigabe senden (2026-12-29)
+
+Keine Änderung an der Datenbank. Alle gemeinsam hochladen (`lib/` zuerst). Wartende Treffer sendet ab dann nur noch ein Klick.
+
+- [ ] `lib/PosteingangWorkflow.php`
+- [ ] `lib/Cronlauf.php`
+- [ ] `bin/workflow-posteingang.php`
+- [ ] `includes/seitenleiste.php`
+- [ ] `index.php`
+- [ ] `assets/css/app.css`
+- [ ] `workflows/posteingang.php`
+
+## Dateiname der Rechnung mit Kundenname (2026-12-29)
+
+Keine Änderung an der Datenbank. Alle gemeinsam hochladen. Die Rechnungsnummer bleibt `RE-00001-2026`; nur PDF und XRechnung heißen `RE-00001-Kundenname-2026`.
+
+- [ ] `lib/Rechnungen.php`
+- [ ] `lib/ERechnung.php`
+- [ ] `lib/PlattformAbrechnung.php`
+- [ ] `lib/Archiv.php`
+- [ ] `lib/OrgExport.php`
+- [ ] `lib/Workflows.php`
+- [ ] `rechnungen/pdf.php`
+- [ ] `rechnungen/ansehen.php`

@@ -656,7 +656,7 @@ final class PlattformAbrechnung
         $name = (string)($stmt->fetchColumn() ?: $z['org_kennung']);
         $mail = $r['art'] === 'gutschrift' ? $this->gutschriftMail($r, $z, $rechnungen, $name, (string)$admin['name'])
             : $this->rechnungsMail($r, $name, (string)$admin['name']);
-        $anhaenge = [['name' => $r['nummer'] . '.pdf', 'mime' => 'application/pdf', 'inhalt' => $rechnungen->pdf($rechnungId)]];
+        $anhaenge = [['name' => Rechnungen::dateiname($r), 'mime' => 'application/pdf', 'inhalt' => $rechnungen->pdf($rechnungId)]];
         $eRechnung = new ERechnung($this->pdo, $betreiberId);
         $mitXml = (string)($r['e_xml'] ?? '') !== '';
         if ($mitXml) {

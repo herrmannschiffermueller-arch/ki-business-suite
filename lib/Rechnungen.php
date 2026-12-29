@@ -233,6 +233,26 @@ final class Rechnungen
         return $rest;
     }
 
+    /**
+     * Dateiname des PDF bzw. der XRechnung: RE-00001-Kundenname-2026. Die Rechnungsnummer selbst bleibt RE-00001-2026. Umlaute
+     * werden umschrieben, weil Mail- und Download-Wege sie sonst durch „_“ ersetzen. Ohne Nummer (Entwurf) „Entwurf-ID“.
+     */
+    public static function dateiname(array $r, string $endung = 'pdf'): string
+    {
+        $nummer = (string)($r['nummer'] ?? '');
+        if ($nummer === '') {
+            return 'Entwurf-' . (int)$r['id'] . '.' . $endung;
+        }
+        $zeile = (string)preg_replace('/^(Herrn?|Frau|Firma)\s+/u', '', trim(explode("\n", (string)($r['empfaenger'] ?? ''))[0]));
+        $kunde = strtr($zeile,
+            ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'Ä' => 'Ae', 'Ö' => 'Oe', 'Ü' => 'Ue', 'ß' => 'ss', 'é' => 'e', 'è' => 'e', 'á' => 'a']);
+        $kunde = trim(substr((string)preg_replace('/[^A-Za-z0-9]+/', '-', $kunde), 0, 60), '-');
+        if ($kunde !== '' && preg_match('/^(.+)-(\d{4})$/', $nummer, $m)) {
+            $nummer = "{$m[1]}-{$kunde}-{$m[2]}";
+        }
+        return $nummer . '.' . $endung;
+    }
+
     public function nachId(int $id): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM kbs_rechnungen WHERE id = ? AND org_id = ?');
@@ -525,7 +545,7 @@ final class Rechnungen
                     $this->pdo->prepare("UPDATE kbs_rechnungen SET status = 'bezahlt', bezahlt_am = ? WHERE id = ? AND org_id = ?")->execute([$r['datum'], (int)$bezug['id'], $this->orgId]);
                 }
             }
-            Archiv::ablegenFallsAktiv($this->pdo, $this->orgId, $this->pdf($id), $nummer . '.pdf', 'rechnungen', 'buchungsbeleg', 'rechnung', $id, $r['datum'],
+            Archiv::ablegenFallsAktiv($this->pdo, $this->orgId, $this->pdf($id), self::dateiname($this->nachId($id)), 'rechnungen', 'buchungsbeleg', 'rechnung', $id, $r['datum'],
                 ['schlagwoerter' => ($gutschrift ? 'Gutschrift ' : 'Ausgangsrechnung ') . $nummer]);
             if ($eigene) {
                 $this->pdo->commit();
@@ -814,7 +834,7 @@ final class Rechnungen
         }
         $nummer = $w['nummer'];
         (new ERechnung($this->pdo, $this->orgId))->xml($id);
-        Archiv::ablegenFallsAktiv($this->pdo, $this->orgId, $this->pdf($id), $nummer . '.pdf', 'rechnungen', 'buchungsbeleg', 'rechnung', $id, $heute,
+        Archiv::ablegenFallsAktiv($this->pdo, $this->orgId, $this->pdf($id), self::dateiname($this->nachId($id)), 'rechnungen', 'buchungsbeleg', 'rechnung', $id, $heute,
             ['schlagwoerter' => 'Stornorechnung ' . $nummer]);
         return $id;
     }
@@ -942,7 +962,7 @@ final class Rechnungen
         }
         $vorgabe = $this->mailVorgabe($r);
         // Das Rechnungs-PDF zuerst, dahinter die Anhänge der Rechnung (null = alle)
-        $anhaenge = [['name' => $r['nummer'] . '.pdf', 'mime' => 'application/pdf', 'inhalt' => $this->pdf($id)],
+        $anhaenge = [['name' => self::dateiname($r), 'mime' => 'application/pdf', 'inhalt' => $this->pdf($id)],
             ...(new RechnungAnhaenge($this->pdo, $this->orgId))->fuerVersand($id, $anhangIds)];
         // E-Rechnung direkt hinter das PDF; fehlen Angaben (ERechnungFehlt), wird nichts gesendet. null = Einstellung am Kontakt
         $e = new ERechnung($this->pdo, $this->orgId);

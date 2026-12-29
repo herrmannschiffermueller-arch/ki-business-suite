@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 // Kontrollansicht eines eigenen Workflows: Vorschau je Schritt (offene Mailschritte mit Eingabefeldern), „Workflow ausführen“, „Verwerfen“.
-require __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/bootstrap.php';
 $ich = anmeldungPflicht();
 $eng = new WorkflowEngine(db(), $ich['org_id']);
 $id = (int)($_GET['id'] ?? 0);
@@ -43,6 +43,9 @@ $frage = $versendet ? 'Workflow jetzt ausführen? Dabei werden E-Mails versendet
 if (array_filter($lauf['schritte'], fn($s) => $s['typ'] === 'rechnung_stellen' && $s['status'] !== 'erledigt') !== []) {
     $frage .= ' Die Rechnung wird gestellt und ist danach unveränderlich.';
 }
+if (array_filter($lauf['schritte'], fn($s) => $s['typ'] === 'er_buchen' && $s['status'] !== 'erledigt') !== []) {
+    $frage .= ' Die Zahlung wird in die FIBU gebucht.';
+}
 $bezug = $lauf['bezug'];
 $titel = (string)$lauf['definition']['name'];
 $app = 'workflows';
@@ -52,6 +55,8 @@ require __DIR__ . '/../includes/kopf.php';
 $statusBadge = ['zu_pruefen' => 'badge-warn', 'erledigt' => 'badge-plus', 'fehler' => 'badge-minus'][$lauf['status']] ?? '';
 $schrittBadge = fn(string $s) => '<span class="badge ' . (['erledigt' => 'badge-plus', 'fehler' => 'badge-minus', 'geplant' => 'badge-akzent'][$s] ?? '') . '">' . e(Workflows::SCHRITT_STATUS[$s] ?? $s) . '</span>';
 $ausloeser = WorkflowDefinitionen::ausloeserName($lauf['definition']);
+// „In FIBU buchen“: Kontenlisten wie beim Bezahlen an der Eingangsrechnung
+$fibu = (new Ueberweisungen(db(), $ich['org_id']))->fibu();
 ?>
 <?php if ($fehler !== ''): ?><div class="hinweis hinweis-fehler mb-5" role="alert"><?= e($fehler) ?></div><?php endif; ?>
 <?php if ($lauf['status'] === 'zu_pruefen'): ?>
@@ -89,6 +94,8 @@ $ausloeser = WorkflowDefinitionen::ausloeserName($lauf['definition']);
                   $verweisUrl = url('bestellungen/ansehen.php', ['id' => (int)$s['verweis_id']]); $verweisText = 'Bestellung ansehen';
               } elseif ($s['status'] === 'erledigt' && $s['verweis_typ'] === 'projekt') {
                   $verweisUrl = url('projekte/ansehen.php', ['id' => (int)$s['verweis_id']]); $verweisText = 'Projekt ansehen';
+              } elseif ($s['status'] === 'erledigt' && $s['verweis_typ'] === 'eingangsrechnung') {
+                  $verweisUrl = url('eingangsrechnungen/ansehen.php', ['id' => (int)$s['verweis_id']]); $verweisText = 'Eingangsrechnung ansehen';
               } elseif ($s['status'] === 'erledigt' && $s['verweis_typ'] === 'rechnung') {
                   $verweisUrl = url('rechnungen/ansehen.php', ['id' => (int)$s['verweis_id']]); $verweisText = 'Rechnung ansehen';
               }
@@ -153,6 +160,32 @@ $ausloeser = WorkflowDefinitionen::ausloeserName($lauf['definition']);
                 <div><label class="label" for="wf-cverantw-<?= $nr ?>">Verantwortlich</label>
                   <select class="select" id="wf-cverantw-<?= $nr ?>" form="wf-ausfuehren" name="<?= $name ?>[verantwortlich_id]"><?= optionen((new WorkflowDefinitionen(db(), $ich['org_id']))->benutzerOptionen($m['verantwortlich_id'] === '' ? null : (int)$m['verantwortlich_id'], 'Wer ausführt'), (string)$m['verantwortlich_id']) ?></select></div>
                 <p class="hilfe sm:col-span-2">Kontakt ist der Empfänger; Phase „Neu“. Hat der Empfänger schon eine Chance aus einem Workflow, entsteht keine zweite.</p>
+              </div>
+            <?php elseif ($offen && $s['typ'] === 'er_buchen' && $s['status'] !== 'erledigt' && $fibu !== ''):
+              $m = $eingaben[$s['schritt']] ?? $s['eingabe'];
+              $nr = e($s['schritt']);
+              if ($fibu === 'euer') {
+                  $euer = new Euer(db(), $ich['org_id']);
+                  $kontenFelder = [
+                      'konto' => ['Geldkonto', array_column($euer->konten(true), 'name', 'id')],
+                      'kategorie' => ['Ausgabenkategorie', array_column(array_filter($euer->kategorien('ausgabe', true), fn($k) => !Euer::istUstKategorie('ausgabe', $k['name'])), 'name', 'id')],
+                  ];
+              } else {
+                  $zk = (new Eingangsrechnungen(db(), $ich['org_id']))->zahlungsKonten();
+                  $liste = fn(array $konten) => array_combine(array_column($konten, 'nummer'), array_map(fn($k) => $k['nummer'] . ' ' . $k['bezeichnung'], $konten));
+                  $kontenFelder = ['aufwand' => ['Aufwandskonto', $liste($zk['aufwand'])], 'geld' => ['Bank- oder Kassenkonto', $liste($zk['geld'])]];
+                  // Wie beim Bezahlen: die Bank ist vorgewählt
+                  if (($m['geld'] ?? '') === '') {
+                      $m['geld'] = Kontenrahmen::konto(Kontenrahmen::fuerOrgId(db(), $ich['org_id']), 'bank');
+                  }
+              }
+            ?>
+              <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                <?php foreach ($kontenFelder as $feld => [$label, $werte]): ?>
+                  <div><label class="label" for="wf-<?= $feld . '-' . $nr ?>"><?= e($label) ?></label>
+                    <select class="select" id="wf-<?= $feld . '-' . $nr ?>" form="wf-ausfuehren" name="eingaben[<?= $nr ?>][<?= $feld ?>]"><option value="">– wählen –</option><?= optionen($werte, (string)($m[$feld] ?? '')) ?></select></div>
+                <?php endforeach; ?>
+                <p class="hilfe sm:col-span-2">Gebucht wird erst, wenn ihr unten „Workflow ausführen“ klickt.</p>
               </div>
             <?php elseif ($geplant && trim((string)$s['vorschau']) !== ''): ?>
               <div class="mt-3 rounded-lg border border-linie bg-papier p-4 text-sm">

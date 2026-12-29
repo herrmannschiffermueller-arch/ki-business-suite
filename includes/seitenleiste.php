@@ -13,7 +13,8 @@ function seitenleisteZaehler(array $ich): array
 {
     $org = $ich['org'];
     $zaehler = ['workflows/index.php' => [(Workflows::chanceGewonnenAktiv($org) ? (new Workflows(db(), $ich['org_id']))->anzahlOffen() : 0)
-        + (new WorkflowEngine(db(), $ich['org_id']))->anzahlOffen($org), 'warn']];
+        + (new WorkflowEngine(db(), $ich['org_id']))->anzahlOffen($org)
+        + (new PosteingangWorkflow(db(), $ich['org_id']))->anzahlOffen((int)$ich['benutzer_id']), 'warn']];
     if (appAn('rechnungen')) {
         $zaehler['rechnungen/index.php'] = [(int)(new Rechnungen(db(), $ich['org_id']))->kennzahlen()['ueberfaellig_anzahl'], 'minus'];
     }

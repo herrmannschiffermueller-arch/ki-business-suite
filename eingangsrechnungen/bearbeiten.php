@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/bootstrap.php';
 $ich = anmeldungPflicht();
 $orgId = $ich['org_id'];
 $er = new Eingangsrechnungen(db(), $orgId);
@@ -16,10 +16,10 @@ $w = $r ? [
     'netto' => Geld::format((int)$r['netto_cent']), 'ust_satz' => $r['ust_satz'], 'brutto' => Geld::format((int)$r['brutto_cent']),
     'netto_19' => '', 'brutto_19' => '', 'netto_7' => '', 'brutto_7' => '', 'netto_0' => '',
     'skonto_prozent' => (float)$r['skonto_prozent'] > 0 ? str_replace('.', ',', (string)(float)$r['skonto_prozent']) : '', 'skonto_tage' => (int)$r['skonto_tage'] > 0 ? $r['skonto_tage'] : '',
-    'rohtext' => (string)$r['rohtext'], 'notiz' => (string)$r['notiz'],
+    'rohtext' => (string)$r['rohtext'], 'notiz' => (string)$r['notiz'], 'iban' => (string)$r['iban'],
 ] : ['kontakt_id' => (int)($_GET['lieferant'] ?? 0), 'angebot_id' => '', 'bestellung_id' => '', 'rechnungsnummer' => '', 'datum' => date('Y-m-d'), 'faellig' => '', 'netto' => '', 'ust_satz' => '19', 'brutto' => '',
     'netto_19' => '', 'brutto_19' => '', 'netto_7' => '', 'brutto_7' => '', 'netto_0' => '',
-    'skonto_prozent' => '', 'skonto_tage' => '', 'rohtext' => '', 'notiz' => ''];
+    'skonto_prozent' => '', 'skonto_tage' => '', 'rohtext' => '', 'notiz' => '', 'iban' => ''];
 // Mehrere Sätze: Die Felder je Satz sind gefüllt, die Einzelfelder bleiben leer
 if ($r !== null && $r['steuer'] !== null) {
     $w['netto'] = $w['brutto'] = '';
@@ -65,6 +65,9 @@ $treffer = 0;
 $neuerLieferant = null;
 $vettern = [];
 $andererName = '';
+// Neue Lieferanten (auch die Rolle für einen vorhandenen Kontakt) nur mit der App „Lieferanten“
+$darfAnlegen = appAn('lieferanten');
+$ohneRecht = '';
 if ($rechnung !== null) {
     $vorlage = $uebernahme->formular($rechnung);
     $treffer = $vorlage['kontakt_id'];
@@ -73,7 +76,9 @@ if ($rechnung !== null) {
         $w = array_merge($w, $vorlage, ['kontakt_id' => $istLieferant ? $treffer : 0]);
     }
     // Angeboten wird: den Kontakt ohne Rolle übernehmen oder den Lieferanten neu anlegen (beides erst beim Speichern)
-    if (!$istLieferant && ($treffer > 0 || trim($rechnung['lieferant']['name']) !== '')) {
+    if (!$istLieferant && !$darfAnlegen) {
+        $ohneRecht = ERechnungUebernahme::kurz(trim($rechnung['lieferant']['name']));
+    } elseif (!$istLieferant && ($treffer > 0 || trim($rechnung['lieferant']['name']) !== '')) {
         $neuerLieferant = $treffer > 0 ? (new Kontakte(db(), $orgId))->nachId($treffer) : $uebernahme->stammdaten($rechnung['lieferant']);
         $vettern = $uebernahme->namensvettern($rechnung['lieferant']);
     }
@@ -95,6 +100,10 @@ if (istPost()) {
             }
             $text = (string)($_POST['rohtext'] ?? '');
             $gefunden = $kiDa ? (new EinkaufAgent(db(), $orgId))->rechnungAuslesen($text) : Eingangsrechnungen::auslesen($text);
+            // Die eigene IBAN (z. B. beim Lastschrifteinzug) ist nie der Empfänger
+            if (isset($gefunden['iban']) && ($gefunden['iban'] = $er->fremdeIban($gefunden['iban'])) === '') {
+                unset($gefunden['iban']);
+            }
             if ($gefunden === []) {
                 throw new EingabeFehler('Aus dem Text konnten keine Angaben gelesen werden. Bitte von Hand eintragen.');
             }
@@ -110,6 +119,9 @@ if (istPost()) {
         } else {
             if ($dateiId > 0 && $datei === null) {
                 throw new EingabeFehler('Die Rechnungsdatei gibt es nicht mehr. Bitte die Rechnung neu hochladen.');
+            }
+            if (isset($_POST['lieferant_neu']) && !$darfAnlegen && (int)$w['kontakt_id'] === 0) {
+                throw new EingabeFehler('Die App „Lieferanten“ ist für dich nicht freigeschaltet – wähle einen vorhandenen Lieferanten oder wende dich an euren Administrator.');
             }
             $daten = $w;
             db()->beginTransaction();
@@ -199,8 +211,13 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
 <?php if ($r === null && ($erkannt['ablehnung'] ?? '') !== ''): ?><div class="hinweis hinweis-fehler mb-5 max-w-3xl break-words" role="alert">Die E-Rechnung wurde nicht übernommen. <?= e($erkannt['ablehnung']) ?></div><?php endif; ?>
 <?php foreach ($rechnung !== null ? $uebernahme->hinweise($rechnung) : [] as $hinweis): ?><div class="hinweis hinweis-fehler mb-5 max-w-3xl" role="note"><?= e($hinweis) ?></div><?php endforeach; ?>
 <?php foreach ($vettern as $v): ?><div class="hinweis hinweis-fehler mb-5 max-w-3xl break-words" role="alert">Unter den Kontakten gibt es „<?= e(ERechnungUebernahme::kurz($v['name'])) ?>“ mit der USt-ID <?= e(ERechnungUebernahme::kurz($v['ust_id'])) ?>, die Datei nennt <?= e(ERechnungUebernahme::kurz($neuerLieferant['ust_id'] !== '' ? $neuerLieferant['ust_id'] : $rechnung['lieferant']['ust_id'])) ?>. Ist es dieselbe Firma, wähle sie bei „Lieferant“ aus; sonst setze das Häkchen, um einen neuen Lieferanten anzulegen.</div><?php endforeach; ?>
+<?php // Neue Rechnung ohne Datei: den Upload gleich hier anbieten
+if ($r === null && $datei === null && $erkannt === null) {
+    require __DIR__ . '/_upload.php';
+} ?>
+<?php if ($ohneRecht !== ''): ?><div class="hinweis mb-5 max-w-3xl break-words" role="note">„<?= e($ohneRecht) ?>“ ist noch kein Lieferant. Anlegen kann ihn nur, wer die App „Lieferanten“ nutzen darf.</div><?php endif; ?>
 <?php if ($auswahl === [] && ($r !== null || $erkannt === null)): ?>
-  <p class="hinweis max-w-3xl">Es gibt noch keine Lieferanten. <a href="<?= e(url('lieferanten/bearbeiten.php')) ?>">Lege zuerst einen Lieferanten an.</a></p>
+  <p class="hinweis max-w-3xl">Es gibt noch keine Lieferanten. <?php if ($darfAnlegen): ?><a href="<?= e(url('lieferanten/bearbeiten.php')) ?>">Lege zuerst einen Lieferanten an.</a><?php else: ?>Anlegen kann sie nur, wer die App „Lieferanten“ nutzen darf.<?php endif; ?></p>
 <?php else: ?>
 <form method="post" class="karte max-w-3xl">
   <?= csrfFeld() ?>
@@ -214,7 +231,7 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
         <span class="hilfe"><?= $kiDa ? 'Die KI liest die Eckdaten aus; du prüfst sie.' : 'Ohne KI-Modell erkennt eine Mustersuche die Eckdaten; du prüfst sie.' ?></span></div><?php endif; ?>
     </div>
     <div class="sm:col-span-3"><label class="label" for="f-kontakt">Lieferant *</label><select class="select" id="f-kontakt" name="kontakt_id"<?= $neuerLieferant === null ? ' required' : '' ?>><option value="">– wählen –</option><?= optionen($auswahl, (int)$w['kontakt_id']) ?></select>
-      <?php if ($auswahl === [] && $neuerLieferant === null): ?><p class="hilfe mt-1">Es gibt noch keine Lieferanten. <a href="<?= e(url('lieferanten/bearbeiten.php')) ?>">Lieferant anlegen</a></p><?php endif; ?></div>
+      <?php if ($auswahl === [] && $neuerLieferant === null && $darfAnlegen): ?><p class="hilfe mt-1">Es gibt noch keine Lieferanten. <a href="<?= e(url('lieferanten/bearbeiten.php')) ?>">Lieferant anlegen</a></p><?php endif; ?></div>
     <div class="sm:col-span-3"><?= $feld('rechnungsnummer', 'Rechnungsnummer des Lieferanten', 'maxlength="60" aria-describedby="nummer-hilfe"') ?>
       <p class="hilfe mt-1" id="nummer-hilfe"><?= $r ? 'Eure Nummer: ' . e((string)$r['er_nummer']) . '.' : 'Eure eigene Nummer (ER-00001-Jahr) wird beim Speichern automatisch vergeben.' ?> An der Nummer des Lieferanten erkennt die Suite doppelte Rechnungen.</p></div>
     <?php if ($neuerLieferant !== null): ?>
@@ -250,6 +267,7 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
     </details>
     <div class="sm:col-span-3"><?= $feld('skonto_prozent', 'Skonto in %', 'inputmode="decimal"') ?></div>
     <div class="sm:col-span-3"><?= $feld('skonto_tage', 'Skonto bei Zahlung binnen (Tage)', 'inputmode="numeric"') ?></div>
+    <div class="sm:col-span-6"><?= $feld('iban', 'IBAN des Zahlungsempfängers', 'maxlength="42" autocomplete="off"') ?></div>
     <div class="sm:col-span-6"><label class="label" for="f-angebot">Zugehöriges Angebot (für den Preisabgleich)</label><select class="select" id="f-angebot" name="angebot_id"><option value="">– keins –</option><?= optionen($angebote, (int)$w['angebot_id']) ?></select>
       <p class="hilfe mt-1">Zur Auswahl stehen die erhaltenen Angebote des Lieferanten aus „Anfragen“. Nach einer Lieferantenwahl Seite per <?= $erkannt === null ? '„Auslesen“ oder ' : '' ?>Speichern aktualisieren.</p></div>
     <?php if (appAn('bestellungen')): ?><div class="sm:col-span-6"><label class="label" for="f-bestellung">Zugehörige Bestellung (für den 3-Wege-Abgleich)</label><select class="select" id="f-bestellung" name="bestellung_id"><option value="">– keine –</option><?= optionen($bestellungen, (int)$w['bestellung_id']) ?></select></div><?php endif; ?>

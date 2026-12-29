@@ -43,7 +43,7 @@ $pdf = $rech->pdf($sid);
 pruefe(str_contains($pdf, 'Stornorechnung') && str_contains($pdf, '238,00') && !str_contains($pdf, '-238,00') && str_contains($pdf, $nr), 'PDF: Stornorechnung mit positiven Beträgen');
 $archiv = array_column((new Archiv($pdo, $o))->zuBezug('rechnung', $sid), 'dateiname');
 sort($archiv);
-pruefe($archiv === [$s['nummer'] . '.pdf', $s['nummer'] . '.xml'], 'PDF und XML im Archiv');
+pruefe($archiv === [Rechnungen::dateiname($s), Rechnungen::dateiname($s, 'xml')], 'PDF und XML im Archiv');
 erwarteFehler(fn() => $rech->bezahlt($sid, date('Y-m-d')), 'offene', 'Stornorechnung lässt sich nicht bezahlen');
 erwarteFehler(fn() => $rech->stornieren($sid), 'offene', 'Stornorechnung lässt sich nicht stornieren');
 
@@ -54,7 +54,7 @@ MarketingMail::$abfangen = function (array $m) use (&$mails): void {
     $mails[] = $m;
 };
 $rech->perMailSenden($sid, $mv['an'], $mv['betreff'], $mv['text'], $admin, 'Admin');
-pruefe(array_column($mails[0]['anhaenge'], 'name') === [$s['nummer'] . '.pdf', $s['nummer'] . '.xml'], 'Stornorechnung geht mit XML raus');
+pruefe(array_column($mails[0]['anhaenge'], 'name') === [Rechnungen::dateiname($s), Rechnungen::dateiname($s, 'xml')], 'Stornorechnung geht mit XML raus');
 pruefe($rech->nachId($sid)['status'] === 'storniert' && $rech->nachId($sid)['versendet_am'] !== null, 'Versand vermerkt, Status bleibt');
 MarketingMail::$abfangen = null;
 
@@ -72,4 +72,4 @@ pruefe(str_contains($xg, '<ram:TypeCode>380</ram:TypeCode>') && str_contains($xg
 $zip = tempnam(sys_get_temp_dir(), "kbs");
 $namen = (new OrgExport($pdo, $o))->zipSchreiben($zip)['rechnungen'];
 unlink($zip);
-pruefe(in_array('rechnungen-pdf/' . $s['nummer'] . '.pdf', $namen, true) && in_array('rechnungen-pdf/' . $nr . '_storniert.pdf', $namen, true), 'Export: Stornorechnung ohne Zusatz');
+pruefe(in_array('rechnungen-pdf/' . Rechnungen::dateiname($s), $namen, true) && in_array('rechnungen-pdf/' . substr(Rechnungen::dateiname($rech->nachId($id)), 0, -4) . '_storniert.pdf', $namen, true), 'Export: Stornorechnung ohne Zusatz');

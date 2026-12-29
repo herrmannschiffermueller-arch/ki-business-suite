@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 // Kontrollansicht des festen Workflows „Rechnung hochladen“: Werte prüfen und ändern, Lieferant wählen, „Workflow ausführen“.
-require __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/bootstrap.php';
 $ich = anmeldungPflicht();
 if (!WorkflowRechnungHochladen::aktiv($ich['org'])) {
     flash('Der Workflow „Rechnung hochladen“ braucht die App „Eingangsrechnungen“.', 'fehler');
@@ -20,15 +20,25 @@ $eingabe = null;
 if (istPost()) {
     csrfPruefen();
     try {
+        // Abgeschickte Felder merken: Bei einem Fehler stehen sie wieder im Formular
+        if (in_array($_POST['aktion'] ?? '', ['ausfuehren', 'lieferant_anlegen'], true)) {
+            $eingabe = ['kontakt_id' => (int)($_POST['kontakt_id'] ?? 0)];
+            foreach (WorkflowRechnungHochladen::FELDER as $f) {
+                $eingabe[$f] = trim((string)($_POST[$f] ?? ''));
+            }
+        }
         switch ($_POST['aktion'] ?? '') {
             case 'ausfuehren':
-                $eingabe = ['kontakt_id' => (int)($_POST['kontakt_id'] ?? 0)];
-                foreach (WorkflowRechnungHochladen::FELDER as $f) {
-                    $eingabe[$f] = trim((string)($_POST[$f] ?? ''));
-                }
                 $wf->ausfuehren($id, $eingabe, $ich['benutzer_id']);
                 $nachher = $wf->lauf($id);
                 flash($nachher['status'] === 'erledigt' ? 'Workflow ausgeführt – die Eingangsrechnung ist eingetragen.' : 'Der Workflow wurde angehalten – bitte den markierten Schritt prüfen.', $nachher['status'] === 'erledigt' ? 'ok' : 'fehler');
+                umleiten('workflows/rechnung-hochladen.php', ['id' => $id]);
+            case 'lieferant_anlegen':
+                if (!appAn('lieferanten')) {
+                    throw new EingabeFehler('Die App „Lieferanten“ ist für dich nicht freigeschaltet – wähle einen vorhandenen Lieferanten oder wende dich an euren Administrator.');
+                }
+                $wf->lieferantAnlegen($id, $_POST);
+                flash('Lieferant angelegt bzw. zugeordnet und vorgewählt. Prüfe die Werte und klicke dann „Workflow ausführen“.');
                 umleiten('workflows/rechnung-hochladen.php', ['id' => $id]);
             case 'neu_auslesen':
                 if ($lauf['status'] !== 'zu_pruefen' || $lauf['schritte']['auslesen']['status'] === 'erledigt') {
@@ -58,6 +68,11 @@ $lief = $wf->lieferanten((string)($lauf['werte']['lieferant'] ?? ''));
 $gewaehlt = (int)($w['kontakt_id'] ?? 0) > 0 ? (int)$w['kontakt_id'] : $lief['vorschlag'];
 $rechnung = $lauf['schritte']['eintragen']['verweis_typ'] === 'er' ? (int)$lauf['schritte']['eintragen']['verweis_id'] : 0;
 $ausgelesen = $lauf['schritte']['auslesen']['status'] === 'erledigt';
+// Neuer Lieferant wird angeboten, solange keiner gewählt ist und die KI einen Namen gelesen hat
+$darfAnlegen = appAn('lieferanten');
+$neu = $eintragbar && $darfAnlegen && $gewaehlt === 0 ? WorkflowRechnungHochladen::lieferantAngaben($lauf['werte']) : [];
+$vettern = $neu === [] ? [] : (new ERechnungUebernahme(db(), $ich['org_id']))->namensvettern(['name' => $neu['firmenname'], 'ust_id' => $neu['ust_id'] ?? '']);
+$ausfuehrenFrage = 'Workflow jetzt ausführen? Die Eingangsrechnung wird eingetragen und die Datei zugeordnet' . (appAn('archiv') ? ' und im Archiv abgelegt' : '') . '.';
 
 $titel = WorkflowRechnungHochladen::NAME;
 $app = 'workflows';
@@ -96,9 +111,11 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
 <?php endif; ?>
 
 <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-  <section class="karte">
+  <section class="karte min-w-0">
     <div class="karte-kopf"><h2 class="karte-titel">Schritte</h2><span class="badge <?= $statusBadge ?>"><?= e(Workflows::STATUS[$lauf['status']]) ?></span></div>
-    <form method="post" id="wf-form"><?= csrfFeld() ?><input type="hidden" name="aktion" value="ausfuehren">
+    <form method="post" id="wf-form"><?= csrfFeld() ?>
+    <?php // Erster Absende-Knopf im Formular: Die Eingabetaste führt aus und legt nie nebenbei einen Lieferanten an ?>
+    <?php if ($eintragbar): ?><button class="sr-only" name="aktion" value="ausfuehren" tabindex="-1" aria-hidden="true" data-bestaetigen="<?= e($ausfuehrenFrage) ?>">Workflow ausführen</button><?php endif; ?>
     <ol class="p-5">
       <?php $nr = 0; foreach ($lauf['schritte'] as $schritt => $s): $nr++; $letzter = $nr === count($lauf['schritte']); $geplant = $s['status'] === 'geplant'; ?>
         <li class="relative flex gap-4 <?= $letzter ? '' : 'pb-7' ?>">
@@ -120,8 +137,20 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
                 <label class="label" for="wf-kontakt">Lieferant *</label>
                 <select class="select" id="wf-kontakt" name="kontakt_id" required><option value="">– wählen –</option><?= optionen($lief['auswahl'], $gewaehlt) ?></select>
                 <p class="hilfe mt-1"><?php if (isset($lauf['werte']['lieferant'])): ?>Die KI hat „<?= e($lauf['werte']['lieferant']) ?>“ gelesen<?= $lief['vorschlag'] > 0 ? ' und den passenden Lieferanten vorgewählt' : ' – dazu gibt es noch keinen Lieferanten' ?>.<?php else: ?>Wähle den Lieferanten, der die Rechnung ausgestellt hat.<?php endif; ?>
-                  <?php if ($lief['vorschlag'] === 0): ?><a href="<?= e(url('lieferanten/bearbeiten.php')) ?>" target="_blank" rel="noopener">Lieferanten anlegen</a> (öffnet in neuem Tab), dann diese Seite neu laden.<?php endif; ?></p>
+                  <?php if ($lief['vorschlag'] === 0 && !$darfAnlegen): ?> Neue Lieferanten kann nur anlegen, wer die App „Lieferanten“ nutzen darf.<?php elseif ($lief['vorschlag'] === 0): ?><a href="<?= e(url('lieferanten/bearbeiten.php')) ?>" target="_blank" rel="noopener">Selbst anlegen</a> (öffnet in neuem Tab), dann diese Seite neu laden.<?php endif; ?></p>
               </div>
+              <?php if ($neu !== []): ?>
+                <div class="mt-3 max-w-md rounded-lg border border-linie bg-papier p-4 text-sm">
+                  <p class="font-medium text-tinte">Neuer Lieferant laut Rechnung</p>
+                  <dl class="mt-2 space-y-1">
+                    <?php foreach (['firmenname' => 'Name', 'strasse' => 'Straße', 'plz' => 'PLZ', 'ort' => 'Ort', 'land' => 'Land', 'ust_id' => 'USt-ID', 'email' => 'E-Mail', 'telefon' => 'Telefon', 'fax' => 'Fax', 'website' => 'Website'] as $f => $name): if (($neu[$f] ?? '') === '') { continue; } ?>
+                      <div class="sm:flex sm:gap-3"><dt class="shrink-0 text-leise sm:w-20"><?= e($name) ?></dt><dd class="min-w-0 break-words text-tinte"><?= e($neu[$f]) ?></dd></div>
+                    <?php endforeach; ?>
+                  </dl>
+                  <?php foreach ($vettern as $v): ?><p class="hinweis hinweis-fehler mt-3 break-words">Unter den Kontakten gibt es schon „<?= e($v['name']) ?>“ mit der USt-ID <?= e($v['ust_id']) ?>. Ist es dieselbe Firma, lege keinen neuen Lieferanten an.</p><?php endforeach; ?>
+                  <button class="btn btn-rand mt-3" name="aktion" value="lieferant_anlegen" formnovalidate data-bestaetigen="Lieferant „<?= e($neu['firmenname']) ?>“ mit diesen Angaben anlegen?">Lieferant anlegen</button>
+                </div>
+              <?php endif; ?>
             <?php endif; ?>
 
             <?php if ($schritt === 'eintragen' && $eintragbar): ?>
@@ -135,6 +164,7 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
                 <div class="sm:col-span-3"><?= $feld('brutto', 'Brutto in € (oder Netto genügt)', 'inputmode="decimal"') ?></div>
                 <div class="sm:col-span-3"><?= $feld('skonto_prozent', 'Skonto in %', 'inputmode="decimal"') ?></div>
                 <div class="sm:col-span-3"><?= $feld('skonto_tage', 'Skonto bei Zahlung binnen (Tage)', 'inputmode="numeric"') ?></div>
+                <div class="sm:col-span-6"><?= $feld('iban', 'IBAN des Zahlungsempfängers', 'maxlength="42" autocomplete="off"') ?></div>
               </div>
               <p class="hilfe mt-2">Die Rechnung entsteht mit Status „Erfasst“ und bekommt automatisch eure nächste Nummer (ER-00001-Jahr). Dublette, Abweichung vom Angebot und Skonto prüft die Eingangsrechnung danach wie gewohnt.</p>
             <?php endif; ?>
@@ -150,7 +180,7 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
       <div class="flex flex-wrap items-center justify-between gap-3 border-t border-linie px-5 py-4">
         <button form="wf-verwerfen" class="btn btn-geist" data-bestaetigen="Workflow verwerfen? <?= $belegt > 0 ? 'Rechnung und Datei bleiben.' : 'Die hochgeladene Datei wird gelöscht.' ?>">Verwerfen</button>
         <?php if ($eintragbar): ?>
-        <button class="btn btn-primaer" data-bestaetigen="Workflow jetzt ausführen? Die Eingangsrechnung wird eingetragen und die Datei zugeordnet<?= appAn('archiv') ? ' und im Archiv abgelegt' : '' ?>."><?= $lauf['status'] === 'fehler' ? 'Erneut versuchen' : 'Workflow ausführen' ?></button>
+        <button class="btn btn-primaer" name="aktion" value="ausfuehren" data-bestaetigen="<?= e($ausfuehrenFrage) ?>"><?= $lauf['status'] === 'fehler' ? 'Erneut versuchen' : 'Workflow ausführen' ?></button>
         <?php endif; ?>
       </div>
     <?php endif; ?>

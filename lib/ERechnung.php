@@ -164,7 +164,7 @@ final class ERechnung
 
     public function dateiname(array $r): string
     {
-        return $r['nummer'] . '.xml';
+        return Rechnungen::dateiname($r, 'xml');
     }
 
     /** Absender- und Empfängerdaten, wie sie heute in den Stammdaten stehen. */

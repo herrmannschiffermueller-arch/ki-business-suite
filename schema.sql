@@ -164,6 +164,7 @@ CREATE TABLE IF NOT EXISTS kbs_kontakte (
   `website` TEXT NOT NULL,
   `ust_id` TEXT NOT NULL,
   `kontaktperson` TEXT NULL,                  -- Ansprechpartner eines Lieferanten, so wie er in der Anrede steht
+  `iban` TEXT NULL,                           -- Bankverbindung eines Lieferanten für Überweisungen
   kunde TINYINT(1) NOT NULL DEFAULT 0,
   lieferant TINYINT(1) NOT NULL DEFAULT 0,
   partner TINYINT(1) NOT NULL DEFAULT 0,
@@ -1275,6 +1276,7 @@ CREATE TABLE IF NOT EXISTS kbs_einkauf_eingangsrechnungen (
   dp_buchung_id INT UNSIGNED NULL DEFAULT NULL,
   `rohtext` TEXT NULL,
   `notiz` TEXT NULL,
+  `iban` TEXT NULL,                             -- Konto des Zahlungsempfängers laut Rechnung
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_kbs_einkauf_er_nummer (org_id, er_nummer),
@@ -1301,6 +1303,43 @@ CREATE TABLE IF NOT EXISTS kbs_einkauf_er_dateien (
   KEY idx_kbs_er_datei (org_id, rechnung_id),
   CONSTRAINT fk_kbs_er_datei_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
   CONSTRAINT fk_kbs_er_datei_rechnung FOREIGN KEY (rechnung_id) REFERENCES kbs_einkauf_eingangsrechnungen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Überweisungen an Lieferanten: Betrag, IBAN, Empfänger und Zweck sind beim Vorbereiten festgeschrieben. Bewusst ohne
+-- Fremdschlüssel auf Rechnung und Benutzer: nach einem Zurückspielen bleiben Zeilen ohne Rechnung sichtbar (Schutz vor Doppelzahlung).
+CREATE TABLE IF NOT EXISTS kbs_einkauf_ueberweisungen (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  rechnung_id INT UNSIGNED NOT NULL,
+  datei_id INT UNSIGNED NULL DEFAULT NULL,
+  betrag_cent BIGINT UNSIGNED NOT NULL,
+  `iban` TEXT NOT NULL,
+  `empfaenger` TEXT NOT NULL,
+  `zweck` TEXT NOT NULL,
+  iban_quelle ENUM('rechnung','lieferant') NOT NULL,
+  weg ENUM('qr','datei') NULL DEFAULT NULL,
+  status ENUM('offen','ausgefuehrt','verworfen') NOT NULL DEFAULT 'offen',
+  angelegt_von INT UNSIGNED NOT NULL,
+  angelegt_am DATETIME NOT NULL,
+  ausgefuehrt_am DATE NULL DEFAULT NULL,
+  bestaetigt_von INT UNSIGNED NULL DEFAULT NULL,
+  gebucht_am DATETIME NULL DEFAULT NULL,
+  konten VARCHAR(100) NULL DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_ueberweisung (org_id, rechnung_id),
+  CONSTRAINT fk_kbs_ueberweisung_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kbs_einkauf_ueberweisungsdateien (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  msg_id VARCHAR(35) NOT NULL,
+  `inhalt` MEDIUMTEXT NOT NULL,
+  erstellt_am DATETIME NOT NULL,
+  erstellt_von INT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_ueberweisungsdatei (org_id),
+  CONSTRAINT fk_kbs_ueberweisungsdatei_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------- Einkauf: Bestellwesen ----------

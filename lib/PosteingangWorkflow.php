@@ -3,8 +3,9 @@ declare(strict_types=1);
 
 /**
  * Workflow „Stichwort im Posteingang“: Taucht eines der Suchwörter in Betreff oder Text einer neu eingegangenen Mail auf,
- * geht ohne weitere Prüfung eine Nachricht an eine feste Adresse (Entwurf
- * docs/superpowers/specs/2026-12-12-kbs-posteingang-workflow-design.md). Geprüft wird per Cron (bin/workflow-posteingang.php).
+ * entsteht ein Treffer mit der fertigen Nachricht an eine feste Adresse. Gesendet wird erst, wenn ein Berechtigter sie auf der
+ * Seite angesehen und freigegeben hat (Entwurf docs/superpowers/specs/2026-12-12-kbs-posteingang-workflow-design.md, Freigabe seit
+ * 2026-12-29). Geprüft wird per Cron (bin/workflow-posteingang.php).
  *
  * Rechte wie am Postfach: Regeln für das eigene Firmenpostfach ('eigen') sieht und ändert nur ihr Besitzer, Regeln für das
  * Postfach der Organisation ('firma') jeder, der dieses Postfach lesen darf (Administratoren und freigegebene Benutzer).
@@ -14,7 +15,7 @@ final class PosteingangWorkflow
     public const POSTFAECHER = ['firma' => 'Postfach der Organisation', 'eigen' => 'Mein Firmenpostfach'];
     public const PLATZHALTER = ['{absender}' => 'Absender der gefundenen Mail', '{betreff}' => 'deren Betreff',
         '{datum}' => 'Eingangsdatum', '{suchwort}' => 'gefundener Begriff'];
-    public const STATUS = ['offen' => 'wird gesendet', 'gesendet' => 'gesendet', 'fehler' => 'Fehler', 'uebersprungen' => 'übersprungen'];
+    public const STATUS = ['offen' => 'wartet auf Freigabe', 'gesendet' => 'gesendet', 'fehler' => 'Fehler', 'uebersprungen' => 'verworfen'];
     public const JE_TAG = 20;
     public const MAX_BEGRIFFE = 20;
     private const JE_LAUF = 200;
@@ -175,12 +176,63 @@ final class PosteingangWorkflow
             return [];
         }
         $stmt = $this->pdo->prepare('SELECT * FROM kbs_posteingang_treffer WHERE org_id = ? AND regel_id IN (' . implode(',', array_map('intval', array_keys($namen))) . ")
-            ORDER BY status = 'fehler' DESC, id DESC LIMIT " . max(1, $grenze));
+            ORDER BY status = 'offen' DESC, status = 'fehler' DESC, id DESC LIMIT " . max(1, $grenze));
         $stmt->execute([$this->orgId]);
         return array_map(static fn(array $t): array => $t + ['regel_name' => (string)$namen[$t['regel_id']]], $stmt->fetchAll());
     }
 
-    public function erneutSenden(int $trefferId, int $benutzerId, ?string $heute = null): void
+    /** Wartende Treffer der für den Benutzer sichtbaren Regeln. */
+    public function anzahlOffen(int $benutzerId): int
+    {
+        $ids = array_map('intval', array_column($this->regeln($benutzerId), 'id'));
+        if ($ids === []) {
+            return 0;
+        }
+        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM kbs_posteingang_treffer WHERE org_id = ? AND status = \'offen\' AND regel_id IN (' . implode(',', $ids) . ')');
+        $stmt->execute([$this->orgId]);
+        return (int)$stmt->fetchColumn();
+    }
+
+    /** Die Nachricht, wie sie bei Freigabe rausgeht. @return array{an:string, betreff:string, text:string} */
+    public function vorschau(int $trefferId, int $benutzerId): array
+    {
+        [$r, $t] = $this->trefferMitRegel($trefferId, $benutzerId);
+        return $this->inhalt($r, $t);
+    }
+
+    /** Sendet die Nachricht eines wartenden Treffers. */
+    public function freigeben(int $trefferId, int $benutzerId, ?string $heute = null): void
+    {
+        [$r, $t] = $this->trefferMitRegel($trefferId, $benutzerId);
+        $heute ??= date('Y-m-d');
+        if ($this->heuteGesendet((int)$r['id'], $heute) >= self::JE_TAG) {
+            throw new EingabeFehler('Obergrenze von ' . self::JE_TAG . ' Nachrichten am Tag erreicht – morgen wieder freigeben.');
+        }
+        // Den Treffer beanspruchen: Ein doppelter Klick sendet nicht zweimal
+        $this->beanspruchen($trefferId, 'fehler', 'Versand begonnen, Ergebnis unbekannt – bitte vor dem erneuten Senden im Ordner „Gesendet“ nachsehen.');
+        $fehler = $this->senden($r, $t, $heute);
+        if ($fehler !== null) {
+            throw new EingabeFehler('Nicht gesendet: ' . $fehler);
+        }
+    }
+
+    public function verwerfen(int $trefferId, int $benutzerId): void
+    {
+        $this->trefferMitRegel($trefferId, $benutzerId);
+        $this->beanspruchen($trefferId, 'uebersprungen', 'Von Hand verworfen.');
+    }
+
+    private function beanspruchen(int $trefferId, string $status, string $meldung): void
+    {
+        $stmt = $this->pdo->prepare("UPDATE kbs_posteingang_treffer SET status = ?, meldung = ? WHERE id = ? AND org_id = ? AND status = 'offen'");
+        $stmt->execute([$status, Tresor::zu($this->orgId, $meldung), $trefferId, $this->orgId]);
+        if ($stmt->rowCount() !== 1) {
+            throw new EingabeFehler('Dieser Treffer wartet nicht mehr auf Freigabe.');
+        }
+    }
+
+    /** @return array{0:array,1:array} Regel und Treffer, wenn der Benutzer beide sehen darf */
+    private function trefferMitRegel(int $trefferId, int $benutzerId): array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM kbs_posteingang_treffer WHERE id = ? AND org_id = ?');
         $stmt->execute([$trefferId, $this->orgId]);
@@ -189,6 +241,12 @@ final class PosteingangWorkflow
         if (!$t || $r === null) {
             throw new EingabeFehler('Treffer nicht gefunden.');
         }
+        return [$r, $t];
+    }
+
+    public function erneutSenden(int $trefferId, int $benutzerId, ?string $heute = null): void
+    {
+        [$r, $t] = $this->trefferMitRegel($trefferId, $benutzerId);
         if ($t['status'] !== 'fehler') {
             throw new EingabeFehler('Nur fehlgeschlagene Nachrichten lassen sich erneut senden.');
         }
@@ -201,12 +259,12 @@ final class PosteingangWorkflow
     // ---------- Prüfen und Senden ----------
 
     /**
-     * Prüft alle eingeschalteten Regeln aller freigegebenen Organisationen (Cron). Überlappende Läufe schließt eine Sperre aus.
-     * @return array{regeln:int, gesendet:int, fehler:int}
+     * Prüft alle eingeschalteten Regeln aller freigegebenen Organisationen (Cron) und legt Treffer an; gesendet wird nichts.
+     * Überlappende Läufe schließt eine Sperre aus. @return array{regeln:int, neu:int, fehler:int}
      */
     public static function lauf(PDO $pdo, ?string $heute = null): array
     {
-        $erg = ['regeln' => 0, 'gesendet' => 0, 'fehler' => 0];
+        $erg = ['regeln' => 0, 'neu' => 0, 'fehler' => 0];
         if ((int)$pdo->query("SELECT GET_LOCK(CONCAT('kbs_posteingang_', DATABASE()), 0)")->fetchColumn() !== 1) {
             return $erg;
         }
@@ -219,8 +277,8 @@ final class PosteingangWorkflow
                 }
                 $erg['regeln']++;
                 try {
-                    [$gesendet, $fehler] = (new self($pdo, (int)$z['org_id']))->pruefeRegel((int)$z['id'], $heute ?? date('Y-m-d'));
-                    $erg['gesendet'] += $gesendet;
+                    [$neu, $fehler] = (new self($pdo, (int)$z['org_id']))->pruefeRegel((int)$z['id']);
+                    $erg['neu'] += $neu;
                     $erg['fehler'] += $fehler;
                 } catch (Throwable $ex) { // ein kaputtes Postfach darf die anderen nicht stoppen
                     $erg['fehler']++;
@@ -233,8 +291,8 @@ final class PosteingangWorkflow
         return $erg;
     }
 
-    /** @return array{0:int,1:int} gesendete und gescheiterte Nachrichten */
-    private function pruefeRegel(int $id, string $heute): array
+    /** @return array{0:int,1:int} neue Treffer und Fehler */
+    private function pruefeRegel(int $id): array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM kbs_posteingang_regeln WHERE id = ? AND org_id = ?');
         $stmt->execute([$id, $this->orgId]);
@@ -243,6 +301,9 @@ final class PosteingangWorkflow
             return [0, 0];
         }
         $konto = $this->kontoDerRegel($r);
+        $zaehlen = $this->pdo->prepare('SELECT COUNT(*) FROM kbs_posteingang_treffer WHERE regel_id = ? AND org_id = ?');
+        $zaehlen->execute([$id, $this->orgId]);
+        $vorher = (int)$zaehlen->fetchColumn();
         try {
             if ($konto === null) {
                 throw new RuntimeException('Das Postfach ist nicht (mehr) eingerichtet.');
@@ -253,18 +314,8 @@ final class PosteingangWorkflow
             return [0, 1];
         }
         $this->vermerken($id, $unlesbar > 0 ? "$unlesbar Mail(s) ließen sich nicht auswerten und wurden übergangen." : null);
-        $offen = $this->pdo->prepare("SELECT * FROM kbs_posteingang_treffer WHERE regel_id = ? AND org_id = ? AND status = 'offen' ORDER BY id");
-        $offen->execute([$id, $this->orgId]);
-        $gesendet = 0;
-        $fehler = 0;
-        foreach ($offen->fetchAll() as $t) {
-            if ($this->heuteGesendet($id, $heute) >= self::JE_TAG) {
-                $this->setze((int)$t['id'], 'uebersprungen', 'Obergrenze von ' . self::JE_TAG . ' Nachrichten am Tag erreicht.');
-                continue;
-            }
-            $this->senden($r, $t, $heute) === null ? $gesendet++ : $fehler++;
-        }
-        return [$gesendet, $fehler];
+        $zaehlen->execute([$id, $this->orgId]);
+        return [(int)$zaehlen->fetchColumn() - $vorher, 0];
     }
 
     /**
@@ -369,12 +420,9 @@ final class PosteingangWorkflow
         $this->setze((int)$t['id'], 'fehler', 'Versand begonnen, Ergebnis unbekannt – bitte vor dem erneuten Senden im Ordner „Gesendet“ nachsehen.');
         try {
             $konto = $this->kontoDerRegel($r) ?? throw new RuntimeException('Das Postfach ist nicht (mehr) eingerichtet.');
-            $werte = ['{absender}' => (string)$t['absender'], '{betreff}' => (string)$t['betreff'],
-                '{datum}' => date('d.m.Y', strtotime((string)$t['erstellt_am'])), '{suchwort}' => (string)$t['suchwort']];
-            $betreff = mb_substr(trim((string)preg_replace('/[\r\n\x00-\x1f]+/', ' ', strtr((string)$r['betreff'], $werte))), 0, 250);
             $benutzer = $this->absenderBenutzer($r) ?? throw new RuntimeException('Kein Benutzer für den Versand.');
             $nachricht = Kommunikation::nachricht($this->organisation(), $benutzer, $konto,
-                ['an' => (string)$r['empfaenger'], 'betreff' => $betreff, 'text' => strtr((string)$r['text'], $werte)], null, $this->pdo);
+                $this->inhalt($r, $t), null, $this->pdo);
             $nachricht['mail']['automatisch'] = true;
             Kommunikation::senden($konto, $nachricht);
         } catch (Throwable $ex) {
@@ -385,6 +433,16 @@ final class PosteingangWorkflow
         $this->pdo->prepare("UPDATE kbs_posteingang_treffer SET status = 'gesendet', meldung = NULL, gesendet_am = ? WHERE id = ? AND org_id = ?")
             ->execute([$heute . ' ' . date('H:i:s'), $t['id'], $this->orgId]);
         return null;
+    }
+
+    /** @return array{an:string, betreff:string, text:string} */
+    private function inhalt(array $r, array $t): array
+    {
+        $werte = ['{absender}' => (string)$t['absender'], '{betreff}' => (string)$t['betreff'],
+            '{datum}' => date('d.m.Y', strtotime((string)$t['erstellt_am'])), '{suchwort}' => (string)$t['suchwort']];
+        return ['an' => (string)$r['empfaenger'],
+            'betreff' => mb_substr(trim((string)preg_replace('/[\r\n\x00-\x1f]+/', ' ', strtr((string)$r['betreff'], $werte))), 0, 250),
+            'text' => strtr((string)$r['text'], $werte)];
     }
 
     private function heuteGesendet(int $regelId, string $heute): int

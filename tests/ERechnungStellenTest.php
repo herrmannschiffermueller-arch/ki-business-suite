@@ -29,7 +29,7 @@ pruefe(str_contains($x, '<ram:ID>RE-00001-' . date('Y') . '</ram:ID>') && str_co
 $roh = (string)hex2bin((string)$pdo->query("SELECT HEX(e_xml) FROM kbs_rechnungen WHERE id = $id")->fetchColumn());
 pruefe(str_starts_with($roh, 'kbs1:'), 'XML liegt verschlüsselt in der Datenbank');
 pruefe($xmlDateien($id) === 1 && count($archiv->zuBezug('rechnung', $id)) === 2, 'PDF und XML im Archiv');
-pruefe($e->dateiname($r) === 'RE-00001-' . date('Y') . '.xml', 'Dateiname');
+pruefe($e->dateiname($r) === 'RE-00001-Stadt-X-' . date('Y') . '.xml', 'Dateiname');
 $kon->speichern($firma, ['ort' => 'Anderswo'] + $daten);
 pruefe($e->xml($id) === $x, 'XML bleibt unverändert');
 pruefe($xmlDateien($id) === 1, 'Wiederholter Abruf archiviert nicht erneut');

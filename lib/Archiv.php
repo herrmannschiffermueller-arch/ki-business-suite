@@ -1020,11 +1020,11 @@ final class Archiv
                 continue;
             }
             if (!$nurZaehlen && $fehltPdf) {
-                $this->ablegen($rech->pdf((int)$r['id']), $r['nummer'] . '.pdf', 'rechnungen', 'buchungsbeleg', 'rechnung', (int)$r['id'], $r['datum'], null,
+                $this->ablegen($rech->pdf((int)$r['id']), Rechnungen::dateiname($rech->nachId((int)$r['id'])), 'rechnungen', 'buchungsbeleg', 'rechnung', (int)$r['id'], $r['datum'], null,
                     ['details' => ['uebernahme' => true]]);
             }
             if (!$nurZaehlen && $fehltXml) {
-                $this->ablegen($xml, $r['nummer'] . '.xml', 'rechnungen', 'buchungsbeleg', 'rechnung', (int)$r['id'], $r['datum'], null,
+                $this->ablegen($xml, Rechnungen::dateiname($rech->nachId((int)$r['id']), 'xml'), 'rechnungen', 'buchungsbeleg', 'rechnung', (int)$r['id'], $r['datum'], null,
                     ['details' => ['uebernahme' => true], 'schlagwoerter' => 'E-Rechnung ' . $r['nummer']]);
             }
             $ergebnis['uebernommen']++;

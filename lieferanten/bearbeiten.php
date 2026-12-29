@@ -4,7 +4,7 @@ require __DIR__ . '/../includes/bootstrap.php';
 $ich = anmeldungPflicht();
 $lieferanten = new Lieferanten(db(), $ich['org_id']);
 
-$w = array_fill_keys(['firmenname', 'email', 'telefon', 'fax', 'strasse', 'plz', 'ort', 'land', 'website', 'ust_id', 'notiz', 'anrede', 'kontaktperson'], '') + [];
+$w = array_fill_keys(['firmenname', 'email', 'telefon', 'fax', 'strasse', 'plz', 'ort', 'land', 'website', 'ust_id', 'notiz', 'anrede', 'kontaktperson', 'iban'], '') + [];
 $w['land'] = 'Deutschland';
 // Mit ?id= wird ein vorhandener Lieferant geändert
 $id = (int)($_GET['id'] ?? 0);
@@ -106,6 +106,7 @@ $feld = fn(string $name, string $label, string $typ = 'text', string $extra = ''
     <div class="sm:col-span-3"><div><label class="label" for="f-land">Land</label><?= Laender::auswahl((string)$w['land']) ?></div></div>
     <div class="sm:col-span-3"><?= $feld('ust_id', 'USt-IdNr.') ?></div>
     <div class="sm:col-span-6"><?= $feld('website', 'Website', 'text', 'inputmode="url"') ?></div>
+    <div class="sm:col-span-6"><?= $feld('iban', 'IBAN (für Überweisungen)', 'text', 'autocomplete="off"') ?></div>
     <div class="sm:col-span-6"><label class="label" for="f-notiz">Notiz</label><textarea class="input" id="f-notiz" name="notiz" rows="3" maxlength="5000" data-sprache="text"><?= e((string)$w['notiz']) ?></textarea></div>
   </div>
   <div class="flex justify-end gap-3 border-t border-linie px-5 py-4">

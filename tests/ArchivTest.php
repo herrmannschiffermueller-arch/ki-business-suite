@@ -110,7 +110,7 @@ $rech = new Rechnungen($pdo, $org);
 $rid = $rech->entwurfSpeichern(null, ['kontakt_id' => $kontakt, 'datum' => '2026-11-10', 'faellig_tage' => 14], [['text' => 'Beratung', 'menge' => '1', 'einzelpreis' => '100,00', 'ust_satz' => 19]]);
 $nr = $rech->stellen($rid);
 $re = $a->zuBezug('rechnung', $rid);
-pruefe(count($re) === 1 && $re[0]['dateiname'] === $nr . '.pdf' && $re[0]['quelle'] === 'rechnungen' && str_starts_with((string)$a->inhalt($re[0]), '%PDF')
+pruefe(count($re) === 1 && $re[0]['dateiname'] === 'RE-00001-Kunde-AG-' . substr($nr, -4) . '.pdf' && $re[0]['quelle'] === 'rechnungen' && str_starts_with((string)$a->inhalt($re[0]), '%PDF')
     && $re[0]['aufbewahren_bis'] === '2034-12-31', 'Gestellte Rechnung als PDF archiviert (Buchungsbeleg, Frist ab Rechnungsdatum)');
 
 $p2 = new Personal($pdo, $org);

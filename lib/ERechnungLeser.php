@@ -301,6 +301,7 @@ final class ERechnungLeser
             'zahlbetrag' => self::wert($x, "$summen/ram:DuePayableAmount"),
             'anzahlung' => self::wert($x, "$summen/ram:TotalPrepaidAmount"),
             'iban' => self::wert($x, "$abrechnung/ram:SpecifiedTradeSettlementPaymentMeans/ram:PayeePartyCreditorFinancialAccount/ram:IBANID"),
+            'zahlart' => self::wert($x, "$abrechnung/ram:SpecifiedTradeSettlementPaymentMeans/ram:TypeCode"),
             'zweck' => self::wert($x, "$abrechnung/ram:PaymentReference"),
             'bedingungen' => self::texte($x, "$abrechnung/ram:SpecifiedTradePaymentTerms/ram:Description"),
             'positionen' => $positionen,
@@ -369,6 +370,7 @@ final class ERechnungLeser
             'zahlbetrag' => self::wert($x, "$summen/cbc:PayableAmount"),
             'anzahlung' => self::wert($x, "$summen/cbc:PrepaidAmount"),
             'iban' => self::wert($x, '/inv:Invoice/cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:ID'),
+            'zahlart' => self::wert($x, '/inv:Invoice/cac:PaymentMeans/cbc:PaymentMeansCode'),
             'zweck' => self::wert($x, '/inv:Invoice/cac:PaymentMeans/cbc:PaymentID'),
             'bedingungen' => self::texte($x, '/inv:Invoice/cac:PaymentTerms/cbc:Note'),
             'positionen' => $positionen,
@@ -435,6 +437,10 @@ final class ERechnungLeser
         }
 
         $hinweise = [];
+        // UNCL4461: 59 SEPA-Lastschrift, 49 Lastschrift – dieser Betrag wird eingezogen und darf nicht zusätzlich überwiesen werden
+        if (in_array(trim((string)($roh['zahlart'] ?? '')), ['49', '59'], true)) {
+            $hinweise[] = 'Wird per Lastschrift eingezogen – nicht überweisen.';
+        }
         if ($empfaengerSchuldet) {
             $hinweise[] = 'Reverse Charge oder innergemeinschaftliche Lieferung: Die Umsatzsteuer schuldet meist der Empfänger – bitte von Hand buchen.';
         }
