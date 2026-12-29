@@ -334,22 +334,26 @@ function menueGruppen(array $org): array
         $gruppen = [
             ['start', 'Übersicht', 'index.php', []],
             // Einkauf gehört zum Paket Finanzen und steht als Abschnitt (Überschrift ohne Link) im Pull-Down Finanzen
-            ['finanzen', 'Finanzen', null, [...$fibu, $app('rechnungen', 'Rechnungen'), ['Einkauf', null, '', null], $app('lieferanten', 'Lieferanten'), $app('anfragen', 'Anfragen'), $app('ausschreibungen', 'Ausschreibungen'), $app('bestellungen', 'Bestellungen'), $app('eingangsrechnungen', 'Eingangsrechnungen'), ['Überweisungen', 'eingangsrechnungen/ueberweisungen.php', 'eingangsrechnungen', 'eingangsrechnungen/ueberweisungen.php'], $app('vertraege', 'Verträge'), $app('ausgaben', 'Ausgaben')]],
+            ['finanzen', 'Finanzen', null, [...$fibu, $app('rechnungen', 'Rechnungen'), ['Einkauf', null, '', null], $app('lieferanten', 'Kreditoren'), $app('anfragen', 'Anfragen'), $app('ausschreibungen', 'Ausschreibungen'), $app('bestellungen', 'Bestellungen'), $app('eingangsrechnungen', 'Eingangsrechnungen'), ['Überweisungen', 'eingangsrechnungen/ueberweisungen.php', 'eingangsrechnungen', 'eingangsrechnungen/ueberweisungen.php'], $app('vertraege', 'Verträge'), $app('ausgaben', 'Ausgaben')]],
             // Gruppen nach Fachbereich: Finanzen, Vertrieb, Arbeit (agile Projekte liegen unter Projekte); Marketing ist ein eigener Eintrag
             ['vertrieb', 'Vertrieb', null, [$app('crm', 'CRM')]],
             ['marketing', 'Marketing', 'marketing/index.php', []],
             ['arbeit', 'Arbeit', null, [$app('projekte', 'Projekte'), $app('fahrtenbuch', 'Fahrtenbuch'), $app('reisekosten', 'Reisekosten'), $app('personal', 'Personal')]],
         ];
     }
-    // Kontakte (Kunden, Lieferanten, Partner) gehört zu keinem Fachbereich und steht eigenständig direkt nach der Übersicht
-    array_splice($gruppen, 1, 0, [['kontakte', 'Kontakte', 'kontakte/index.php', []]]);
+    // Kontakte (Debitoren, Kreditoren, Partner) gehört zu keinem Fachbereich und steht eigenständig direkt nach der Übersicht
+    $kontaktListen = [['Alle Kontakte', 'kontakte/index.php', 'kontakte', null]];
+    foreach (Kontakte::LISTEN as $rolle => $name) {
+        $kontaktListen[] = [$name, 'kontakte/index.php?rolle=' . $rolle, 'kontakte', null];
+    }
+    array_splice($gruppen, 1, 0, [['kontakte', 'Kontakte', null, $kontaktListen]]);
     // Wissen ist eine eigene Kategorie; Kategorien und Einstellungen
     // stehen als Unternavigation in der App, weil das Menü keine Rollen kennt
     $gruppen[] = ['wissen', 'Wissen', null, [$app('wissen', 'Wissensdatenbank'), ['Zu prüfen', 'wissen/pruefen.php', 'wissen', 'wissen/pruefen.php'], ...($verein ? [] : [$app('archiv', 'Archiv')])]];
     // Controlling ist eine eigene Kategorie
     $gruppen[] = ['controlling', 'Controlling', null, array_map(fn($a) => $app($a, Apps::SCHALTBAR[$a][0]), Apps::NUR_FREIGABE)];
     // Werkzeuge: kleine Hilfsmittel, die in jeder Organisation enthalten sind (Apps::IMMER)
-    $gruppen[] = ['werkzeuge', 'Werkzeuge', null, [['Taschenrechner', 'werkzeuge/taschenrechner.php', 'taschenrechner', 'werkzeuge/taschenrechner.php'], ['Tabellenkalkulation', 'tabellen/index.php', 'tabellen', 'tabellen/index.php'], ['Notizblock', 'notizen/index.php', 'notizen', 'notizen/index.php'], ['To-Do-Liste', 'todos/index.php', 'todos', 'todos/index.php'], ['Kalender', 'kalender/index.php', 'kalender', 'kalender/index.php']]];
+    $gruppen[] = ['werkzeuge', 'Werkzeuge', null, [['Taschenrechner', 'werkzeuge/taschenrechner.php', 'taschenrechner', 'werkzeuge/taschenrechner.php'], ['Tabellenkalkulation', 'tabellen/index.php', 'tabellen', 'tabellen/index.php'], ['Dokumente', 'dokumente/index.php', 'dokumente', 'dokumente/index.php'], ['Notizblock', 'notizen/index.php', 'notizen', 'notizen/index.php'], ['To-Do-Liste', 'todos/index.php', 'todos', 'todos/index.php'], ['Kalender', 'kalender/index.php', 'kalender', 'kalender/index.php']]];
     $gruppen[] = ['workflows', 'Workflows', 'workflows/index.php', []];
     // Kommunikation ist immer freigeschaltet (Schlüssel „kommunikation“ für alle Einträge); Apps per MCP/API kommen unter Konnektoren dazu
     $gruppen[] = ['kommunikation', 'Kommunikation', null, [
@@ -366,6 +370,12 @@ function menueAktiv(array $eintrag, string $app): bool
 {
     $seite = ltrim(substr((string)realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')), strlen((string)realpath(KBS_WURZEL))), '\\/');
     $seite = str_replace('\\', '/', $seite);
+    // Die Listen der Kontakte teilen sich eine Seite und unterscheiden sich nur durch ?rolle=
+    if ($eintrag[2] === 'kontakte') {
+        $rolle = (string)($_GET['rolle'] ?? '');
+        parse_str((string)parse_url((string)$eintrag[1], PHP_URL_QUERY), $ziel);
+        return $app === 'kontakte' && ($ziel['rolle'] ?? '') === (isset(Kontakte::LISTEN[$rolle]) ? $rolle : '');
+    }
     if ($eintrag[3] === 'kalender/index.php') {
         return in_array($seite, ['kalender/index.php', 'kalender/termin.php'], true);
     }

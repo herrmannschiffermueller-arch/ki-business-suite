@@ -11,7 +11,7 @@ $id = (int)($_GET['id'] ?? 0);
 $alt = $id > 0 ? $lieferanten->lieferant($id) : null;
 if ($id > 0 && $alt === null) {
     http_response_code(404);
-    exit('Lieferant nicht gefunden.');
+    exit('Kreditor nicht gefunden.');
 }
 if ($alt !== null) {
     $w = array_merge($w, $alt);
@@ -47,7 +47,7 @@ if (istPost()) {
             umleiten('lieferanten/ansehen.php', ['id' => $id]);
         } else {
             $id = $lieferanten->anlegen($w);
-            flash('Lieferant angelegt.');
+            flash('Kreditor angelegt.');
             if ($dateiId > 0 && appAn('eingangsrechnungen')) {
                 umleiten('lieferanten/ansehen.php', ['id' => $id, 'datei' => $dateiId]);
             }
@@ -62,7 +62,7 @@ if (istPost()) {
 }
 $aehnlich = $gelesen ? $lieferanten->aehnliche((string)$w['firmenname'], (string)$w['ust_id']) : [];
 
-$titel = $alt === null ? 'Neuer Lieferant' : $alt['firmenname'] . ' bearbeiten';
+$titel = $alt === null ? 'Neuer Kreditor' : $alt['firmenname'] . ' bearbeiten';
 $app = 'lieferanten';
 $zusatzSkripte = ['js/spracheingabe.js'];
 require __DIR__ . '/../includes/kopf.php';
@@ -70,8 +70,8 @@ $feld = fn(string $name, string $label, string $typ = 'text', string $extra = ''
     '<div><label class="label" for="f-' . $name . '">' . e($label) . '</label><input class="input" id="f-' . $name . '" name="' . $name . '" type="' . $typ . '" value="' . e((string)($w[$name] ?? '')) . '" maxlength="' . (Kontakte::FELDER[$name] ?? 255) . '" ' . $extra . '></div>';
 ?>
 <?php if ($fehler !== ''): ?><div class="hinweis hinweis-fehler mb-5 max-w-3xl" role="alert"><?= e($fehler) ?></div><?php endif; ?>
-<?php if ($gelesen): ?><div class="hinweis hinweis-ok mb-5 max-w-3xl" role="status">Aus der Rechnung ausgefüllt. Bitte alle Werte prüfen und dann „Lieferant anlegen“ wählen.</div><?php endif; ?>
-<?php if ($aehnlich !== []): ?><div class="hinweis hinweis-fehler mb-5 max-w-3xl" role="alert">Diesen Lieferanten gibt es vielleicht schon: <?= e(implode(', ', $aehnlich)) ?>. Bitte vor dem Anlegen prüfen.</div><?php endif; ?>
+<?php if ($gelesen): ?><div class="hinweis hinweis-ok mb-5 max-w-3xl" role="status">Aus der Rechnung ausgefüllt. Bitte alle Werte prüfen und dann „Kreditor anlegen“ wählen.</div><?php endif; ?>
+<?php if ($aehnlich !== []): ?><div class="hinweis hinweis-fehler mb-5 max-w-3xl" role="alert">Diesen Kreditor gibt es vielleicht schon: <?= e(implode(', ', $aehnlich)) ?>. Bitte vor dem Anlegen prüfen.</div><?php endif; ?>
 <?php if ($alt === null): ?>
 <section class="karte mb-5 max-w-3xl">
   <div class="karte-inhalt">
@@ -94,7 +94,7 @@ $feld = fn(string $name, string $label, string $typ = 'text', string $extra = ''
   <?= csrfFeld() ?><input type="hidden" name="datei" value="<?= (int)$dateiId ?>">
   <div class="karte-inhalt grid gap-4 sm:grid-cols-6">
     <div class="sm:col-span-4"><?= $feld('firmenname', 'Firmenname *', 'text', 'required autofocus data-sprache="text"') ?></div>
-    <div class="sm:col-span-2"><label class="label" for="f-liefnr">Lieferantennummer</label><input class="input" id="f-liefnr" type="text"<?= $alt === null ? ' placeholder="wird automatisch vergeben" disabled' : ' name="lieferantennummer" maxlength="20" required value="' . e((string)$w['lieferantennummer']) . '"' ?>></div>
+    <div class="sm:col-span-2"><label class="label" for="f-liefnr">Kreditorennummer</label><input class="input" id="f-liefnr" type="text"<?= $alt === null ? ' placeholder="wird automatisch vergeben" disabled' : ' name="lieferantennummer" maxlength="20" required value="' . e((string)$w['lieferantennummer']) . '"' ?>></div>
     <div class="sm:col-span-2"><label class="label" for="f-anrede">Anrede</label><select class="select" id="f-anrede" name="anrede"><?= optionen(array_combine(Kontakte::ANREDEN, ['–', 'Frau', 'Herr', 'Divers']), (string)$w['anrede']) ?></select></div>
     <div class="sm:col-span-4"><label class="label" for="f-kontaktperson">Kontakt</label><input class="input" id="f-kontaktperson" name="kontaktperson" maxlength="100" data-sprache="text" value="<?= e((string)$w['kontaktperson']) ?>" aria-describedby="kontakt-hilfe"><p class="hilfe mt-1" id="kontakt-hilfe">Mit Anrede genügt der Nachname („Müller“), ohne Anrede bitte den vollen Namen eintragen. Leer: „Sehr geehrte Damen und Herren“.</p></div>
     <div class="sm:col-span-2"><?= $feld('email', 'E-Mail', 'email') ?></div>
@@ -111,7 +111,7 @@ $feld = fn(string $name, string $label, string $typ = 'text', string $extra = ''
   </div>
   <div class="flex justify-end gap-3 border-t border-linie px-5 py-4">
     <a class="btn btn-rand" href="<?= e($alt === null ? url('lieferanten/index.php') : url('lieferanten/ansehen.php', ['id' => $id])) ?>">Abbrechen</a>
-    <button class="btn btn-primaer"><?= $alt === null ? 'Lieferant anlegen' : 'Änderungen speichern' ?></button>
+    <button class="btn btn-primaer"><?= $alt === null ? 'Kreditor anlegen' : 'Änderungen speichern' ?></button>
   </div>
 </form>
 <?php require __DIR__ . '/../includes/fuss.php';

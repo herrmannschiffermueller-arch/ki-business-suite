@@ -32,24 +32,24 @@ final class KontakteImport
         'website' => 'website', 'webseite' => 'website', 'homepage' => 'website', 'internet' => 'website', 'url' => 'website',
         'ustidnr' => 'ust_id', 'ustid' => 'ust_id', 'umsatzsteuerid' => 'ust_id', 'umsatzsteueridentifikationsnummer' => 'ust_id',
         'rolle' => 'rolle', 'kontaktrolle' => 'rolle',
-        'kunde' => 'kunde', 'lieferant' => 'lieferant', 'partner' => 'partner',
+        'kunde' => 'kunde', 'lieferant' => 'lieferant', 'partner' => 'partner', 'debitor' => 'kunde', 'kreditor' => 'lieferant',
         'letzterauftrag' => 'letzter_auftrag_am', 'letzterauftragam' => 'letzter_auftrag_am', 'letzterechnung' => 'letzter_auftrag_am',
         'letzterechnungam' => 'letzter_auftrag_am', 'letzterkauf' => 'letzter_auftrag_am',
         'notiz' => 'notiz', 'bemerkung' => 'notiz', 'anmerkung' => 'notiz', 'kommentar' => 'notiz', 'notizen' => 'notiz',
     ];
 
     /** Spaltenköpfe der Vorlage für Firmen („Firmen importieren“). */
-    public const VORLAGE_FIRMEN = "Firma;E-Mail;Rechnungsmail;Telefon;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Kunde;Lieferant;Partner;Letzter Auftrag;Notiz\r\n"
+    public const VORLAGE_FIRMEN = "Firma;E-Mail;Rechnungsmail;Telefon;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Debitor;Kreditor;Partner;Letzter Auftrag;Notiz\r\n"
         . "Muster GmbH;info@muster.example;;0981 12345;0981 12346;Hauptstraße 1;91541;Rothenburg;Deutschland;www.muster.example;DE123456789;;ja;nein;nein;14.10.2025;Wichtiger Kunde\r\n"
         . "Beispiel AG;kontakt@beispiel.example;;0911 5555;;Marktplatz 2;90402;Nürnberg;Deutschland;www.beispiel.example;;;nein;ja;nein;;\r\n";
 
     /** Spaltenköpfe der Vorlage für Personen („Kontakte importieren“). */
-    public const VORLAGE_PERSONEN = "Anrede;Vorname;Nachname;Firma;Position;E-Mail;Rechnungsmail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;Rolle;Kunde;Lieferant;Partner;Letzter Auftrag;Notiz\r\n"
+    public const VORLAGE_PERSONEN = "Anrede;Vorname;Nachname;Firma;Position;E-Mail;Rechnungsmail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;Rolle;Debitor;Kreditor;Partner;Letzter Auftrag;Notiz\r\n"
         . "Frau;Erika;Beispiel;Muster GmbH;Einkaufsleitung;erika@muster.example;rechnung@muster.example;0981 12347;0170 1234567;;;;;;;Rechnungskontakt;ja;nein;nein;;\r\n"
         . "Herr;Max;Solo;;;max@solo.example;;;0171 7654321;;Am Markt 2;91541;Rothenburg;Deutschland;;;ja;nein;nein;03.06.2025;Ohne Firma\r\n";
 
     /** Spaltenköpfe der gemischten Vorlage (Firmen und Personen in einer Datei, über die KI-Erkennung oder die Spalte „Art“). */
-    public const VORLAGE = "Art;Anrede;Vorname;Nachname;Firma;Position;E-Mail;Rechnungsmail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Kunde;Lieferant;Partner;Letzter Auftrag;Notiz\r\n"
+    public const VORLAGE = "Art;Anrede;Vorname;Nachname;Firma;Position;E-Mail;Rechnungsmail;Telefon;Mobil;Fax;Straße;PLZ;Ort;Land;Website;USt-IdNr.;Rolle;Debitor;Kreditor;Partner;Letzter Auftrag;Notiz\r\n"
         . "Firma;;;;Muster GmbH;;info@muster.example;;0981 12345;;0981 12346;Hauptstraße 1;91541;Rothenburg;Deutschland;www.muster.example;DE123456789;;ja;nein;nein;14.10.2025;Wichtiger Kunde\r\n"
         . "Person;Frau;Erika;Beispiel;Muster GmbH;Einkaufsleitung;erika@muster.example;rechnung@muster.example;0981 12347;0170 1234567;;;;;;;;Rechnungskontakt;ja;nein;nein;;\r\n";
 
@@ -181,6 +181,8 @@ final class KontakteImport
         $d['anrede'] = match ($anrede) { 'frau' => 'Frau', 'herr' => 'Herr', 'divers' => 'Divers', default => '' };
 
         $rolle = self::schluessel((string)($d['rolle'] ?? ''));
+        // Debitor und Kreditor sind die neuen Namen für Kunde und Lieferant
+        $rolle = ['debitor' => 'kunde', 'kreditor' => 'lieferant'][$rolle] ?? $rolle;
         $rollenSchluessel = '';
         foreach (Kontakte::ROLLEN as $schluessel => $bezeichnung) {
             if ($rolle !== '' && ($rolle === self::schluessel($schluessel) || $rolle === self::schluessel($bezeichnung))) {

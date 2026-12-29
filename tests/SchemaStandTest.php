@@ -26,9 +26,10 @@ foreach ($neu as $tabelle => $spalten) {
         $pdoAlt->exec("ALTER TABLE `$tabelle` DROP COLUMN `$spalte`");
     }
 }
-$pdoAlt->exec('DROP TABLE kbs_fibu_abschluesse, kbs_mkt_vorschlaege, kbs_mkt_werbestatus');
+$pdoAlt->exec('DROP TABLE kbs_fibu_abschluesse, kbs_mkt_vorschlaege, kbs_mkt_werbestatus, kbs_debitoren_bewertungen');
 $pdoAlt->exec("ALTER TABLE kbs_rechnungen MODIFY art ENUM('rechnung','gutschrift') NOT NULL DEFAULT 'rechnung'");
 $pdoAlt->exec("ALTER TABLE kbs_aufgaben MODIFY status ENUM('offen','in_arbeit','erledigt') NOT NULL DEFAULT 'offen'");
+$pdoAlt->exec("ALTER TABLE kbs_lieferanten_bewertungen MODIFY bemerkung VARCHAR(255) NOT NULL DEFAULT ''");
 
 // Die Standdatei gehört zur lokalen Entwicklungsdatenbank (DB_HOST|DB_NAME): sichern und wieder herstellen
 $datei = KBS_WURZEL . '/daten/schema-stand-' . substr(hash('sha256', DB_HOST . '|' . DB_NAME), 0, 12) . '.txt';
@@ -48,6 +49,8 @@ try {
     pruefe($da('kbs_aufgaben', 'status') === "enum('offen','in_arbeit','abnahme','erledigt')", 'Erste Anfrage nach dem Hochladen ergänzt die Phase „Abnahme“');
     pruefe($da('kbs_fibu_abschluesse', 'archiv_ids') !== '', 'Erste Anfrage nach dem Hochladen legt das Protokoll der Jahresabschlüsse an');
     pruefe($da('kbs_mkt_werbestatus', 'adresse_hash') !== '' && $da('kbs_mkt_vorschlaege', 'entscheidung') !== '', 'Erste Anfrage nach dem Hochladen legt Werbestatus und Vorschläge an');
+    pruefe($da('kbs_debitoren_bewertungen', 'zahlung') !== '', 'Erste Anfrage nach dem Hochladen legt die Debitorenbewertungen an');
+    pruefe(str_starts_with($da('kbs_lieferanten_bewertungen', 'bemerkung'), 'text'), 'Erste Anfrage nach dem Hochladen rüstet die Bemerkung der Kreditorenbewertung auf TEXT um');
     pruefe(trim((string)file_get_contents($datei)) === Db::SCHEMA_STAND, 'Der erreichte Stand wird vermerkt');
 } finally {
     $vorher !== null ? file_put_contents($datei, $vorher) : @unlink($datei);

@@ -68,13 +68,13 @@ final class OrgExport
         'kbs_reise_einstellungen', 'kbs_reisen', 'kbs_reise_posten', 'kbs_reise_belege',
         'kbs_personal_einstellungen', 'kbs_mitarbeiter', 'kbs_abwesenheiten', 'kbs_lohnlaeufe', 'kbs_personal_dokumente', 'kbs_personal_erinnert',
         'kbs_archiv', 'kbs_archiv_protokoll', 'kbs_archiv_kette',
-        'kbs_ctl_budgets', 'kbs_ctl_budget_werte', 'kbs_ctl_ziele', 'kbs_ctl_kostensaetze', 'kbs_ctl_einstellungen', 'kbs_ctl_projektplaene', 'kbs_notizen', 'kbs_notiz_anhaenge', 'kbs_todos', 'kbs_todo_einstellungen', 'kbs_tabellen', 'kbs_kalender', 'kbs_termine', 'kbs_termin_erinnert'];
+        'kbs_ctl_budgets', 'kbs_ctl_budget_werte', 'kbs_ctl_ziele', 'kbs_ctl_kostensaetze', 'kbs_ctl_einstellungen', 'kbs_ctl_projektplaene', 'kbs_notizen', 'kbs_notiz_anhaenge', 'kbs_todos', 'kbs_todo_einstellungen', 'kbs_tabellen', 'kbs_dokumente', 'kbs_kalender', 'kbs_termine', 'kbs_termin_erinnert'];
 
     /** $nurBenutzer für Exporte, die mehrere abholen können (Kündigung): keine privaten Zeilen. */
     public const NIEMAND = 0;
 
     /** Private Verläufe und Notizen: Mit $nurBenutzer stehen darin nur dessen eigene Zeilen. */
-    public const PRIVAT = ['kbs_agent_nachrichten', 'kbs_agent_freigaben', 'kbs_notizen', 'kbs_notiz_anhaenge', 'kbs_todos', 'kbs_todo_einstellungen', 'kbs_tabellen', 'kbs_kalender'];
+    public const PRIVAT = ['kbs_agent_nachrichten', 'kbs_agent_freigaben', 'kbs_notizen', 'kbs_notiz_anhaenge', 'kbs_todos', 'kbs_todo_einstellungen', 'kbs_tabellen', 'kbs_dokumente', 'kbs_kalender'];
 
     /** @param ?int $nurBenutzer Selbst-Export: der Benutzer, der herunterlädt; Kündigung: NIEMAND; Betreiber: null = alles */
     public function __construct(private PDO $pdo, private int $orgId, private ?int $nurBenutzer = null)

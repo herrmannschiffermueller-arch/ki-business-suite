@@ -10,7 +10,9 @@ if ($id > 0 && $k === null) {
     http_response_code(404);
     exit('Kontakt nicht gefunden.');
 }
-$w = $k ?? array_fill_keys(array_keys(Kontakte::FELDER), '') + ['typ' => ($_GET['typ'] ?? '') === 'firma' ? 'firma' : 'person', 'firma_id' => (int)($_GET['firma'] ?? 0) ?: '', 'kontakt_rolle' => '', 'kunde' => 1, 'lieferant' => 0, 'partner' => 0, 'erechnung' => 0, 'leitweg_id' => '', 'iban' => '', 'notiz' => '', 'land' => 'Deutschland'];
+$w = $k ?? array_fill_keys(array_keys(Kontakte::FELDER), '') + ['typ' => ($_GET['typ'] ?? '') === 'firma' ? 'firma' : 'person', 'firma_id' => (int)($_GET['firma'] ?? 0) ?: '', 'kontakt_rolle' => '', 'erechnung' => 0, 'leitweg_id' => '', 'iban' => '', 'notiz' => '', 'land' => 'Deutschland']
+    // Vorauswahl der Zuordnung passend zur Liste, aus der man kommt
+    + Kontakte::kennzeichen(['lieferant' => 'kreditor', 'partner' => 'partner', 'sonstige' => 'sonstige'][(string)($_GET['rolle'] ?? '')] ?? 'debitor', false);
 $fehler = '';
 
 if (istPost()) {
@@ -20,10 +22,10 @@ if (istPost()) {
         flash('Kontakt „' . Kontakte::name($k) . '“ gelöscht.');
         umleiten('kontakte/index.php');
     }
+    $vorher = array_intersect_key($w, array_flip(Kontakte::BEZIEHUNGEN));
     $w = array_merge($w, array_map(fn($v) => is_string($v) ? trim($v) : $v, $_POST));
-    $w['kunde'] = !empty($_POST['kunde']);
-    $w['lieferant'] = !empty($_POST['lieferant']);
-    $w['partner'] = !empty($_POST['partner']);
+    // Bei Personen mit Firma ist die Zuordnung ausgeblendet und kommt aus der Firma
+    $w = array_merge($w, isset($_POST['zuordnung']) ? Kontakte::kennzeichen((string)$_POST['zuordnung'], !empty($_POST['partner'])) : $vorher);
     $w['erechnung'] = !empty($_POST['erechnung']) ? 1 : 0; // ein leeres Häkchen sendet keinen Schlüssel
     try {
         $foto = KontaktFoto::vorbereiten($_FILES['foto'] ?? null, (string)($w['typ'] ?? 'person')); // ungültiges Foto: Fehler, bevor gespeichert wird
@@ -62,11 +64,8 @@ $feld = function (string $name, string $label, string $typ = 'text', string $ext
   <div class="karte-inhalt grid gap-4 sm:grid-cols-6">
     <div class="sm:col-span-3"><label class="label" for="f-typ">Art des Kontakts</label><select class="select" id="f-typ" name="typ" data-kontakt-art><?= optionen(['firma' => 'Firma', 'person' => 'Person'], $w['typ']) ?></select></div>
     <div class="sm:col-span-3" data-nur="person"><label class="label" for="f-rolle">Rolle</label><select class="select" id="f-rolle" name="kontakt_rolle"><option value="">– keine –</option><?= optionen(Kontakte::ROLLEN, (string)($w['kontakt_rolle'] ?? '')) ?></select></div>
-    <div class="flex flex-wrap items-end gap-4 pb-2 <?= $istFirma ? 'sm:col-span-3' : 'sm:col-span-6' ?>" data-beziehung>
-      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="kunde" value="1" class="size-4" <?= $w['kunde'] ? 'checked' : '' ?>> Kunde</label>
-      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="lieferant" value="1" class="size-4" <?= $w['lieferant'] ? 'checked' : '' ?>> Lieferant</label>
-      <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="partner" value="1" class="size-4" <?= $w['partner'] ? 'checked' : '' ?>> Partner</label>
-    </div>
+    <div class="sm:col-span-3" data-beziehung><label class="label" for="f-zuordnung">Zuordnung</label><select class="select" id="f-zuordnung" name="zuordnung" data-zuordnung><?= optionen(Kontakte::ZUORDNUNGEN, Kontakte::zuordnung($w)) ?></select>
+      <div class="mt-2" data-zugleich><label class="flex items-center gap-2 text-sm"><input type="checkbox" name="partner" value="1" class="size-4" <?= $w['partner'] ? 'checked' : '' ?>> zugleich Partner</label></div></div>
     <div class="sm:col-span-3"><label class="label" for="f-auftrag">Letzter Auftrag am</label><input class="input" type="date" id="f-auftrag" name="letzter_auftrag_am" max="<?= date('Y-m-d') ?>" value="<?= e((string)($w['letzter_auftrag_am'] ?? '')) ?>"><p class="hilfe">Nur nötig, wenn es dazu keine Rechnung in der Suite gibt.</p></div>
     <div class="sm:col-span-6" data-nur="firma"><?= $feld('firmenname', 'Firmenname *', 'text', 'required' . ($istFirma ? ' autofocus' : '')) ?></div>
     <div class="sm:col-span-6" data-rolle="rechnungskontakt"><?= $feld('rechnungsmail', 'Rechnungsmail', 'email') ?><p class="hilfe">Dorthin gehen Rechnungen und Gutschriften, auch wenn sie an die Firma gerichtet sind. Leer lassen, um die normale E-Mail zu verwenden.</p></div>
@@ -79,7 +78,7 @@ $feld = function (string $name, string $label, string $typ = 'text', string $ext
     <div class="sm:col-span-3"><?= $feld('telefon', 'Telefon', 'tel') ?></div>
     <div class="sm:col-span-3" data-nur="person"><?= $feld('mobil', 'Mobil', 'tel') ?></div>
     <div class="sm:col-span-3"><?= $feld('fax', 'Faxnummer', 'tel') ?></div>
-    <p class="hilfe self-end pb-2 sm:col-span-3" data-firmen-hinweis>Anschrift, Website sowie Kunde, Lieferant und Partner kommen aus der gewählten Firma.</p>
+    <p class="hilfe self-end pb-2 sm:col-span-3" data-firmen-hinweis>Anschrift, Website und Zuordnung kommen aus der gewählten Firma.</p>
     <div class="sm:col-span-3" data-adresse><?= $feld('website', 'Website', 'text', 'inputmode="url"') ?></div>
     <div class="sm:col-span-6" data-adresse><?= $feld('strasse', 'Straße und Hausnummer') ?></div>
     <div class="sm:col-span-2" data-adresse><?= $feld('plz', 'PLZ') ?></div>
@@ -93,7 +92,7 @@ $feld = function (string $name, string $label, string $typ = 'text', string $ext
     </div>
     <div class="sm:col-span-3" data-adresse><?= $feld('leitweg_id', 'Leitweg-ID') ?><p class="hilfe">Nur bei Behörden. Mit Leitweg-ID gibt es immer eine E-Rechnung.</p></div>
     <?php if (($k['lieferantennummer'] ?? '') !== ''): ?>
-      <div class="sm:col-span-3"><label class="label" for="f-liefnr">Lieferantennummer</label><input class="input" id="f-liefnr" type="text" value="<?= e((string)$k['lieferantennummer']) ?>" disabled></div>
+      <div class="sm:col-span-3"><label class="label" for="f-liefnr">Kreditorennummer</label><input class="input" id="f-liefnr" type="text" value="<?= e((string)$k['lieferantennummer']) ?>" disabled></div>
     <?php endif; ?>
     <div class="flex flex-wrap items-center gap-4 sm:col-span-6">
       <input type="hidden" name="MAX_FILE_SIZE" value="<?= KontaktFoto::MAX_BYTES ?>">

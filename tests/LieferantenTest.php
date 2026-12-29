@@ -6,7 +6,7 @@ $pdo = Db::get();
 pruefe(isset(Apps::SCHALTBAR['lieferanten']) && Apps::ausPfad('lieferanten/ansehen.php') === 'lieferanten', 'Lieferanten ist eine schaltbare App');
 pruefe(in_array('lieferanten', Apps::PAKETE['komplett'][2], true) && !in_array('lieferanten', Apps::PAKETE['verein'][2], true), 'Im Komplettes Paket, nicht in der Vereinsverwaltung');
 $einkaufMenue = array_column(menueGruppen(['paket' => 'komplett', 'fibu_modus' => 'euer']), 3, 0);
-pruefe(array_column(array_slice($einkaufMenue['finanzen'], 4), 0) === ['Lieferanten', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Überweisungen', 'Verträge', 'Ausgaben'] && array_slice($einkaufMenue['finanzen'], 4)[0][2] === 'lieferanten', 'Menügruppe Einkauf mit Lieferanten');
+pruefe(array_column(array_slice($einkaufMenue['finanzen'], 4), 0) === ['Kreditoren', 'Anfragen', 'Ausschreibungen', 'Bestellungen', 'Eingangsrechnungen', 'Überweisungen', 'Verträge', 'Ausgaben'] && array_slice($einkaufMenue['finanzen'], 4)[0][2] === 'lieferanten', 'Menügruppe Einkauf mit Lieferanten');
 
 // ---------- Note und Einstufung ----------
 pruefe(Lieferanten::gesamtnote(5, 5, 5) === 5.0 && Lieferanten::gesamtnote(1, 1, 1) === 1.0 && Lieferanten::gesamtnote(4, 2, 5) === 3.6, 'Gewichtete Gesamtnote (40/35/25)');
@@ -97,7 +97,7 @@ pruefe($n['notiz'] === 'bleibt' && (int)$n['kunde'] === 1 && (string)$n['kontakt
 $zwei = $c->anlegen(['firmenname' => 'Zweite AG']);
 pruefe($c->lieferant($zwei)['lieferantennummer'] === 'LI-0003-' . $jahrC, 'Automatik überspringt eine von Hand vergebene Nummer');
 erwarteFehler(fn() => $c->bearbeiten($zwei, ['firmenname' => 'Zweite AG', 'lieferantennummer' => 'LI-0002-' . $jahrC]), 'schon vergeben', 'Doppelte Nummer abgelehnt');
-erwarteFehler(fn() => $c->bearbeiten($zwei, ['firmenname' => 'Zweite AG', 'lieferantennummer' => ' ']), 'Lieferantennummer', 'Leere Nummer abgelehnt');
+erwarteFehler(fn() => $c->bearbeiten($zwei, ['firmenname' => 'Zweite AG', 'lieferantennummer' => ' ']), 'Kreditorennummer', 'Leere Nummer abgelehnt');
 erwarteFehler(fn() => $c->bearbeiten($zwei, ['firmenname' => '']), 'Firmennamen', 'Ohne Firmennamen keine Änderung');
 erwarteFehler(fn() => (new Lieferanten($pdo, $fremd))->bearbeiten($zwei, ['firmenname' => 'X']), 'nicht gefunden', 'Fremder Lieferant kann nicht geändert werden');
 $bid = $c->bewerten($eins, ['qualitaet' => 2, 'liefertreue' => 2, 'preis' => 2, 'datum' => '2026-01-10']);
@@ -106,3 +106,12 @@ $bw = $c->bewertungen($eins);
 pruefe(count($bw) === 1 && (int)$bw[0]['qualitaet'] === 5 && $bw[0]['datum'] === '2026-02-11' && $bw[0]['bemerkung'] === 'korrigiert', 'Bewertung geändert, keine neue angelegt');
 erwarteFehler(fn() => $c->bewertungAendern($eins, $bid, ['qualitaet' => 9, 'liefertreue' => 4, 'preis' => 3]), 'Note von 1 bis 5', 'Änderung wird geprüft');
 erwarteFehler(fn() => $c->bewertungAendern($zwei, $bid, ['qualitaet' => 1, 'liefertreue' => 1, 'preis' => 1]), 'nicht gefunden', 'Bewertung eines anderen Lieferanten nicht änderbar');
+
+// ---------- Bemerkung liegt verschlüsselt ----------
+$liegt = fn(int $b): bool => (int)$pdo->query("SELECT bemerkung LIKE 'kbs1:%' FROM kbs_lieferanten_bewertungen WHERE id = $b")->fetchColumn() === 1;
+pruefe($liegt($bid), 'Geänderte Bemerkung liegt verschlüsselt');
+$neu = $c->bewerten($eins, ['qualitaet' => 3, 'liefertreue' => 3, 'preis' => 3, 'bemerkung' => 'vertraulich']);
+pruefe($liegt($neu) && $c->bewertungen($eins)[0]['bemerkung'] === 'vertraulich', 'Neue Bemerkung liegt verschlüsselt und wird lesbar gezeigt');
+$pdo->exec("UPDATE kbs_lieferanten_bewertungen SET bemerkung = 'Altbestand' WHERE id = $neu");
+Tresor::migrieren($pdo);
+pruefe($liegt($neu) && $c->bewertungen($eins)[0]['bemerkung'] === 'Altbestand', 'Vorhandene Bemerkungen werden nachträglich verschlüsselt');

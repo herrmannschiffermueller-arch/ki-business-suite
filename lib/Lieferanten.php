@@ -39,7 +39,7 @@ final class Lieferanten
     public static function hinweis(array $bewertungen): string
     {
         if ($bewertungen === []) {
-            return 'Noch nicht bewertet. Bewerte den Lieferanten nach der ersten Lieferung.';
+            return 'Noch nicht bewertet. Bewerte den Kreditor nach der ersten Lieferung.';
         }
         $neu = $bewertungen[0];
         $teile = [];
@@ -68,9 +68,24 @@ final class Lieferanten
     }
 
     /** Lieferanten (Firmen mit Rolle Lieferant) mit Durchschnittsnote, Anzahl und letzter Bewertung; schwächste zuerst. */
-    public function liste(string $suche = ''): array
+    public function liste(string $suche = '', bool $mitPersonen = false): array
     {
-        $firmen = (new Kontakte($this->pdo, $this->orgId))->liste($suche, 'firma', 'lieferant', 5000);
+        $firmen = array_filter((new Kontakte($this->pdo, $this->orgId))->liste($suche, $mitPersonen ? '' : 'firma', 'lieferant', 5000), [Kontakte::class, 'bewertbarerKontakt']);
+        $werte = $this->auswertung();
+        $liste = [];
+        foreach ($firmen as $f) {
+            $w = $werte[(int)$f['id']] ?? null;
+            $note = $w !== null ? round((float)$w['note'], 1) : null;
+            $liste[] = ['id' => (int)$f['id'], 'name' => Kontakte::name($f), 'nummer' => (string)$f['lieferantennummer'], 'ort' => (string)$f['ort'], 'email' => (string)$f['email'],
+                'anzahl' => $w !== null ? (int)$w['n'] : 0, 'note' => $note, 'klasse' => self::klasse($note), 'zuletzt' => $w['zuletzt'] ?? null];
+        }
+        usort($liste, fn($a, $b) => ($a['note'] ?? 99) <=> ($b['note'] ?? 99) ?: strnatcasecmp($a['name'], $b['name']));
+        return $liste;
+    }
+
+    /** @return array<int, array<string, mixed>> je Kontakt Anzahl, Durchschnittsnote und Datum der letzten Bewertung. */
+    private function auswertung(): array
+    {
         $stmt = $this->pdo->prepare('SELECT kontakt_id, COUNT(*) AS n, AVG(qualitaet * 40 + liefertreue * 35 + preis * 25) / 100 AS note, MAX(datum) AS zuletzt
             FROM kbs_lieferanten_bewertungen WHERE org_id = ? GROUP BY kontakt_id');
         $stmt->execute([$this->orgId]);
@@ -78,15 +93,20 @@ final class Lieferanten
         foreach ($stmt->fetchAll() as $z) {
             $werte[(int)$z['kontakt_id']] = $z;
         }
-        $liste = [];
-        foreach ($firmen as $f) {
-            $w = $werte[(int)$f['id']] ?? null;
-            $note = $w !== null ? round((float)$w['note'], 1) : null;
-            $liste[] = ['id' => (int)$f['id'], 'name' => (string)$f['firmenname'], 'nummer' => (string)$f['lieferantennummer'], 'ort' => (string)$f['ort'], 'email' => (string)$f['email'],
-                'anzahl' => $w !== null ? (int)$w['n'] : 0, 'note' => $note, 'klasse' => self::klasse($note), 'zuletzt' => $w['zuletzt'] ?? null];
-        }
-        usort($liste, fn($a, $b) => ($a['note'] ?? 99) <=> ($b['note'] ?? 99) ?: strnatcasecmp($a['name'], $b['name']));
-        return $liste;
+        return $werte;
+    }
+
+    /** @return array<int, float> Durchschnittsnote je bewertetem Kontakt. */
+    public function noten(): array
+    {
+        return array_map(fn($w) => round((float)$w['note'], 1), $this->auswertung());
+    }
+
+    /** Kreditor, der bewertet werden kann: Firma oder Person ohne Firma. Im Einkauf wählbar sind nur Firmen (lieferant()). */
+    public function bewertbar(int $id): ?array
+    {
+        $k = (new Kontakte($this->pdo, $this->orgId))->nachId($id);
+        return $k !== null && (int)$k['lieferant'] === 1 && Kontakte::bewertbarerKontakt($k) ? $k : null;
     }
 
     /** Bewertungen eines Lieferanten, neueste zuerst. */
@@ -121,9 +141,9 @@ final class Lieferanten
     /** Neue Bewertung speichern; gibt die id zurück. */
     public function bewerten(int $kontaktId, array $d): int
     {
-        $this->lieferant($kontaktId) ?? throw new EingabeFehler('Lieferant nicht gefunden.');
+        $this->bewertbar($kontaktId) ?? throw new EingabeFehler('Kreditor nicht gefunden.');
         $this->pdo->prepare('INSERT INTO kbs_lieferanten_bewertungen (datum, qualitaet, liefertreue, preis, bemerkung, org_id, kontakt_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
-            ->execute([...self::bewertungWerte($d), $this->orgId, $kontaktId]);
+            ->execute([...$this->bewertungWerte($d), $this->orgId, $kontaktId]);
         return (int)$this->pdo->lastInsertId();
     }
 
@@ -134,11 +154,11 @@ final class Lieferanten
             throw new EingabeFehler('Bewertung nicht gefunden.');
         }
         $this->pdo->prepare('UPDATE kbs_lieferanten_bewertungen SET datum = ?, qualitaet = ?, liefertreue = ?, preis = ?, bemerkung = ? WHERE id = ? AND kontakt_id = ? AND org_id = ?')
-            ->execute([...self::bewertungWerte($d), $id, $kontaktId, $this->orgId]);
+            ->execute([...$this->bewertungWerte($d), $id, $kontaktId, $this->orgId]);
     }
 
     /** Geprüfte Eingaben in der Reihenfolge datum, qualitaet, liefertreue, preis, bemerkung. */
-    private static function bewertungWerte(array $d): array
+    private function bewertungWerte(array $d): array
     {
         $noten = [];
         foreach (self::KRITERIEN as $schluessel => [$name]) {
@@ -153,7 +173,7 @@ final class Lieferanten
         if ($dt === false || $dt->format('Y-m-d') !== $datum) {
             throw new EingabeFehler('Das Datum ist ungültig.');
         }
-        return [$datum, $noten['qualitaet'], $noten['liefertreue'], $noten['preis'], mb_substr(trim((string)($d['bemerkung'] ?? '')), 0, 255)];
+        return [$datum, $noten['qualitaet'], $noten['liefertreue'], $noten['preis'], Tresor::zu($this->orgId, mb_substr(trim((string)($d['bemerkung'] ?? '')), 0, 255))];
     }
 
     public function bewertungLoeschen(int $kontaktId, int $id): void
@@ -178,15 +198,15 @@ final class Lieferanten
      */
     public function bearbeiten(int $id, array $d): void
     {
-        $alt = $this->lieferant($id) ?? throw new EingabeFehler('Lieferant nicht gefunden.');
+        $alt = $this->lieferant($id) ?? throw new EingabeFehler('Kreditor nicht gefunden.');
         $kontakte = new Kontakte($this->pdo, $this->orgId);
         $nummer = isset($d['lieferantennummer']) ? trim((string)$d['lieferantennummer']) : (string)$alt['lieferantennummer'];
         if ($nummer !== (string)$alt['lieferantennummer']) {
             if ($nummer === '' || mb_strlen($nummer) > 20) {
-                throw new EingabeFehler('Bitte eine Lieferantennummer mit höchstens 20 Zeichen angeben.');
+                throw new EingabeFehler('Bitte eine Kreditorennummer mit höchstens 20 Zeichen angeben.');
             }
             if ($kontakte->nummerVergeben($nummer, $id)) {
-                throw new EingabeFehler("Die Lieferantennummer „{$nummer}“ ist schon vergeben.");
+                throw new EingabeFehler("Die Kreditorennummer „{$nummer}“ ist schon vergeben.");
             }
         }
         $kontakte->speichern($id, array_merge($alt, $d, ['typ' => 'firma', 'lieferant' => 1]));

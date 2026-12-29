@@ -6,7 +6,7 @@ declare(strict_types=1);
  *
  * Jede Organisation hat genau ein Paket (kbs_organisationen.paket), bestimmt durch ihre Rechtsform: eingetragene Vereine
  * („e. V.“) die Vereinsverwaltung, alle anderen das Komplette Paket. Zusätzlich buchbare Apps gibt es nicht. Übersicht,
- * Kommunikation, Einstellungen, der KI-Assistent und die Werkzeuge (Taschenrechner, Tabellenkalkulation, Notizblock, To-Do-Liste) gehören
+ * Kommunikation, Einstellungen, der KI-Assistent und die Werkzeuge (Taschenrechner, Tabellenkalkulation, Dokumente, Notizblock, To-Do-Liste) gehören
  * immer dazu.
  *
  * Aus dem Paket ergeben sich die freigeschalteten Apps. Gespeichert werden zusätzlich die ABGESCHALTETEN Apps
@@ -20,7 +20,7 @@ final class Apps
         'fibu' => ['FIBU', 'Buchhaltung: EÜR oder doppelte Buchführung'],
         'archiv' => ['Archiv', 'Revisionssichere Ablage aller Belege und Dateien (GoBD): Aufbewahrungsfristen, Protokoll, Integritätsprüfung, Prüfer-Export'],
         'rechnungen' => ['Rechnungen', 'Rechnungen stellen, PDF, Zahlungseingang'],
-        'lieferanten' => ['Lieferanten', 'Einkauf: Lieferanten verwalten und nach Qualität, Liefertreue und Preis bewerten, mit Einstufung und Hinweisen'],
+        'lieferanten' => ['Kreditoren', 'Einkauf: Kreditoren (Lieferanten) verwalten und nach Qualität, Liefertreue und Preis bewerten, mit Einstufung und Hinweisen'],
         'anfragen' => ['Anfragen', 'Einkauf: Angebote bei mehreren Lieferanten anfragen (Mailentwurf mit KI) und per Nutzwertanalyse vergleichen'],
         'ausschreibungen' => ['Ausschreibungen', 'Einkauf: Ausschreibung mit gewichteten Zuschlagskriterien, KI-Unterlagen, Bewertungsmatrix, begründetem Zuschlag und Bestellung'],
         'bestellungen' => ['Bestellungen', 'Einkauf: Bestellungen mit Freigabe nach Wertgrenze, Bestellmail (KI), Wareneingang, Lieferverzug und 3-Wege-Abgleich mit der Rechnung'],
@@ -47,6 +47,7 @@ final class Apps
         'webagent' => ['KI-Assistent', 'Assistent für die Daten der Organisation – in jeder Organisation freigeschaltet'],
         'taschenrechner' => ['Taschenrechner', 'Werkzeug zum Rechnen mit MwSt, Speicher und Verlauf – für jeden Benutzer freigeschaltet'],
         'tabellen' => ['Tabellenkalkulation', 'Tabellen mit Formeln, privat oder lesend für die Organisation freigegeben – für jeden Benutzer freigeschaltet'],
+        'dokumente' => ['Dokumente', 'Texte schreiben und als TXT, DOCX oder ODF herunterladen, privat oder lesend für die Organisation freigegeben – für jeden Benutzer freigeschaltet'],
         'notizen' => ['Notizblock', 'Private Notizen mit Erinnerung und Anhängen – für jeden Benutzer freigeschaltet'],
         'todos' => ['To-Do-Liste', 'Eigene Aufgaben mit Eisenhower, ALPEN-Tagesplan und Pomodoro – für jeden Benutzer freigeschaltet'],
         'kalender' => ['Kalender', 'Eigene Termine mit Serien, Erinnerung und Freigabe für die Organisation – für jeden Benutzer freigeschaltet']];
@@ -281,7 +282,7 @@ final class Apps
     /** Alle verfügbaren Apps einer Organisation als Text für Mails: Übersicht, …, KI-Assistent, Einstellungen. */
     public static function verfuegbarText(array $apps): string
     {
-        return implode(', ', ['Übersicht', ...self::namen($apps), self::IMMER['kommunikation'][0], self::IMMER['webagent'][0], self::IMMER['taschenrechner'][0], self::IMMER['tabellen'][0], self::IMMER['notizen'][0], self::IMMER['todos'][0], self::IMMER['kalender'][0], 'Einstellungen']);
+        return implode(', ', ['Übersicht', ...self::namen($apps), self::IMMER['kommunikation'][0], self::IMMER['webagent'][0], self::IMMER['taschenrechner'][0], self::IMMER['tabellen'][0], self::IMMER['dokumente'][0], self::IMMER['notizen'][0], self::IMMER['todos'][0], self::IMMER['kalender'][0], 'Einstellungen']);
     }
 
     // ---------- Kostenloser Testzeitraum (kbs_organisationen.testzeitraum) ----------

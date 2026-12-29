@@ -35,7 +35,7 @@ if (istPost()) {
                 umleiten('workflows/rechnung-hochladen.php', ['id' => $id]);
             case 'lieferant_anlegen':
                 if (!appAn('lieferanten')) {
-                    throw new EingabeFehler('Die App „Lieferanten“ ist für dich nicht freigeschaltet – wähle einen vorhandenen Lieferanten oder wende dich an euren Administrator.');
+                    throw new EingabeFehler('Die App „Kreditoren“ ist für dich nicht freigeschaltet – wähle einen vorhandenen Lieferanten oder wende dich an euren Administrator.');
                 }
                 $wf->lieferantAnlegen($id, $_POST);
                 flash('Lieferant angelegt bzw. zugeordnet und vorgewählt. Prüfe die Werte und klicke dann „Workflow ausführen“.');
@@ -137,7 +137,7 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
                 <label class="label" for="wf-kontakt">Lieferant *</label>
                 <select class="select" id="wf-kontakt" name="kontakt_id" required><option value="">– wählen –</option><?= optionen($lief['auswahl'], $gewaehlt) ?></select>
                 <p class="hilfe mt-1"><?php if (isset($lauf['werte']['lieferant'])): ?>Die KI hat „<?= e($lauf['werte']['lieferant']) ?>“ gelesen<?= $lief['vorschlag'] > 0 ? ' und den passenden Lieferanten vorgewählt' : ' – dazu gibt es noch keinen Lieferanten' ?>.<?php else: ?>Wähle den Lieferanten, der die Rechnung ausgestellt hat.<?php endif; ?>
-                  <?php if ($lief['vorschlag'] === 0 && !$darfAnlegen): ?> Neue Lieferanten kann nur anlegen, wer die App „Lieferanten“ nutzen darf.<?php elseif ($lief['vorschlag'] === 0): ?><a href="<?= e(url('lieferanten/bearbeiten.php')) ?>" target="_blank" rel="noopener">Selbst anlegen</a> (öffnet in neuem Tab), dann diese Seite neu laden.<?php endif; ?></p>
+                  <?php if ($lief['vorschlag'] === 0 && !$darfAnlegen): ?> Neue Lieferanten kann nur anlegen, wer die App „Kreditoren“ nutzen darf.<?php elseif ($lief['vorschlag'] === 0): ?><a href="<?= e(url('lieferanten/bearbeiten.php')) ?>" target="_blank" rel="noopener">Selbst anlegen</a> (öffnet in neuem Tab), dann diese Seite neu laden.<?php endif; ?></p>
               </div>
               <?php if ($neu !== []): ?>
                 <div class="mt-3 max-w-md rounded-lg border border-linie bg-papier p-4 text-sm">

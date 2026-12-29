@@ -12,8 +12,14 @@ if ($k === null) {
     exit('Kontakt nicht gefunden.');
 }
 
+require_once __DIR__ . '/../includes/bewertung.php';
+
 if (istPost()) {
     csrfPruefen();
+    if (isset($_POST['bewertung_art'])) {
+        bewertungVerarbeiten((string)$_POST['bewertung_art'], $orgId, $id);
+        umleiten('kontakte/ansehen.php', ['id' => $id]);
+    }
     try {
         $crm->aktivitaetAnlegen(['kontakt_id' => $id, 'art' => $_POST['art'] ?? 'notiz', 'text' => $_POST['text'] ?? ''], $ich['benutzer_id']);
         flash('Eintrag gespeichert.');
@@ -50,14 +56,14 @@ $zeile = fn(string $label, string $wert) => $wert === '' ? '' : '<div class="gri
             <p class="text-sm text-leise"><?= e($k['typ'] === 'firma' ? 'Firma' : trim($k['position'] . ($firma ? ' bei ' . $firma['firmenname'] : ''))) ?></p>
           </div>
         </div>
-        <div class="mt-3 flex gap-2"><?= Kontakte::rolleName($k) !== '' ? '<span class="badge badge-akzent">' . e(Kontakte::rolleName($k)) . '</span>' : '' ?><?= $k['kunde'] ? '<span class="badge badge-akzent">Kunde</span>' : '' ?><?= $k['lieferant'] ? '<span class="badge">Lieferant</span>' : '' ?><?= $k['partner'] ? ' <span class="badge">Partner</span>' : '' ?></div>
+        <div class="mt-3 flex flex-wrap gap-2"><?= Kontakte::rolleName($k) !== '' ? '<span class="badge badge-akzent">' . e(Kontakte::rolleName($k)) . '</span>' : '' ?><?= Kontakte::schilder($k) ?></div>
         <dl class="mt-4 divide-y divide-linie text-sm">
           <?= $zeile('E-Mail', $k['email'] ? '<a href="mailto:' . e($k['email']) . '">' . e($k['email']) . '</a>' : '') ?>
           <?= $zeile('Rechnungsmail', !empty($k['rechnungsmail']) ? '<a href="mailto:' . e($k['rechnungsmail']) . '">' . e($k['rechnungsmail']) . '</a>' : '') ?>
           <?= $zeile('Telefon', $k['telefon'] ? '<a href="tel:' . e(preg_replace('/[^\d+]/', '', $k['telefon'])) . '">' . e($k['telefon']) . '</a>' : '') ?>
           <?= $zeile('Mobil', $k['mobil'] ? '<a href="tel:' . e(preg_replace('/[^\d+]/', '', $k['mobil'])) . '">' . e($k['mobil']) . '</a>' : '') ?>
           <?= $zeile('Fax', e((string)$k['fax'])) ?>
-          <?= $zeile('Lieferanten-Nr.', e((string)$k['lieferantennummer'])) ?>
+          <?= $zeile('Kreditoren-Nr.', e((string)$k['lieferantennummer'])) ?>
           <?= $zeile('Anschrift', nl2br(e(implode("\n", array_slice($kontakte->anschrift($k), $k['typ'] === 'person' && $firma ? 2 : 1))))) ?>
           <?= $zeile('Land', in_array($k['land'], ['', 'Deutschland'], true) ? '' : e($k['land'])) ?>
           <?php $website = $k['website'] ?: (string)($firma['website'] ?? ''); ?>
@@ -94,6 +100,7 @@ $zeile = fn(string $label, string $wert) => $wert === '' ? '' : '<div class="gri
   </div>
 
   <div class="space-y-6">
+    <?= bewertungKarten($k, $firma, $orgId) ?>
     <?php if (appAn('crm') || appAn('rechnungen')): ?>
     <div class="grid gap-6 lg:grid-cols-2">
       <?php if (appAn('crm')): ?>

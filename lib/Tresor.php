@@ -97,6 +97,8 @@ final class Tresor
         'kbs_einkauf_ueberweisungen' => ['iban', 'empfaenger', 'zweck'],
         'kbs_einkauf_ueberweisungsdateien' => ['inhalt'],
         'kbs_einkauf_er_dateien' => ['name'],
+        'kbs_debitoren_bewertungen' => ['bemerkung'],
+        'kbs_lieferanten_bewertungen' => ['bemerkung'],
         'kbs_einkauf_bestellungen' => ['bemerkung', 'mail_betreff', 'mail_text'],
         'kbs_einkauf_bestellpositionen' => ['bezeichnung'],
         'kbs_einkauf_wareneingaenge' => ['notiz'],

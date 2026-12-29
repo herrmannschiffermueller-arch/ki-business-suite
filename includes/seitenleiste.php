@@ -72,6 +72,7 @@ function seitenleisteSymbol(string $app): string
         'notizen' => 'M6 3h9l3 3v15H6zM9 10h6M9 14h6M9 18h3',
         'todos' => 'M4 6l2 2 3-3M4 13l2 2 3-3M4 20h5M13 6h7M13 13h7M13 20h7',
         'tabellen' => 'M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14',
+        'dokumente' => 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
         'kalender' => 'M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM4 10h16M8 4v4M16 4v4',
         'taschenrechner' => 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
         'workflows' => 'M5 4h5v5H5zM14 15h5v5h-5zM7.5 9v8.5H14',
@@ -133,12 +134,12 @@ function seitenleisteHtml(array $menue, string $app, array $zaehler = [], ?array
         [$anzahl, $art] = $zaehler[$pfad] ?? [0, ''];
         return '<a href="' . e(url($pfad)) . '" class="flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-sm no-underline '
             . ($aktiv ? 'bg-primaer font-medium text-primaer-text' : 'text-text hover:bg-primaer/5') . '"' . ($aktiv ? ' aria-current="page"' : '') . '>'
-            . seitenleisteSymbol($schluessel) . '<span class="truncate">' . e($text) . '</span>'
+            . ($schluessel === '' ? '<span class="w-[18px] shrink-0" aria-hidden="true"></span>' : seitenleisteSymbol($schluessel)) . '<span class="truncate">' . e($text) . '</span>'
             . ($anzahl > 0 ? '<span class="badge badge-' . e($art) . ' ml-auto' . ($aktiv ? ' bg-flaeche' : '') . '">' . $anzahl . '<span class="sr-only"> offen</span></span>' : '')
             . '</a>';
     };
     // Hauptkategorie: zugeklappt (natives <details>, ohne Skript); offen nur, wenn die aufgerufene Seite darin liegt.
-    // Zugeklappt zeigt die Zeile die Summe der Zähler ihrer Apps. Mit $symbol sieht die Zeile wie ein Eintrag oben aus (Kommunikation).
+    // Zugeklappt zeigt die Zeile die Summe der Zähler ihrer Apps. Mit $symbol sieht die Zeile wie ein Eintrag oben aus (Kontakte, Kommunikation).
     $kategorie = function (string $text, array $apps, string $symbol = '') use ($eintrag, $zaehler, $verbunden, $briefdienste): string {
         $inhalt = '';
         $summe = 0;
@@ -170,6 +171,7 @@ function seitenleisteHtml(array $menue, string $app, array $zaehler = [], ?array
     $einzeln = [];
     $kategorien = [];
     $kommunikation = [];
+    $kontakte = [];
     $symbole = ['kommunikation/index.php' => 'email', 'kommunikation/konnektoren.php' => 'konnektoren', 'kommunikation/briefe.php' => 'brief'];
     foreach ($menue as [$schluessel, $text, $pfad, $eintraege]) {
         if ($schluessel === 'marketing') {
@@ -178,6 +180,13 @@ function seitenleisteHtml(array $menue, string $app, array $zaehler = [], ?array
         }
         if ($pfad !== null) {
             $einzeln[$schluessel] = [$text, $pfad, $schluessel, $schluessel === $app];
+            continue;
+        }
+        // Kontakte: Klappe oben wie „Kommunikation“, die Listen darin ohne eigenes Symbol
+        if ($schluessel === 'kontakte') {
+            foreach ($eintraege as $e) {
+                $kontakte[] = [$e[0], $e[1], '', menueAktiv($e, $app)];
+            }
             continue;
         }
         if ($schluessel === 'kommunikation') {
@@ -202,6 +211,10 @@ function seitenleisteHtml(array $menue, string $app, array $zaehler = [], ?array
     foreach (['start', 'kontakte', 'kommunikation', 'webagent'] as $schluessel) {
         if ($schluessel === 'kommunikation') {
             $oben .= $kommunikation === [] ? '' : $kategorie('Kommunikation', $kommunikation, $schluessel);
+            continue;
+        }
+        if ($schluessel === 'kontakte' && $kontakte !== []) {
+            $oben .= $kategorie('Kontakte', $kontakte, $schluessel);
             continue;
         }
         $oben .= isset($einzeln[$schluessel]) ? $eintrag(...$einzeln[$schluessel]) : '';

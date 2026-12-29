@@ -71,7 +71,7 @@ final class EinkaufAgent
     public function lieferantenEinschaetzung(array $lieferant, array $bewertungen): string
     {
         if ($bewertungen === []) {
-            throw new EingabeFehler('Für eine Einschätzung braucht der Lieferant mindestens eine Bewertung.');
+            throw new EingabeFehler('Für eine Einschätzung braucht der Kreditor mindestens eine Bewertung.');
         }
         $zeilen = [];
         foreach (array_slice($bewertungen, 0, 12) as $b) {

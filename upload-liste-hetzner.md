@@ -3,6 +3,77 @@
 Alle Pfade relativ zum Ordner der Suite (`ki-business-suite`). Stand: 2026-12-28.
 Hochgeladen wird jeweils die Arbeitskopie. Dateien, die in mehreren Abschnitten stehen, nur einmal hochladen.
 
+## Werkzeuge → Dokumente (2026-12-29)
+
+Neue Tabelle `kbs_dokumente`. **Vorher die `kbs_`-Tabellen sichern.** Braucht außerdem `lib/Formattext.php`, `lib/ZipSchreiber.php` und `assets/js/formateditor.js`: mit hochladen, falls sie noch nicht auf dem Server sind.
+
+**1. Klassen**
+
+- [ ] `lib/Dokumente.php` (neu)
+- [ ] `lib/DokumentExport.php` (neu)
+- [ ] `lib/Apps.php`
+- [ ] `lib/Benutzer.php`
+- [ ] `lib/Datensicherung.php`
+- [ ] `lib/OrgExport.php`
+- [ ] `lib/SuiteHilfe.php`
+
+**2. Datenbank** (erst `schema.sql`, dann `lib/Db.php`)
+
+- [ ] `schema.sql`
+- [ ] `lib/Db.php`
+
+**3. Oberfläche**
+
+- [ ] `dokumente/index.php` (neu)
+- [ ] `dokumente/datei.php` (neu)
+- [ ] `assets/js/dokumente.js` (neu)
+- [ ] `assets/css/app.css`
+- [ ] `includes/funktionen.php`
+- [ ] `includes/seitenleiste.php`
+- [ ] `includes/paket-auswahl.php`
+- [ ] `plattform/index.php`
+
+## Kontakte: Debitoren, Kreditoren und Bewertung (2026-12-29)
+
+Neue Tabelle `kbs_debitoren_bewertungen`; die Bemerkungen in `kbs_lieferanten_bewertungen` werden beim ersten Aufruf verschlüsselt. **Vorher die `kbs_`-Tabellen sichern.** In dieser Reihenfolge hochladen. Die App „Lieferanten“ heißt danach „Kreditoren“.
+
+**1. Klassen**
+
+- [ ] `lib/Debitoren.php` (neu)
+- [ ] `lib/EinkaufAgent.php`
+- [ ] `lib/Kontakte.php`
+- [ ] `lib/KontakteImport.php`
+- [ ] `lib/Lieferanten.php`
+- [ ] `lib/Apps.php`
+- [ ] `lib/Datensicherung.php`
+- [ ] `lib/SuiteHilfe.php`
+- [ ] `lib/Tresor.php`
+- [ ] `lib/WorkflowDefinitionen.php`
+
+**2. Datenbank** (erst `schema.sql`, dann `lib/Db.php`)
+
+- [ ] `schema.sql`
+- [ ] `lib/Db.php`
+
+**3. Oberfläche**
+
+- [ ] `includes/bewertung.php` (neu)
+- [ ] `includes/funktionen.php`
+- [ ] `includes/seitenleiste.php`
+- [ ] `assets/css/app.css`
+- [ ] `assets/js/kontakt.js`
+- [ ] `assets/js/assistent-wissen.js`
+- [ ] `kontakte/index.php`
+- [ ] `kontakte/ansehen.php`
+- [ ] `kontakte/bearbeiten.php`
+- [ ] `kontakte/import.php`
+- [ ] `lieferanten/index.php`
+- [ ] `lieferanten/ansehen.php`
+- [ ] `lieferanten/bearbeiten.php`
+- [ ] `crm/bearbeiten.php`
+- [ ] `eingangsrechnungen/bearbeiten.php`
+- [ ] `workflows/rechnung-hochladen.php`
+
 ## Seitenleiste: Marketing als eigener Eintrag (2026-12-28)
 
 Keine Änderung an der Datenbank. Beide Dateien aus `includes/` gemeinsam hochladen, sonst fehlt Marketing kurz in der Seitenleiste.

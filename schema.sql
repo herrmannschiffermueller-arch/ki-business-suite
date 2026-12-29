@@ -1179,12 +1179,29 @@ CREATE TABLE IF NOT EXISTS kbs_lieferanten_bewertungen (
   qualitaet TINYINT UNSIGNED NOT NULL,
   liefertreue TINYINT UNSIGNED NOT NULL,
   preis TINYINT UNSIGNED NOT NULL,
-  bemerkung VARCHAR(255) NOT NULL DEFAULT '',
+  bemerkung TEXT NOT NULL,
   erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_kbs_lief_bew (org_id, kontakt_id, datum),
   CONSTRAINT fk_kbs_lief_bew_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
   CONSTRAINT fk_kbs_lief_bew_kontakt FOREIGN KEY (kontakt_id) REFERENCES kbs_kontakte (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Bewertungen der Debitoren (Noten 1 bis 5), Bemerkung verschlüsselt
+CREATE TABLE IF NOT EXISTS kbs_debitoren_bewertungen (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  kontakt_id INT UNSIGNED NOT NULL,
+  datum DATE NOT NULL,
+  zahlung TINYINT UNSIGNED NOT NULL,
+  umsatz TINYINT UNSIGNED NOT NULL,
+  zusammenarbeit TINYINT UNSIGNED NOT NULL,
+  `bemerkung` TEXT NULL,
+  erstellt_am TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_kbs_deb_bew (org_id, kontakt_id, datum),
+  CONSTRAINT fk_kbs_deb_bew_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_deb_bew_kontakt FOREIGN KEY (kontakt_id) REFERENCES kbs_kontakte (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------- Einkauf: Anfragen und Angebotsvergleich ----------
@@ -2241,6 +2258,24 @@ CREATE TABLE IF NOT EXISTS kbs_tabellen (
   KEY idx_kbs_tabellen_freigabe (org_id, freigegeben),
   CONSTRAINT fk_kbs_tabellen_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
   CONSTRAINT fk_kbs_tabellen_benutzer FOREIGN KEY (benutzer_id) REFERENCES kbs_benutzer (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Dokumente (Werkzeuge): private Schriftstücke je Benutzer, optional lesend für die Organisation freigegeben; Name und Inhalt (HTML) verschlüsselt
+CREATE TABLE IF NOT EXISTS kbs_dokumente (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  org_id INT UNSIGNED NOT NULL,
+  benutzer_id INT UNSIGNED NOT NULL,
+  `name` TEXT NOT NULL,
+  inhalt MEDIUMTEXT NOT NULL,
+  freigegeben TINYINT(1) NOT NULL DEFAULT 0,
+  version INT UNSIGNED NOT NULL DEFAULT 1,
+  erstellt_am DATETIME NOT NULL,
+  geaendert_am DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_kbs_dokumente_benutzer (org_id, benutzer_id),
+  KEY idx_kbs_dokumente_freigabe (org_id, freigegeben),
+  CONSTRAINT fk_kbs_dokumente_org FOREIGN KEY (org_id) REFERENCES kbs_organisationen (id) ON DELETE CASCADE,
+  CONSTRAINT fk_kbs_dokumente_benutzer FOREIGN KEY (benutzer_id) REFERENCES kbs_benutzer (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Web-Anfragen (lib/WebAnfragen.php): überwachte Webseiten und die daraus erkannten Anfragen

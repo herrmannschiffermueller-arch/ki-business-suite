@@ -30,7 +30,7 @@ final class Datensicherung
         'kbs_reise_einstellungen', 'kbs_reisen', 'kbs_reise_posten', 'kbs_reise_belege', 'kbs_personal_einstellungen',
         'kbs_mitarbeiter', 'kbs_abwesenheiten', 'kbs_lohnlaeufe', 'kbs_personal_dokumente',
         'kbs_workflow_laeufe', 'kbs_workflow_schritte', 'kbs_workflow_definitionen', 'kbs_workflow_vorlagen_vergeben',
-        'kbs_posteingang_regeln', 'kbs_lieferanten_bewertungen', 'kbs_einkauf_anfragen', 'kbs_einkauf_angebote',
+        'kbs_posteingang_regeln', 'kbs_lieferanten_bewertungen', 'kbs_debitoren_bewertungen', 'kbs_einkauf_anfragen', 'kbs_einkauf_angebote',
         'kbs_einkauf_vertraege', 'kbs_einkauf_eingangsrechnungen', 'kbs_einkauf_er_dateien', 'kbs_einkauf_bestellungen',
         'kbs_einkauf_bestellpositionen', 'kbs_einkauf_wareneingaenge', 'kbs_einkauf_ausschreibungen', 'kbs_einkauf_bieter',
         'kbs_einkauf_aus_dateien', 'kbs_einkauf_anf_dateien', 'kbs_einkauf_best_dateien', 'kbs_einkauf_vertrag_dateien',
@@ -38,7 +38,7 @@ final class Datensicherung
         'kbs_ctl_projektplaene', 'kbs_wissen_kategorien', 'kbs_wissen_artikel', 'kbs_wissen_fassungen',
         'kbs_wissen_anhaenge', 'kbs_wissen_verweise', 'kbs_wissen_index', 'kbs_wissen_einstellungen',
         'kbs_wissen_dokumente', 'kbs_wissen_abschnitte', 'kbs_wissen_abschnitt_index', 'kbs_notizen',
-        'kbs_notiz_anhaenge', 'kbs_todos', 'kbs_todo_einstellungen', 'kbs_tabellen',
+        'kbs_notiz_anhaenge', 'kbs_todos', 'kbs_todo_einstellungen', 'kbs_tabellen', 'kbs_dokumente',
         'kbs_briefe', 'kbs_brief_versand', 'kbs_brief_vorlagen', 'kbs_brief_papier', 'kbs_termine',
     ];
 
@@ -58,7 +58,7 @@ final class Datensicherung
         'dauerbuchungen' => 'Buchhaltung', 'fibu' => 'Buchhaltung', 'agent' => 'KI-Assistent', 'mkt' => 'Marketing', 'mitglieder' => 'Mitglieder',
         'fahr' => 'Fahrtenbuch', 'personal' => 'Personal', 'mitarbeiter' => 'Personal', 'abwesenheiten' => 'Personal',
         'lohnlaeufe' => 'Personal', 'workflow' => 'Workflows', 'posteingang' => 'Workflows', 'ctl' => 'Controlling',
-        'wissen' => 'Wissen', 'notiz' => 'Notizen und To-dos', 'todo' => 'Notizen und To-dos', 'tabellen' => 'Tabellen',
+        'wissen' => 'Wissen', 'notiz' => 'Notizen und To-dos', 'todo' => 'Notizen und To-dos', 'tabellen' => 'Tabellen', 'dokumente' => 'Dokumente',
         'brief' => 'Geschäftsbriefe', 'termin' => 'Kalender',
     ];
 

@@ -59,7 +59,7 @@ final class Db
     }
 
     /** Stand des Schemas; ändert er sich, rüstet die erste Anfrage die Datenbank nach (siehe aktualisieren()). */
-    public const SCHEMA_STAND = '2026-12-29-ueberweisungen-3';
+    public const SCHEMA_STAND = '2026-12-29-dokumente';
 
     public static function get(): PDO
     {

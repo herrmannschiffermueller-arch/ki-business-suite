@@ -65,7 +65,7 @@ $treffer = 0;
 $neuerLieferant = null;
 $vettern = [];
 $andererName = '';
-// Neue Lieferanten (auch die Rolle für einen vorhandenen Kontakt) nur mit der App „Lieferanten“
+// Neue Lieferanten (auch die Rolle für einen vorhandenen Kontakt) nur mit der App „Kreditoren“
 $darfAnlegen = appAn('lieferanten');
 $ohneRecht = '';
 if ($rechnung !== null) {
@@ -121,7 +121,7 @@ if (istPost()) {
                 throw new EingabeFehler('Die Rechnungsdatei gibt es nicht mehr. Bitte die Rechnung neu hochladen.');
             }
             if (isset($_POST['lieferant_neu']) && !$darfAnlegen && (int)$w['kontakt_id'] === 0) {
-                throw new EingabeFehler('Die App „Lieferanten“ ist für dich nicht freigeschaltet – wähle einen vorhandenen Lieferanten oder wende dich an euren Administrator.');
+                throw new EingabeFehler('Die App „Kreditoren“ ist für dich nicht freigeschaltet – wähle einen vorhandenen Lieferanten oder wende dich an euren Administrator.');
             }
             $daten = $w;
             db()->beginTransaction();
@@ -215,9 +215,9 @@ $feld = fn(string $name, string $label, string $extra = '', string $typ = 'text'
 if ($r === null && $datei === null && $erkannt === null) {
     require __DIR__ . '/_upload.php';
 } ?>
-<?php if ($ohneRecht !== ''): ?><div class="hinweis mb-5 max-w-3xl break-words" role="note">„<?= e($ohneRecht) ?>“ ist noch kein Lieferant. Anlegen kann ihn nur, wer die App „Lieferanten“ nutzen darf.</div><?php endif; ?>
+<?php if ($ohneRecht !== ''): ?><div class="hinweis mb-5 max-w-3xl break-words" role="note">„<?= e($ohneRecht) ?>“ ist noch kein Lieferant. Anlegen kann ihn nur, wer die App „Kreditoren“ nutzen darf.</div><?php endif; ?>
 <?php if ($auswahl === [] && ($r !== null || $erkannt === null)): ?>
-  <p class="hinweis max-w-3xl">Es gibt noch keine Lieferanten. <?php if ($darfAnlegen): ?><a href="<?= e(url('lieferanten/bearbeiten.php')) ?>">Lege zuerst einen Lieferanten an.</a><?php else: ?>Anlegen kann sie nur, wer die App „Lieferanten“ nutzen darf.<?php endif; ?></p>
+  <p class="hinweis max-w-3xl">Es gibt noch keine Lieferanten. <?php if ($darfAnlegen): ?><a href="<?= e(url('lieferanten/bearbeiten.php')) ?>">Lege zuerst einen Lieferanten an.</a><?php else: ?>Anlegen kann sie nur, wer die App „Kreditoren“ nutzen darf.<?php endif; ?></p>
 <?php else: ?>
 <form method="post" class="karte max-w-3xl">
   <?= csrfFeld() ?>

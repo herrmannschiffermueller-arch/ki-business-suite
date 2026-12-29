@@ -20,8 +20,48 @@ final class Kontakte
     /** Beziehung zur Organisation; eine Person mit Firma übernimmt sie von der Firma. */
     public const BEZIEHUNGEN = ['kunde', 'lieferant', 'partner'];
 
+    /** Listenfilter in Menü und Kontaktliste: Kennung (?rolle=) => Name der Liste. */
+    public const LISTEN = ['kunde' => 'Debitoren', 'lieferant' => 'Kreditoren', 'partner' => 'Partner', 'sonstige' => 'Sonstige'];
+    /** Auswahl „Zuordnung“ im Formular. Gespeichert wird in den Kennzeichen kunde (Debitor), lieferant (Kreditor) und partner. */
+    public const ZUORDNUNGEN = ['debitor' => 'Debitor (Kunde)', 'kreditor' => 'Kreditor (Lieferant)', 'beide' => 'Debitor und Kreditor', 'partner' => 'Partner', 'sonstige' => 'Sonstige'];
+
     public function __construct(private PDO $pdo, private int $orgId)
     {
+    }
+
+    /** @return array{kunde:int, lieferant:int, partner:int} Kennzeichen zur Zuordnung; $zugleichPartner zählt nur bei Debitor und Kreditor. */
+    public static function kennzeichen(string $zuordnung, bool $zugleichPartner): array
+    {
+        $kunde = in_array($zuordnung, ['debitor', 'beide'], true);
+        $lieferant = in_array($zuordnung, ['kreditor', 'beide'], true);
+        return ['kunde' => (int)$kunde, 'lieferant' => (int)$lieferant, 'partner' => (int)($zuordnung === 'partner' || (($kunde || $lieferant) && $zugleichPartner))];
+    }
+
+    public static function zuordnung(array $k): string
+    {
+        return match (true) {
+            !empty($k['kunde']) && !empty($k['lieferant']) => 'beide',
+            !empty($k['kunde']) => 'debitor',
+            !empty($k['lieferant']) => 'kreditor',
+            !empty($k['partner']) => 'partner',
+            default => 'sonstige',
+        };
+    }
+
+    /** Schilder „Debitor“, „Kreditor“, „Partner“ eines Kontakts. */
+    public static function schilder(array $k): string
+    {
+        return implode(' ', array_filter([
+            !empty($k['kunde']) ? '<span class="badge badge-akzent">Debitor</span>' : '',
+            !empty($k['lieferant']) ? '<span class="badge">Kreditor</span>' : '',
+            !empty($k['partner']) ? '<span class="badge">Partner</span>' : '',
+        ]));
+    }
+
+    /** Darf der Kontakt selbst bewertet werden? Personen mit Firma zeigen die Bewertung der Firma. */
+    public static function bewertbarerKontakt(array $k): bool
+    {
+        return $k['typ'] === 'firma' || empty($k['firma_id']);
     }
 
     public static function name(array $k): string
@@ -74,13 +114,7 @@ final class Kontakte
             $sql .= ' AND k.typ = ?';
             $p[] = $typ;
         }
-        if ($rolle === 'kunde') {
-            $sql .= ' AND k.kunde = 1';
-        } elseif ($rolle === 'lieferant') {
-            $sql .= ' AND k.lieferant = 1';
-        } elseif ($rolle === 'partner') {
-            $sql .= ' AND k.partner = 1';
-        }
+        $sql .= self::rollenFilter($rolle);
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($p);
         // Suche und Sortierung in PHP (die Spalten sind verschlüsselt)
@@ -88,6 +122,18 @@ final class Kontakte
             $k['firma_name'], trim($k['vorname'] . ' ' . $k['nachname'])));
         $sortiert = Tresor::sortieren(array_values($treffer), fn($k) => ($k['firmenname'] !== '' ? $k['firmenname'] : $k['nachname']) . ' ' . $k['vorname']);
         return array_slice($sortiert, 0, max(1, $grenze));
+    }
+
+    /** SQL-Bedingung (Tabelle k) zu einer Liste aus LISTEN, sonst leer. */
+    private static function rollenFilter(string $rolle): string
+    {
+        return match ($rolle) {
+            'kunde' => ' AND k.kunde = 1',
+            'lieferant' => ' AND k.lieferant = 1',
+            'partner' => ' AND k.partner = 1',
+            'sonstige' => ' AND k.kunde = 0 AND k.lieferant = 0 AND k.partner = 0',
+            default => '',
+        };
     }
 
     public function nachId(int $id): ?array
@@ -99,7 +145,7 @@ final class Kontakte
 
     /**
      * Für Auswahllisten: id => Anzeigename (Personen mit Firma).
-     * $nurKunden beschränkt auf Kontakte mit dem Schalter „Kunde“; der Kontakt $behalten bleibt trotzdem wählbar.
+     * $nurKunden beschränkt auf Debitoren (Kennzeichen „kunde“); der Kontakt $behalten bleibt trotzdem wählbar.
      */
     public function auswahl(?string $typ = null, bool $nurKunden = false, int $behalten = 0): array
     {
@@ -305,9 +351,9 @@ final class Kontakte
         }
     }
 
-    public function anzahl(): array
+    public function anzahl(string $rolle = ''): array
     {
-        $stmt = $this->pdo->prepare('SELECT typ, COUNT(*) AS n FROM kbs_kontakte WHERE org_id = ? GROUP BY typ');
+        $stmt = $this->pdo->prepare('SELECT typ, COUNT(*) AS n FROM kbs_kontakte k WHERE org_id = ?' . self::rollenFilter($rolle) . ' GROUP BY typ');
         $stmt->execute([$this->orgId]);
         $a = ['person' => 0, 'firma' => 0];
         foreach ($stmt->fetchAll() as $z) {

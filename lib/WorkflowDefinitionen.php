@@ -188,7 +188,7 @@ final class WorkflowDefinitionen
         $gruppen = [];
         $gesehen = [];
         foreach (menueGruppen($org) as [$schluessel, $text, $pfad, $eintraege]) {
-            if ($pfad !== null) {
+            if ($pfad !== null || $schluessel === 'kontakte') {
                 // Eigenständige Apps der obersten Ebene (Kontakte) bilden ihre eigene Kategorie
                 if (isset(Apps::SCHALTBAR[$schluessel]) && Apps::an($org, $schluessel)) {
                     $gesehen[$schluessel] = true;

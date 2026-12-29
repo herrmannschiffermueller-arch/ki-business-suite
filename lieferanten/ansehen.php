@@ -4,10 +4,10 @@ require __DIR__ . '/../includes/bootstrap.php';
 $ich = anmeldungPflicht();
 $lieferanten = new Lieferanten(db(), $ich['org_id']);
 $id = (int)($_GET['id'] ?? 0);
-$l = $lieferanten->lieferant($id);
+$l = $lieferanten->bewertbar($id);
 if ($l === null) {
     http_response_code(404);
-    exit('Lieferant nicht gefunden.');
+    exit('Kreditor nicht gefunden.');
 }
 
 if (istPost()) {
@@ -45,11 +45,12 @@ $noten = array_map(fn($b) => Lieferanten::gesamtnote((int)$b['qualitaet'], (int)
 $schnitt = $noten !== [] ? round(array_sum($noten) / count($noten), 1) : null;
 $klasse = Lieferanten::klasse($schnitt);
 
-$titel = (string)$l['firmenname'];
+$titel = Kontakte::name($l);
+$person = $l['typ'] === 'person';
 $app = 'lieferanten';
 $zusatzSkripte = ['js/spracheingabe.js'];
 $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('lieferanten/index.php')) . '">Zur Liste</a>'
-    . '<a class="btn btn-primaer" href="' . e(url('lieferanten/bearbeiten.php', ['id' => $id])) . '">Bearbeiten</a>';
+    . '<a class="btn btn-primaer" href="' . e(url($person ? 'kontakte/bearbeiten.php' : 'lieferanten/bearbeiten.php', ['id' => $id])) . '">Bearbeiten</a>';
 require __DIR__ . '/../includes/kopf.php';
 // Nach dem Anlegen aus einer Rechnung: die noch freie Datei als Eingangsrechnung anbieten
 $rechnungDatei = appAn('eingangsrechnungen') ? (new EingangsrechnungDateien(db(), $ich['org_id']))->info((int)($_GET['datei'] ?? 0)) : null;
@@ -67,7 +68,7 @@ $anschrift = trim($l['strasse'] . ', ' . trim($l['plz'] . ' ' . $l['ort']), ', '
     <div class="karte-inhalt">
       <h2 class="mb-2 text-base font-semibold text-tinte">Stammdaten</h2>
       <dl class="divide-y divide-linie text-sm">
-        <?= $zeile('Lieferanten-Nr.', e((string)$l['lieferantennummer'])) ?>
+        <?= $zeile('Kreditoren-Nr.', e((string)$l['lieferantennummer'])) ?>
         <?= $zeile('Anschrift', e($anschrift)) ?>
         <?= $zeile('Land', $l['land'] === 'Deutschland' ? '' : e((string)$l['land'])) ?>
         <?= $zeile('Anrede', e((string)$l['anrede'])) ?>
@@ -90,7 +91,7 @@ $anschrift = trim($l['strasse'] . ', ' . trim($l['plz'] . ' ' . $l['ort']), ', '
         <?php if ($schnitt !== null): ?><span class="text-sm text-leise">Durchschnitt <?= e(number_format($schnitt, 1, ',', '')) ?> von 5 aus <?= count($bewertungen) ?> Bewertung<?= count($bewertungen) === 1 ? '' : 'en' ?></span><?php endif; ?>
       </div>
       <p class="hinweis mb-4" role="note"><strong>Hinweis:</strong> <?= e($hinweis) ?></p>
-      <?php if (EinkaufAgent::verfuegbar($ich['org']) && $bewertungen !== []): ?>
+      <?php if (!$person && EinkaufAgent::verfuegbar($ich['org']) && $bewertungen !== []): ?>
         <form method="post" class="mb-4"><?= csrfFeld() ?><button class="btn btn-rand" name="einschaetzung" value="1">KI-Einschätzung einholen</button></form>
       <?php endif; ?>
       <form method="post" class="grid gap-3 sm:grid-cols-4" id="bewertung">

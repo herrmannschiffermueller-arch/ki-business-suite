@@ -338,6 +338,7 @@ final class Benutzer
         AgentMedien::benutzerLoeschen($this->pdo, $this->orgId, $id);
         Notizen::benutzerLoeschen($this->pdo, $this->orgId, $id);
         Tabellen::benutzerLoeschen($this->pdo, $this->orgId, $id);
+        Dokumente::benutzerLoeschen($this->pdo, $this->orgId, $id);
         $this->pdo->beginTransaction();
         try {
             // Verweise ohne Fremdschlüssel (bzw. in älteren Datenbanken) selbst leeren

@@ -92,7 +92,7 @@ $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('kontakte/index.php')) 
 require __DIR__ . '/../includes/kopf.php';
 $feldNamen = ['anrede' => 'Anrede', 'vorname' => 'Vorname', 'nachname' => 'Nachname', 'name' => 'Name', 'firmenname' => 'Firma', 'position' => 'Position',
     'email' => 'E-Mail', 'telefon' => 'Telefon', 'mobil' => 'Mobil', 'fax' => 'Fax', 'strasse' => 'Straße', 'plz' => 'PLZ', 'ort' => 'Ort', 'land' => 'Land',
-    'website' => 'Website', 'ust_id' => 'USt-IdNr.', 'art' => 'Art', 'rolle' => 'Rolle', 'kunde' => 'Kunde', 'lieferant' => 'Lieferant', 'partner' => 'Partner', 'letzter_auftrag_am' => 'Letzter Auftrag', 'notiz' => 'Notiz'];
+    'website' => 'Website', 'ust_id' => 'USt-IdNr.', 'art' => 'Art', 'rolle' => 'Rolle', 'kunde' => 'Debitor', 'lieferant' => 'Kreditor', 'partner' => 'Partner', 'letzter_auftrag_am' => 'Letzter Auftrag', 'notiz' => 'Notiz'];
 $kachel = fn(string $titel, string $wert, string $zusatz): string => '<div class="karte p-5"><p class="text-sm text-leise">' . e($titel) . '</p>'
     . '<p class="mt-1 font-kopf text-2xl font-semibold text-tinte">' . e($wert) . '</p><p class="mt-1 text-xs text-leise">' . e($zusatz) . '</p></div>';
 ?>
@@ -127,7 +127,7 @@ $kachel = fn(string $titel, string $wert, string $zusatz): string => '<div class
         <p><strong class="text-tinte">2. Prüfen:</strong> Die Vorschau zeigt jede Zeile mit Name, Firma und Kontaktdaten. Zeilen mit Fehlern und Kontakte, die es schon gibt (gleiche E-Mail oder gleicher Name), werden übersprungen. Von der KI gelesene Angaben bitte kurz gegenprüfen.</p>
         <p><strong class="text-tinte">3. Importieren:</strong> Erst mit dem Knopf in der Vorschau werden die Kontakte angelegt. Eine Person wird ihrer Firma zugeordnet, wenn deren Name in der Datei steht und die Firma schon in den Kontakten besteht.</p>
         <?php endif; ?>
-        <p class="rounded-md bg-papier p-3 text-leise">Spalten einer CSV-Datei, die ohne KI gelesen werden: <?= $istFirma ? 'Firma, E-Mail, Telefon, Fax, Straße, PLZ, Ort, Land, Website, USt-IdNr.' : 'Anrede, Vorname, Nachname, Firma, Position, E-Mail, Telefon, Mobil, Fax, Straße, PLZ, Ort, Land, Website' ?>, Rolle (Partner, Kunde, Rechnungskontakt, Geschäftsführer, Administrator), Kunde, Lieferant (ja oder nein), Letzter Auftrag (Datum), Notiz. Gibt es einen Kontakt schon, wird nur ein jüngeres Datum bei „Letzter Auftrag“ nachgetragen.
+        <p class="rounded-md bg-papier p-3 text-leise">Spalten einer CSV-Datei, die ohne KI gelesen werden: <?= $istFirma ? 'Firma, E-Mail, Telefon, Fax, Straße, PLZ, Ort, Land, Website, USt-IdNr.' : 'Anrede, Vorname, Nachname, Firma, Position, E-Mail, Telefon, Mobil, Fax, Straße, PLZ, Ort, Land, Website' ?>, Rolle (Partner, Debitor, Rechnungskontakt, Geschäftsführer, Administrator), Debitor, Kreditor (ja oder nein), Letzter Auftrag (Datum), Notiz. Gibt es einen Kontakt schon, wird nur ein jüngeres Datum bei „Letzter Auftrag“ nachgetragen.
           <a class="mt-2 block font-medium text-akzent-lesbar underline" href="<?= e(url('kontakte/import.php', ['vorlage' => 1] + ($istFirma ? ['typ' => 'firma'] : []))) ?>">Vorlage herunterladen (CSV)</a></p>
       </div>
     </section>

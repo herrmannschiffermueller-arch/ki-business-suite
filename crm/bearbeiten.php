@@ -87,7 +87,7 @@ $zusatzSkripte = ['js/crm-chance.js', 'js/spracheingabe.js'];
 $kopfAktionen = '<a class="btn btn-rand" href="' . e(url('crm/index.php')) . '">← Zurück zur CRM-Startseite</a>';
 require __DIR__ . '/../includes/kopf.php';
 $benutzer = array_column((new Benutzer(db(), $ich['org_id']))->liste(), 'name', 'id');
-// Zur Wahl stehen nur Kontakte mit dem Schalter „Kunde“; schon Zugeordnetes bleibt, damit Speichern nichts entfernt.
+// Zur Wahl stehen nur Debitoren (Kennzeichen „kunde“); schon Zugeordnetes bleibt, damit Speichern nichts entfernt.
 $firmen = $kontakte->auswahl('firma', true, (int)$w['kontakt_id']);
 // Bestehende Chance mit einer Person ohne Firma als Kontakt: bleibt wählbar.
 if ($w['kontakt_id'] !== '' && $w['kontakt_id'] !== null && !isset($firmen[(int)$w['kontakt_id']]) && ($alt = $kontakte->nachId((int)$w['kontakt_id']))) {
