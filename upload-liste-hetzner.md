@@ -3,6 +3,11 @@
 Alle Pfade relativ zum Ordner der Suite (`ki-business-suite`). Stand: 2026-12-28.
 Hochgeladen wird jeweils die Arbeitskopie. Dateien, die in mehreren Abschnitten stehen, nur einmal hochladen.
 
+## KI-Assistent: „Neues Gespräch“ immer verfügbar (2026-12-30)
+
+- [ ] `assets/js/webagent.js`
+- [ ] `webagent/index.php`
+
 ## Werkzeuge → Dokumente (2026-12-29)
 
 Neue Tabelle `kbs_dokumente`. **Vorher die `kbs_`-Tabellen sichern.** Braucht außerdem `lib/Formattext.php`, `lib/ZipSchreiber.php` und `assets/js/formateditor.js`: mit hochladen, falls sie noch nicht auf dem Server sind.

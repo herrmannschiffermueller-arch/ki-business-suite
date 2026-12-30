@@ -26,7 +26,7 @@ $modellWahl = $lokal || !$bereit ? '' : $agent->modellId();
 $titel = 'KI-Assistent';
 $app = 'webagent';
 $kopfAktionen = ($lokal ? '<span class="badge badge-akzent" title="Suche in euren Daten ohne KI-Modell – nichts verlässt den Server">Lokaler Modus</span>' : '')
-    . ($verlauf !== [] ? '<button type="button" class="btn btn-rand" data-neues-gespraech>Neues Gespräch</button>' : '');
+    . ($bereit ? '<button type="button" class="btn btn-rand" data-neues-gespraech>Neues Gespräch</button>' : '');
 $zusatzSkripte = ['js/piper-stimme.js', 'js/webagent.js'];
 require __DIR__ . '/../includes/kopf.php';
 

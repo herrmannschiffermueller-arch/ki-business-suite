@@ -2,10 +2,7 @@
 (function () {
   'use strict';
   const wurzel = document.getElementById('webagent');
-  if (!wurzel) {
-    document.querySelector('[data-neues-gespraech]')?.addEventListener('click', () => neuesGespraech());
-    return;
-  }
+  if (!wurzel) return;
   const api = wurzel.dataset.api;
   const csrf = document.querySelector('meta[name="csrf"]').content;
   const verlauf = document.getElementById('verlauf');
@@ -650,6 +647,8 @@
   }));
 
   async function neuesGespraech() {
+    if (beschaeftigt) return; // sonst käme die laufende Antwort in den neuen Verlauf
+    if (!verlauf.querySelector('li:not(#begruessung)')) { feld.focus(); return; }
     if (!confirm('Den bisherigen Gesprächsverlauf löschen und neu beginnen?')) return;
     try { await senden({ aktion: 'neu' }); window.location.reload(); } catch (fehler) { alert(fehler.message); }
   }
